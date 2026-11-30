@@ -9,7 +9,7 @@ export interface Tariff { start: number; perKm: number; min: number }
 
 export const RIDE_TARIFFS: Record<string, Tariff> = {
   MOTOTAXI: { start: 3, perKm: 1, min: 5 },
-  TAXI_AUTO: { start: 5, perKm: 2, min: 10 },
+  TAXI_AUTO: { start: 5, perKm: 3, min: 10 },
   MOTOCAR: { start: 15, perKm: 3, min: 25 },
 };
 
