@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { type AdminDoc, ACTIVE_RIDE_STATUSES, isOnlineFresh, fmtAgo, fmtDate, money, placeName, recency, rideStatus, roleLabel, serviceLabel, toMs } from './format';
 import { type Names, Person, StatusChip } from './ui';
 import { useLiveCollection } from './useLiveCollection';
+import { WeatherControl } from './WeatherControl';
 
 function Row({ n, title, hint, onOpen }: { n: number | string; title: string; hint: string; onOpen: () => void }) {
   return (
@@ -53,6 +54,8 @@ export function Overview({ names, onOpen, onUnauthorized }: { names: Names; onOp
           {loading ? 'Cargando lo que está pasando…' : 'Lo que está pasando en LlamaGO ahora mismo. Se actualiza solo.'}
         </p>
       </header>
+
+      <WeatherControl onUnauthorized={onUnauthorized} />
 
       <ul className="mb-10 max-w-3xl border-t border-white/10">
         <Row n={onlineNow} title={onlineNow === 1 ? 'conductor conectado' : 'conductores conectados'} hint={ghostDrivers > 0 ? `Con señal en los últimos 2 minutos. Hay ${ghostDrivers} más que quedaron "conectados" sin señal.` : 'Aparecen en el mapa de los pasajeros.'} onOpen={() => onOpen('online_drivers')} />

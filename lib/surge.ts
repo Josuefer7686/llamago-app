@@ -19,3 +19,11 @@ export const surgeAmount = (service: string, s: SurgeInfo) =>
 
 /** Códigos de clima (WMO) que son lluvia, llovizna, chubascos o tormenta. */
 export const isRainCode = (c: number) => (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+
+/** Lluvia decidida a mano desde /admin: 'auto' usa el clima; 'rain'/'dry' la fuerzan por unas horas. */
+export type WeatherMode = 'auto' | 'rain' | 'dry';
+export const FORCE_HOURS = 6;
+export const WEATHER_DOC = 'system_config/weather';
+export const RAIN_URL = 'https://api.open-meteo.com/v1/forecast?latitude=-11.0&longitude=-66.06&current=precipitation,weather_code';
+export const rainFromWeather = (c: { precipitation?: number; weather_code?: number } | undefined) =>
+  !!c && (Number(c.precipitation) > 0.1 || isRainCode(Number(c.weather_code)));
