@@ -16,6 +16,8 @@ import { apiService, realtimeSyncBus, DRIVER_HEARTBEAT_MS } from '@/services/api
 import { DriverWalletTutorialModal } from '@/components/modals/DriverWalletTutorialModal';
 import { QrTopupModal } from '@/components/modals/QrTopupModal';
 import { NegotiationChatModal } from '@/components/modals/NegotiationChatModal';
+import { useSurge } from '@/hooks/useSurge';
+import { SurgeBanner } from '@/components/passenger/SurgeBanner';
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { VehicleType } from '@/services/mockData';
 
@@ -83,6 +85,7 @@ export const DriverHome = () => {
   };
 
   const isOnline = driverState !== 'OFFLINE';
+  const surge = useSurge();
   const walletBalance = user?.walletBalance ?? 0.0;
   const freeTrips = user?.freeTripsRemaining ?? 0;
 
@@ -629,6 +632,9 @@ export const DriverHome = () => {
             </button>
           </div>
         </div>
+        {(surge.raining || surge.night) && (
+          <div className="pointer-events-auto"><SurgeBanner surge={surge} extra={0} driver /></div>
+        )}
 
         {/* Low balance warning floating banner (solo si no tiene saldo Y tampoco tiene viajes gratis) */}
         {lowBalanceBanner && walletBalance <= 0 && freeTrips <= 0 && (

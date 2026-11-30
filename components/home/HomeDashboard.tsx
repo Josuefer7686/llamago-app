@@ -10,6 +10,7 @@ import { Photo } from '@/components/delivery/ui';
 import { UniversalSearch } from './UniversalSearch';
 import { roadKm, type MenuItem, type Restaurant } from '@/lib/delivery';
 import type { DestinationOption } from '@/services/mockData';
+import { useSurge } from '@/hooks/useSurge';
 import { haptics } from '@/utils/haptics';
 
 interface Props {
@@ -25,6 +26,7 @@ export function HomeDashboard({ onTaxi, onTerminal }: Props) {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [slide, setSlide] = useState(0);
+  const surge = useSurge();
   const track = useRef<HTMLDivElement>(null);
 
   useEffect(() => deliveryService.subscribeRestaurants(setRestaurants, () => setRestaurants([])), []);
@@ -59,7 +61,7 @@ export function HomeDashboard({ onTaxi, onTerminal }: Props) {
   }, [restaurants, here]);
 
   const services = [
-    { label: 'Taxi', sub: 'Muévete por la ciudad', icon: Bike, go: () => { haptics.impact(); onTaxi(null); } },
+    { label: 'Taxi', sub: surge.raining ? 'Lluvia: tarifa con recargo' : surge.night ? 'Tarifa nocturna activa' : 'Muévete por la ciudad', icon: Bike, go: () => { haptics.impact(); onTaxi(null); } },
     { label: 'Delivery', sub: 'Comida de tus restaurantes favoritos', icon: UtensilsCrossed, go: () => { haptics.impact(); setActiveTab('DELIVERY'); } },
     { label: 'Viajes', sub: 'Riberalta – Guayaramerín', icon: Bus, go: () => { haptics.impact(); onTerminal(); } },
   ];

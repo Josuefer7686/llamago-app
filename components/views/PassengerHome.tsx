@@ -23,6 +23,9 @@ import { TerminalView } from '@/components/terminal/TerminalView';
 import { NegotiationChatModal } from '@/components/modals/NegotiationChatModal';
 import { Wrench, Bus, AlertTriangle, Info, Siren, ChevronLeft } from 'lucide-react';
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
+import { useSurge } from '@/hooks/useSurge';
+import { surgeAmount } from '@/lib/surge';
+import { SurgeBanner } from '@/components/passenger/SurgeBanner';
 import { HomeDashboard } from '@/components/home/HomeDashboard';
 import { useAutoLocation } from '@/hooks/useAutoLocation';
 import { calculateDistanceMeters, formatDistance, getBearingDirectionLabel } from '@/utils/geo';
@@ -72,7 +75,8 @@ export const PassengerHome = () => {
   // MOTOCAR: 50 BOB (Carga, fletes y traslados pesados)
   // TAXI_AUTO: 35 BOB (Auto taxi cómodo)
   // REMOLCADA: 15 BOB (Auxilio mecánico / remolque con pie a taller)
-  const getBaseFare = (st: ServiceType) => {
+  const surge = useSurge();
+  const rawBaseFare = (st: ServiceType) => {
     switch (st) {
       case 'MOTOCAR': return 50;
       case 'TAXI_AUTO': return 35;
@@ -81,6 +85,11 @@ export const PassengerHome = () => {
       default: return 10;
     }
   };
+  // Precio sugerido = base + recargo por lluvia / noche (11 pm a 6 am)
+  const getBaseFare = (st: ServiceType) => rawBaseFare(st) + surgeAmount(st, surge);
+  const surgeExtra = surgeAmount(urbanServiceType, surge);
+  // Con recargo activo no se puede ofrecer menos que el precio con recargo
+  const offerFloor = surgeExtra > 0 ? getBaseFare(urbanServiceType) : undefined;
   const baseFare = getBaseFare(urbanServiceType);
   const currentOfferFare = customOffer !== null ? customOffer : baseFare;
 
@@ -578,8 +587,10 @@ export const PassengerHome = () => {
                 getFare={getBaseFare}
               />
 
+              <SurgeBanner surge={surge} extra={surgeExtra} />
+
               <div className="space-y-2">
-                <OfferStepper value={currentOfferFare} onChange={setCustomOffer} caption="Tu oferta" />
+                <OfferStepper value={currentOfferFare} onChange={setCustomOffer} caption="Tu oferta" min={offerFloor} />
                 <p className="text-center text-xs text-text-secondary">
                   Tú pones el precio. Podrás subirlo mientras buscamos conductor.
                 </p>
@@ -620,7 +631,7 @@ export const PassengerHome = () => {
               exit={{ scale: 0.9, opacity: 0 }}
               className="p-6 rounded-3xl bg-surface/95 border border-border-custom backdrop-blur-xl shadow-2xl text-center space-y-4 max-h-[calc(100dvh-16rem)] overflow-y-auto overscroll-contain no-scrollbar pointer-events-auto"
             >
-              <OfferStepper value={searchingOffer} onChange={handleOfferChange} radar caption="Ofreces" />
+              <OfferStepper value={searchingOffer} onChange={handleOfferChange} radar caption="Ofreces" min={offerFloor} />
 
               <div>
                 <h3 className="font-display text-lg font-extrabold text-white">

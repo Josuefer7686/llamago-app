@@ -10,9 +10,9 @@ export const offerStep = (price: number, direction: 1 | -1) => {
   return step;
 };
 
-export const nextOffer = (price: number, direction: 1 | -1) => {
+export const nextOffer = (price: number, direction: 1 | -1, min = MIN_RIDE_OFFER) => {
   const next = price + direction * offerStep(price, direction);
-  return Math.max(MIN_RIDE_OFFER, Math.min(MAX_RIDE_OFFER, next));
+  return Math.max(min, Math.min(MAX_RIDE_OFFER, next));
 };
 
 interface Props {
@@ -22,14 +22,16 @@ interface Props {
   radar?: boolean;
   /** Pequeña etiqueta bajo el monto */
   caption?: string;
+  /** Mínimo que se puede ofrecer (sube con lluvia o de noche) */
+  min?: number;
 }
 
-export function OfferStepper({ value, onChange, radar = false, caption = 'Tu oferta' }: Props) {
-  const atMin = value <= MIN_RIDE_OFFER;
+export function OfferStepper({ value, onChange, radar = false, caption = 'Tu oferta', min = MIN_RIDE_OFFER }: Props) {
+  const atMin = value <= min;
   const atMax = value >= MAX_RIDE_OFFER;
 
   const press = (direction: 1 | -1) => {
-    const next = nextOffer(value, direction);
+    const next = nextOffer(value, direction, min);
     if (next === value) {
       haptics.error();
       return;
