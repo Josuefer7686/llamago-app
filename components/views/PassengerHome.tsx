@@ -25,6 +25,7 @@ import { Wrench, Bus, AlertTriangle, Info, Siren, ChevronLeft } from 'lucide-rea
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { useSurge } from '@/hooks/useSurge';
 import { surgeAmount } from '@/lib/surge';
+import { rideFare, tripMinutes } from '@/lib/fares';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
 import { HomeDashboard } from '@/components/home/HomeDashboard';
 import { useAutoLocation } from '@/hooks/useAutoLocation';
@@ -53,7 +54,6 @@ export const PassengerHome = () => {
 
   const [rating, setRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
-  const [customOffer, setCustomOffer] = useState<number | null>(null);
   const [infoBubble, setInfoBubble] = useState<'MOTOCAR' | 'TAXI_AUTO' | null>(null);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'CASH' | 'QR'>('CASH');
   const driverCard = useDriverCard(activeTrip?.driver || assignedDriver ? activeTrip?.id : null);
@@ -76,38 +76,20 @@ export const PassengerHome = () => {
   // TAXI_AUTO: 35 BOB (Auto taxi cómodo)
   // REMOLCADA: 15 BOB (Auxilio mecánico / remolque con pie a taller)
   const surge = useSurge();
-  const rawBaseFare = (st: ServiceType) => {
-    switch (st) {
-      case 'MOTOCAR': return 50;
-      case 'TAXI_AUTO': return 35;
-      case 'REMOLCADA': return 15;
-      case 'MOTOTAXI':
-      default: return 10;
-    }
-  };
-  // Precio sugerido = base + recargo por lluvia / noche (11 pm a 6 am)
-  const getBaseFare = (st: ServiceType) => rawBaseFare(st) + surgeAmount(st, surge);
+  // Tarifa por minutos: precio fijo calculado con los minutos estimados hasta el destino.
+  // Sin destino conocido (escrito a mano o "acordar en persona") se cobra el mínimo.
+  const knownDest = destination && !destination.isCustom && destination.name !== DESTINATION_IN_PERSON.name ? destination : null;
+  const estMinutes = tripMinutes(currentLocation, knownDest);
+  // Precio = tarifa por minutos + recargo por lluvia / noche (11 pm a 6 am)
+  const getBaseFare = (st: ServiceType) => rideFare(st, estMinutes) + surgeAmount(st, surge);
   const surgeExtra = surgeAmount(urbanServiceType, surge);
-  // Con recargo activo no se puede ofrecer menos que el precio con recargo
-  const offerFloor = surgeExtra > 0 ? getBaseFare(urbanServiceType) : undefined;
   const baseFare = getBaseFare(urbanServiceType);
-  const currentOfferFare = customOffer !== null ? customOffer : baseFare;
+  const currentOfferFare = baseFare;
 
   // Oferta en vivo mientras se busca conductor: se ve al instante y los conductores
   // la reciben con un pequeño retraso (1 sola escritura tras terminar de pulsar).
   const offerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchingOffer = activeTrip?.price ?? currentOfferFare;
-
-  const handleOfferChange = (price: number) => {
-    const tripId = activeTripRef.current?.id;
-    if (!tripId) return;
-    setActiveTrip({ ...(activeTripRef.current as NonNullable<typeof activeTrip>), price, proposedPrice: price });
-    if (offerTimerRef.current) clearTimeout(offerTimerRef.current);
-    offerTimerRef.current = setTimeout(() => {
-      offerTimerRef.current = null;
-      apiService.updateRideOffer(tripId, price);
-    }, 350);
-  };
 
   useEffect(() => () => {
     if (offerTimerRef.current) clearTimeout(offerTimerRef.current);
@@ -191,8 +173,7 @@ export const PassengerHome = () => {
       handleStartBooking();
       return;
     }
-    setCustomOffer(null);
-    setPassengerState('CONFIRMING');
+        setPassengerState('CONFIRMING');
   };
 
   const handleChangeDestination = () => {
@@ -460,7 +441,7 @@ export const PassengerHome = () => {
             if (dest) {
               handlePickDestination(dest);
               if (dest.name === DESTINATION_IN_PERSON.name) handleStartBooking();
-              else { setCustomOffer(null); setPassengerState('CONFIRMING'); }
+              else { setPassengerState('CONFIRMING'); }
             }
           }}
         />
@@ -583,16 +564,16 @@ export const PassengerHome = () => {
 
               <ServicePicker
                 value={urbanServiceType}
-                onChange={(s) => { setCustomOffer(null); setUrbanServiceType(s); }}
+                onChange={(s) => { setUrbanServiceType(s); }}
                 getFare={getBaseFare}
               />
 
               <SurgeBanner surge={surge} extra={surgeExtra} />
 
               <div className="space-y-2">
-                <OfferStepper value={currentOfferFare} onChange={setCustomOffer} caption="Tu oferta" min={offerFloor} />
+                <OfferStepper value={currentOfferFare} onChange={() => {}} caption="Precio" fixed />
                 <p className="text-center text-xs text-text-secondary">
-                  Tú pones el precio. Podrás subirlo mientras buscamos conductor.
+                  {urbanServiceType === 'REMOLCADA' ? 'Precio fijo de auxilio.' : estMinutes != null ? `Viaje de unos ${estMinutes} min · precio fijo, no cambia.` : 'Precio mínimo · acuerda el destino con el conductor.'}
                 </p>
               </div>
 
@@ -610,8 +591,7 @@ export const PassengerHome = () => {
                 <button
                   onClick={() => {
                     haptics.selection();
-                    setCustomOffer(null);
-                    setUrbanServiceType(urbanServiceType === 'REMOLCADA' ? 'MOTOTAXI' : 'REMOLCADA');
+                                        setUrbanServiceType(urbanServiceType === 'REMOLCADA' ? 'MOTOTAXI' : 'REMOLCADA');
                   }}
                   className="w-full min-h-12 rounded-2xl bg-rose-500/15 border border-rose-500/50 text-rose-300 text-sm font-black flex items-center justify-center gap-2 active:scale-[0.98] transition"
                 >
@@ -631,7 +611,7 @@ export const PassengerHome = () => {
               exit={{ scale: 0.9, opacity: 0 }}
               className="p-6 rounded-3xl bg-surface/95 border border-border-custom backdrop-blur-xl shadow-2xl text-center space-y-4 max-h-[calc(100dvh-16rem)] overflow-y-auto overscroll-contain no-scrollbar pointer-events-auto"
             >
-              <OfferStepper value={searchingOffer} onChange={handleOfferChange} radar caption="Ofreces" min={offerFloor} />
+              <OfferStepper value={searchingOffer} onChange={() => {}} radar caption="Precio" fixed />
 
               <div>
                 <h3 className="font-display text-lg font-extrabold text-white">
@@ -644,7 +624,7 @@ export const PassengerHome = () => {
                     : 'Buscando mototaxi…'}
                 </h3>
                 <p className="text-sm text-text-secondary mt-1 leading-snug">
-                  Los conductores ven tu oferta en vivo. Si tarda, súbela un poco para que te acepten más rápido.
+                  Los conductores cercanos ya ven tu viaje con precio fijo.
                 </p>
                 {activeTrip?.destination?.name && activeTrip.destination.name !== DESTINATION_IN_PERSON.name && (
                   <p className="text-sm font-semibold text-white mt-2 flex items-center justify-center gap-1.5">

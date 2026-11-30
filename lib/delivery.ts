@@ -203,9 +203,12 @@ export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; ln
 export const roadKm = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
   Math.round(distanceKm(a, b) * 1.3 * 10) / 10;
 
-/** Costo de envío en Bs: base 3 + 1,5 por km, mínimo 7 y máximo 40, siempre entero (más barato que la competencia, que cobra 10-20 Bs). */
+/** Minutos estimados de viaje del repartidor (≈ 25 km/h en la ciudad; igual que lib/fares.ts). */
+export const deliveryMinutes = (km: number) => Math.max(1, Math.round(km * 2.4));
+
+/** Costo de envío en Bs POR MINUTOS: 3 + 0,60 por minuto, mínimo 7 y máximo 40, siempre entero. */
 export function deliveryFeeFor(km: number): number {
-  return Math.min(40, Math.max(7, Math.round(3 + 1.5 * km)));
+  return Math.min(40, Math.max(7, Math.round(3 + 0.6 * deliveryMinutes(km))));
 }
 
 /**

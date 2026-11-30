@@ -24,9 +24,11 @@ interface Props {
   caption?: string;
   /** Mínimo que se puede ofrecer (sube con lluvia o de noche) */
   min?: number;
+  /** Precio fijo: solo se muestra, sin botones − / + */
+  fixed?: boolean;
 }
 
-export function OfferStepper({ value, onChange, radar = false, caption = 'Tu oferta', min = MIN_RIDE_OFFER }: Props) {
+export function OfferStepper({ value, onChange, radar = false, caption = 'Tu oferta', min = MIN_RIDE_OFFER, fixed = false }: Props) {
   const atMin = value <= min;
   const atMax = value >= MAX_RIDE_OFFER;
 
@@ -44,10 +46,10 @@ export function OfferStepper({ value, onChange, radar = false, caption = 'Tu ofe
     'w-14 h-14 rounded-full bg-surface-2 border border-white/10 text-white flex items-center justify-center transition-[transform,opacity] duration-150 active:scale-90 disabled:opacity-30 disabled:active:scale-100';
 
   return (
-    <div className="flex items-center justify-center gap-4" role="group" aria-label="Precio que ofreces por el viaje">
-      <button type="button" onClick={() => press(-1)} disabled={atMin} aria-label="Bajar precio" className={sideBtn}>
+    <div className="flex items-center justify-center gap-4" role="group" aria-label={fixed ? "Precio del viaje" : "Precio que ofreces por el viaje"}>
+      {!fixed && <button type="button" onClick={() => press(-1)} disabled={atMin} aria-label="Bajar precio" className={sideBtn}>
         <Minus className="w-6 h-6 stroke-[2.6]" />
-      </button>
+      </button>}
 
       <div className="relative w-32 h-32 flex items-center justify-center shrink-0">
         {radar && (
@@ -73,9 +75,9 @@ export function OfferStepper({ value, onChange, radar = false, caption = 'Tu ofe
         </div>
       </div>
 
-      <button type="button" onClick={() => press(1)} disabled={atMax} aria-label="Subir precio" className={sideBtn}>
+      {!fixed && <button type="button" onClick={() => press(1)} disabled={atMax} aria-label="Subir precio" className={sideBtn}>
         <Plus className="w-6 h-6 stroke-[2.6]" />
-      </button>
+      </button>}
     </div>
   );
 }
