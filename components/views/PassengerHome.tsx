@@ -9,7 +9,6 @@ import { MapView } from '@/components/map/MapView';
 import { DESTINATION_IN_PERSON, DestinationOption } from '@/services/mockData';
 import { DestinationSearch } from '@/components/passenger/DestinationSearch';
 import { ServicePicker } from '@/components/passenger/ServicePicker';
-import { OfferStepper } from '@/components/passenger/OfferStepper';
 import { BottomSheet } from '@/components/passenger/BottomSheet';
 import { SosButton } from '@/components/passenger/SosButton';
 import { DriverIdentityCard, useDriverCard } from '@/components/driver/DriverIdentityCard';
@@ -25,7 +24,8 @@ import { Wrench, Bus, AlertTriangle, Info, Siren, ChevronLeft } from 'lucide-rea
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { useSurge } from '@/hooks/useSurge';
 import { surgeAmount } from '@/lib/surge';
-import { rideFare, tripMinutes } from '@/lib/fares';
+import { rideFare, tripKm } from '@/lib/fares';
+import { fmtKm } from '@/lib/delivery';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
 import { HomeDashboard } from '@/components/home/HomeDashboard';
 import { useAutoLocation } from '@/hooks/useAutoLocation';
@@ -76,12 +76,12 @@ export const PassengerHome = () => {
   // TAXI_AUTO: 35 BOB (Auto taxi cómodo)
   // REMOLCADA: 15 BOB (Auxilio mecánico / remolque con pie a taller)
   const surge = useSurge();
-  // Tarifa por minutos: precio fijo calculado con los minutos estimados hasta el destino.
+  // Tarifa por distancia (km de calle): precio fijo calculado hasta el destino.
   // Sin destino conocido (escrito a mano o "acordar en persona") se cobra el mínimo.
   const knownDest = destination && !destination.isCustom && destination.name !== DESTINATION_IN_PERSON.name ? destination : null;
-  const estMinutes = tripMinutes(currentLocation, knownDest);
-  // Precio = tarifa por minutos + recargo por lluvia / noche (11 pm a 6 am)
-  const getBaseFare = (st: ServiceType) => rideFare(st, estMinutes) + surgeAmount(st, surge);
+  const estKm = tripKm(currentLocation, knownDest);
+  // Precio = tarifa por km + recargo por lluvia / noche (11 pm a 6 am)
+  const getBaseFare = (st: ServiceType) => rideFare(st, estKm) + surgeAmount(st, surge);
   const surgeExtra = surgeAmount(urbanServiceType, surge);
   const baseFare = getBaseFare(urbanServiceType);
   const currentOfferFare = baseFare;
@@ -570,11 +570,14 @@ export const PassengerHome = () => {
 
               <SurgeBanner surge={surge} extra={surgeExtra} />
 
-              <div className="space-y-2">
-                <OfferStepper value={currentOfferFare} onChange={() => {}} caption="Precio" fixed />
-                <p className="text-center text-xs text-text-secondary">
-                  {urbanServiceType === 'REMOLCADA' ? 'Precio fijo de auxilio.' : estMinutes != null ? `Viaje de unos ${estMinutes} min · precio fijo, no cambia.` : 'Precio mínimo · acuerda el destino con el conductor.'}
-                </p>
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface-2 px-4 py-3">
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-white">Precio fijo</span>
+                  <span className="block text-xs text-text-secondary">
+                    {urbanServiceType === 'REMOLCADA' ? 'Auxilio mecánico' : estKm != null ? `Viaje de ${fmtKm(estKm)} · no cambia` : 'Mínimo · acuerda el destino en el chat'}
+                  </span>
+                </span>
+                <span className="shrink-0 font-display text-2xl font-extrabold tabular-nums text-gold-primary">Bs {currentOfferFare}</span>
               </div>
 
               {urbanServiceType === 'REMOLCADA' && (
@@ -611,7 +614,7 @@ export const PassengerHome = () => {
               exit={{ scale: 0.9, opacity: 0 }}
               className="p-6 rounded-3xl bg-surface/95 border border-border-custom backdrop-blur-xl shadow-2xl text-center space-y-4 max-h-[calc(100dvh-16rem)] overflow-y-auto overscroll-contain no-scrollbar pointer-events-auto"
             >
-              <OfferStepper value={searchingOffer} onChange={() => {}} radar caption="Precio" fixed />
+              <p className="font-display text-3xl font-extrabold tabular-nums text-gold-primary">Bs {searchingOffer}</p>
 
               <div>
                 <h3 className="font-display text-lg font-extrabold text-white">

@@ -8,7 +8,7 @@ import { deliveryApi } from '@/services/deliveryService';
 import { enablePush } from '@/services/pushClient';
 import { useDeliveryPromo } from '@/hooks/useDeliveryPromo';
 import { adRefFor } from '@/services/adClient';
-import { bs, deliveryFeeFor, deliveryMinutes, roadKm, isStore, MAX_NOTE, type Restaurant } from '@/lib/delivery';
+import { bs, deliveryFeeFor, fmtKm, roadKm, isStore, MAX_NOTE, type Restaurant } from '@/lib/delivery';
 import { haptics } from '@/utils/haptics';
 import { BackButton, GoldButton, Photo, QtyStepper, motion, useStagger } from './ui';
 
@@ -170,7 +170,7 @@ export function CartCheckout({ restaurant: r, onBack, onPlaced }: Props) {
           )}
           <section className="space-y-2 rounded-3xl bg-surface-2 p-4 text-[15px]" aria-label="Resumen">
             <div className="flex justify-between"><span className="text-text-secondary">Tu pedido</span><span className="font-semibold tabular-nums">{bs(subtotal)}</span></div>
-            <div className="flex justify-between"><span className="text-text-secondary">Traerlo a tu casa{km != null && ` · ≈ ${deliveryMinutes(km)} min`}</span><span className="font-semibold tabular-nums">{fee != null ? <>{normalFee != null && normalFee > fee && <s className="mr-1.5 text-xs font-normal opacity-60">{bs(normalFee)}</s>}{bs(fee)}</> : '…'}</span></div>
+            <div className="flex justify-between"><span className="text-text-secondary">Traerlo a tu casa{km != null && ` · ${fmtKm(km)}`}</span><span className="font-semibold tabular-nums">{fee != null ? <>{normalFee != null && normalFee > fee && <s className="mr-1.5 text-xs font-normal opacity-60">{bs(normalFee)}</s>}{bs(fee)}</> : '…'}</span></div>
             <div className="flex justify-between border-t border-white/10 pt-3 font-display text-xl font-extrabold"><span>Total a pagar</span><span className="tabular-nums text-gold-primary">{total != null ? bs(total) : '…'}</span></div>
           </section>
 
