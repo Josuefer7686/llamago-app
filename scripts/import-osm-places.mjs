@@ -71,7 +71,7 @@ const out = [];
 const seen = new Set();
 for (const e of pois) {
   const k = kindOf(e.tags);
-  if (!k) continue;
+  if (!k || e.tags.name.trim().toLowerCase() === 'riberalta') continue;
   const [lat, lng] = pos(e);
   const key = `${e.tags.name.toLowerCase()}|${lat.toFixed(3)}|${lng.toFixed(3)}`;
   if (seen.has(key)) continue;
