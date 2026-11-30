@@ -21,16 +21,16 @@ import { motion, AnimatePresence } from 'motion/react';
 
 import { TerminalView } from '@/components/terminal/TerminalView';
 import { NegotiationChatModal } from '@/components/modals/NegotiationChatModal';
-import { Wrench, Bus, AlertTriangle, Info, Siren, UtensilsCrossed } from 'lucide-react';
+import { Wrench, Bus, AlertTriangle, Info, Siren, ChevronLeft } from 'lucide-react';
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
-import { useSponsoredRestaurant } from '@/hooks/useSponsoredRestaurant';
-import { SeenTracker, SponsoredTag } from '@/components/delivery/Ads';
-import { setPendingRestaurant, trackClick } from '@/services/adClient';
+import { HomeDashboard } from '@/components/home/HomeDashboard';
 import { useAutoLocation } from '@/hooks/useAutoLocation';
 import { calculateDistanceMeters, formatDistance, getBearingDirectionLabel } from '@/utils/geo';
 import { DriverData } from '@/services/mockData';
 
 export const PassengerHome = () => {
+  // false = inicio con buscador universal; true = pantalla del mapa para pedir taxi
+  const [taxiMode, setTaxiMode] = useState(false);
   const { 
     user,
     currentLocation, setCurrentLocation,
@@ -385,9 +385,9 @@ export const PassengerHome = () => {
     resetRide();
   };
 
-  const ad = useSponsoredRestaurant();
   const isIdle =
     passengerState === 'IDLE' || passengerState === 'LOCATION_READY' || passengerState === 'LOCATION_LOADING';
+  const showHome = isIdle && !taxiMode && !destination;
   const isPlanning = isIdle || passengerState === 'CONFIRMING';
 
   const gpsButton = (
@@ -412,6 +412,7 @@ export const PassengerHome = () => {
             <button
               onClick={() => {
                 haptics.selection();
+                setTaxiMode(true);
                 setActiveTransportMode('URBAN_MOTOTAXI');
               }}
               className="py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 text-text-secondary hover:text-white"
@@ -440,6 +441,24 @@ export const PassengerHome = () => {
     );
   }
 
+  if (showHome) {
+    return (
+      <div className="h-full w-full">
+        <HomeDashboard
+          onTerminal={() => setActiveTransportMode('TERMINAL_INTERPROVINCIAL')}
+          onTaxi={(dest) => {
+            setTaxiMode(true);
+            if (dest) {
+              handlePickDestination(dest);
+              if (dest.name === DESTINATION_IN_PERSON.name) handleStartBooking();
+              else { setCustomOffer(null); setPassengerState('CONFIRMING'); }
+            }
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="w-full h-full relative flex flex-col justify-between overflow-hidden">
       {/* Background Leaflet Map */}
@@ -450,6 +469,11 @@ export const PassengerHome = () => {
       {/* Top: marca, notificaciones y buscador de destino */}
       <div className="relative z-30 px-4 pt-[max(1rem,env(safe-area-inset-top))] pointer-events-none space-y-3 max-w-[430px] mx-auto w-full">
         <div className="flex items-center justify-between gap-3 pointer-events-auto">
+          {isIdle && (
+            <button type="button" aria-label="Volver al inicio" onClick={() => { haptics.selection(); handleClearDestination(); setTaxiMode(false); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/10 bg-surface touch-manipulation active:scale-95 transition">
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+          )}
           <div className="flex items-center min-w-0 py-1.5 px-3 rounded-2xl bg-gold-primary shadow-[0_8px_20px_-8px_rgba(252,234,13,0.6)]">
             <img src="/logo-wide-dark.png" alt="LlamaGO: pide, viaja y disfruta" className="h-12 w-auto object-contain" />
           </div>
@@ -485,30 +509,6 @@ export const PassengerHome = () => {
             onClear={handleClearDestination}
             onGo={handleGoToDestination}
           />
-        )}
-
-        {isIdle && (
-          <div className="relative pointer-events-auto">
-            {ad && <SeenTracker restaurantId={ad.id} slot="home" />}
-            <button
-              type="button"
-              onClick={() => { haptics.impact(); if (ad) { trackClick(ad.id, 'home'); setPendingRestaurant(ad.id); } setActiveTab('DELIVERY'); }}
-              className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-gold-primary/40 bg-surface/95 px-3.5 py-2 text-left shadow-[0_10px_24px_-12px_rgba(0,0,0,0.9)] backdrop-blur-md touch-manipulation transition-transform duration-150 ease-out active:scale-[0.98]"
-            >
-              {ad ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={ad.coverUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
-              ) : (
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold-primary text-background"><UtensilsCrossed className="h-5 w-5" aria-hidden /></span>
-              )}
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-display text-[15px] font-extrabold leading-tight">{ad ? `¿Hambre? Pide en ${ad.name}` : '¿Hambre? Pide delivery'}</span>
-                <span className="block truncate text-xs text-text-secondary">{ad ? (ad.adHeadline || ad.description) : 'Restaurantes de Riberalta, a tu puerta'}</span>
-              </span>
-              {ad && <SponsoredTag className="shrink-0" />}
-              <ChevronRight className="h-5 w-5 shrink-0 text-gold-primary" aria-hidden />
-            </button>
-          </div>
         )}
 
         {locationError && (

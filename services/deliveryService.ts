@@ -55,6 +55,15 @@ export const deliveryService = {
     );
   },
 
+  /** Todos los productos (para el buscador universal del inicio). */
+  subscribeAllMenu(cb: (items: MenuItem[]) => void, onErr?: () => void) {
+    return sub(
+      collection(db, 'menu_items') as any,
+      (s) => s.docs.map((d: any) => ({ id: d.id, ...d.data() }) as MenuItem).filter((m: MenuItem) => m.available !== false),
+      cb, onErr,
+    );
+  },
+
   /** Pedidos de esta persona como cliente (más nuevo primero). */
   subscribeMyOrders(uid: string, cb: (orders: DeliveryOrder[]) => void, onErr?: () => void) {
     return sub(
