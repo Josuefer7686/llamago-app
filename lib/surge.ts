@@ -7,7 +7,7 @@ export const boliviaHour = (d: Date = new Date()) => (d.getUTCHours() + 20) % 24
 export const isNightHour = (hour: number) => hour >= 23 || hour < 6;
 
 /** Cuántos Bs se suman por CADA motivo (lluvia, noche), según el vehículo. */
-export const SURGE_BS: Record<string, number> = { MOTOTAXI: 3, TAXI_AUTO: 10, MOTOCAR: 10, REMOLCADA: 0 };
+export const SURGE_BS: Record<string, number> = { MOTOTAXI: 4, TAXI_AUTO: 6, MOTOCAR: 8, REMOLCADA: 0 };
 
 export interface SurgeInfo {
   raining: boolean;
