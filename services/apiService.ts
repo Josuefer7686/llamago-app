@@ -949,7 +949,9 @@ export const apiService = {
     passengerName: string,
     paymentMethod: 'CASH' | 'QR' = 'CASH',
     passengerPhone?: string,
-    serviceType: ServiceType = 'MOTOTAXI'
+    serviceType: ServiceType = 'MOTOTAXI',
+    /** Datos extra del viaje (taxímetro, distancia estimada…) */
+    extra: Partial<ActiveTripInfo> = {}
   ): Promise<ActiveTripInfo> {
     const rideId = 'ride-' + Date.now();
     const nowMs = Date.now();
@@ -969,6 +971,7 @@ export const apiService = {
       paymentStatus: 'PENDING',
       status: 'SEARCHING_DRIVER',
       serviceType,
+      ...extra,
     };
 
     // 1. Guardar y emitir inmediatamente en RealtimeSyncBus (0ms de latencia)
@@ -1291,6 +1294,9 @@ export const apiService = {
           status: 'COMPLETED',
           completedAt: serverTimestamp(),
           completedAtMs: Date.now(),
+          // Precio final (con taxímetro puede ser distinto al del pedido) y km medidos
+          ...(Number.isFinite(Number(tripSummary.price)) ? { price: Number(tripSummary.price) } : {}),
+          ...(Number.isFinite(Number(tripSummary.meterKm)) ? { meterKm: Number(tripSummary.meterKm) } : {}),
         }).catch(() => {});
         pushEvent('ride_update', rideId);
 
@@ -1817,6 +1823,15 @@ export const apiService = {
   /**
    * Update ride status (GOING_TO_PASSENGER -> TRIP_STARTED -> COMPLETED)
    */
+  /** Taxímetro: el conductor manda los km medidos y el precio que marcan (el pasajero lo ve en vivo). */
+  async updateRideMeter(rideId: string, km: number, price: number) {
+    if (!rideId || !isFirebaseConfigured()) return;
+    const meterKm = Math.round(km * 1000) / 1000;
+    const existing = realtimeSyncBus.getRide(rideId);
+    if (existing) realtimeSyncBus.saveRide({ ...existing, meterKm, price });
+    await updateDoc(doc(db, 'rides', rideId), { meterKm, price, meterUpdatedAtMs: Date.now() }).catch(() => {});
+  },
+
   async updateRideStatus(rideId: string, status: string) {
     const current = realtimeSyncBus.getRide(rideId) || {};
     const updated = {

@@ -178,6 +178,17 @@ body.theme-light .leaflet-container {
   line-height: normal !important;
 }
 
+/* Popup de lugares de referencia (farmacias, bancos…) */
+.llamago-place-popup .leaflet-popup-content-wrapper {
+  background: #151515 !important;
+  color: #fff !important;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 14px !important;
+  box-shadow: 0 12px 28px -8px rgba(0,0,0,.8) !important;
+}
+.llamago-place-popup .leaflet-popup-tip { background: #151515 !important; }
+.llamago-place-popup .leaflet-popup-content { margin: 12px !important; }
+
 /* Markers stay perfectly glued to map coords during zoom and pan without lag or reverse scaling */
 .custom-moto-marker-interactive,
 .custom-user-marker,
@@ -269,3 +280,11 @@ body.theme-light .leaflet-container {
   .lobby-bike-body, .lobby-wheel, .lobby-speed line { animation: none; }
   .lobby-float, .lobby-pulse, .lobby-drift-a, .lobby-drift-b, .lobby-road, .lobby-shine::after { animation: none; }
 }
+
+/* Taxímetro: rayas del camino que avanzan mientras el viaje corre */
+.meter-road {
+  background: repeating-linear-gradient(90deg, #fff 0 10px, transparent 10px 24px);
+  animation: meter-road 0.8s linear infinite;
+}
+@keyframes meter-road { from { background-position: 0 0; } to { background-position: -24px 0; } }
+@media (prefers-reduced-motion: reduce) { .meter-road { animation: none; } }

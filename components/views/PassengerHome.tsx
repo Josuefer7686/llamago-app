@@ -20,11 +20,12 @@ import { motion, AnimatePresence } from 'motion/react';
 
 import { TerminalView } from '@/components/terminal/TerminalView';
 import { NegotiationChatModal } from '@/components/modals/NegotiationChatModal';
-import { Wrench, Bus, AlertTriangle, Info, Siren, ChevronLeft } from 'lucide-react';
+import { Wrench, Bus, AlertTriangle, Info, Siren, ChevronLeft, Gauge } from 'lucide-react';
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { useSurge } from '@/hooks/useSurge';
 import { surgeAmount } from '@/lib/surge';
-import { rideFare, tripKm } from '@/lib/fares';
+import { meterRule, meterTariff, rideFare, tripKm } from '@/lib/fares';
+import { TaxiMeter } from '@/components/shared/TaxiMeter';
 import { fmtKm } from '@/lib/delivery';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
 import { MapPicker } from '@/components/passenger/MapPicker';
@@ -38,6 +39,13 @@ export const PassengerHome = () => {
   const [taxiMode, setTaxiMode] = useState(false);
   // Elegir el destino moviendo el mapa bajo un pin fijo
   const [picking, setPicking] = useState(false);
+  // "Ir aquí" desde el icono de un lugar en el mapa
+  const goPlaceRef = useRef<((d: DestinationOption) => void) | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => goPlaceRef.current?.((e as CustomEvent<DestinationOption>).detail);
+    window.addEventListener('llamago:go_place', on);
+    return () => window.removeEventListener('llamago:go_place', on);
+  }, []);
   const { 
     user,
     currentLocation, setCurrentLocation,
@@ -88,6 +96,8 @@ export const PassengerHome = () => {
   const surgeExtra = surgeAmount(urbanServiceType, surge);
   const baseFare = getBaseFare(urbanServiceType);
   const currentOfferFare = baseFare;
+  // Sin punto en el mapa → taxímetro: se cobra por los km reales del viaje (la remolcada sigue con precio fijo)
+  const meterNow = !knownDest ? meterTariff(urbanServiceType, surgeExtra) : null;
 
   // Oferta en vivo mientras se busca conductor: se ve al instante y los conductores
   // la reciben con un pequeño retraso (1 sola escritura tras terminar de pulsar).
@@ -146,7 +156,8 @@ export const PassengerHome = () => {
         passengerName,
         'CASH',
         user?.phone || '+591 70000000',
-        urbanServiceType
+        urbanServiceType,
+        (() => { const m = meterTariff(urbanServiceType, surgeExtra); return m ? { meter: m, meterKm: 0, distanceKm: 0 } : { distanceKm: 0 }; })()
       );
       setActiveTrip(trip);
     } catch (err) {
@@ -291,7 +302,8 @@ export const PassengerHome = () => {
         passengerName,
         selectedPaymentMethod,
         user?.phone || '+591 70000000',
-        urbanServiceType
+        urbanServiceType,
+        meterNow ? { meter: meterNow, meterKm: 0, distanceKm: 0 } : { distanceKm: estKm ?? 0 }
       );
       setActiveTrip(trip);
     } catch (err) {
@@ -393,6 +405,17 @@ export const PassengerHome = () => {
       <Crosshair className="w-6 h-6" />
     </button>
   );
+
+  useEffect(() => {
+    goPlaceRef.current = (d) => {
+      const st = useAppStore.getState().passengerState;
+      if (!['IDLE', 'LOCATION_READY', 'LOCATION_LOADING', 'CONFIRMING'].includes(st)) return;
+      setPicking(false);
+      setTaxiMode(true);
+      handlePickDestination(d);
+      setPassengerState('CONFIRMING');
+    };
+  });
 
   const isTerminalMode = activeTransportMode === 'TERMINAL_INTERPROVINCIAL';
 
@@ -554,7 +577,7 @@ export const PassengerHome = () => {
                     <span className="block text-xs font-semibold text-text-secondary">Vas a</span>
                     <span className="block font-display text-lg font-extrabold text-white leading-tight truncate">{destination.name}</span>
                   </span>
-                  <span className="shrink-0 font-display text-lg font-extrabold text-gold-primary tabular-nums">Bs {currentOfferFare}</span>
+                  <span className="shrink-0 font-display text-lg font-extrabold text-gold-primary tabular-nums">{meterNow ? 'desde ' : ''}Bs {currentOfferFare}</span>
                 </span>
               }
               footer={
@@ -590,15 +613,34 @@ export const PassengerHome = () => {
 
               <SurgeBanner surge={surge} extra={surgeExtra} />
 
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface-2 px-4 py-3">
-                <span className="min-w-0">
-                  <span className="block text-sm font-bold text-white">Precio fijo</span>
-                  <span className="block text-xs text-text-secondary">
-                    {urbanServiceType === 'REMOLCADA' ? 'Auxilio mecánico' : estKm != null ? `Viaje de ${fmtKm(estKm)} · no cambia` : 'Mínimo · acuerda el destino en el chat'}
+              {meterNow ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-gold-primary/40 bg-gold-primary/[0.07] px-4 py-3">
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1.5 text-sm font-bold text-white"><Gauge className="h-4 w-4 text-gold-primary" aria-hidden /> Taxímetro · km = Bs</span>
+                      <span className="block text-xs text-text-secondary">{meterRule(meterNow)}</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-[11px] font-semibold text-text-secondary">desde</span>
+                      <span className="block font-display text-2xl font-extrabold leading-none tabular-nums text-gold-primary">Bs {currentOfferFare}</span>
+                    </span>
+                  </div>
+                  <p className="flex items-start gap-2 rounded-2xl bg-sky-400/10 px-3 py-2.5 text-xs leading-snug text-sky-100">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" aria-hidden />
+                    <span>Tu destino no tiene punto en el mapa, así que se cobra por los <b>km reales del viaje</b>, como un taxímetro. Tú y el conductor verán el contador en vivo y pagas lo que marque al llegar.</span>
+                  </p>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface-2 px-4 py-3">
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-white">Precio fijo</span>
+                    <span className="block text-xs text-text-secondary">
+                      {urbanServiceType === 'REMOLCADA' ? 'Auxilio mecánico' : estKm != null ? `Viaje de ${fmtKm(estKm)} · no cambia` : 'Precio del servicio'}
+                    </span>
                   </span>
-                </span>
-                <span className="shrink-0 font-display text-2xl font-extrabold tabular-nums text-gold-primary">Bs {currentOfferFare}</span>
-              </div>
+                  <span className="shrink-0 font-display text-2xl font-extrabold tabular-nums text-gold-primary">Bs {currentOfferFare}</span>
+                </div>
+              )}
 
               {urbanServiceType === 'REMOLCADA' && (
                 <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-sm flex items-start gap-2.5">
@@ -634,7 +676,14 @@ export const PassengerHome = () => {
               exit={{ scale: 0.9, opacity: 0 }}
               className="p-6 rounded-3xl bg-surface/95 border border-border-custom backdrop-blur-xl shadow-2xl text-center space-y-4 max-h-[calc(100dvh-16rem)] overflow-y-auto overscroll-contain no-scrollbar pointer-events-auto"
             >
-              <p className="font-display text-3xl font-extrabold tabular-nums text-gold-primary">Bs {searchingOffer}</p>
+              {activeTrip?.meter ? (
+                <div>
+                  <p className="font-display text-3xl font-extrabold tabular-nums text-gold-primary"><span className="mr-1 text-base text-text-secondary">desde</span>Bs {searchingOffer}</p>
+                  <p className="mt-1 flex items-center justify-center gap-1.5 text-xs font-semibold text-text-secondary"><Gauge className="h-3.5 w-3.5 text-gold-primary" aria-hidden /> Taxímetro · {meterRule(activeTrip.meter)}</p>
+                </div>
+              ) : (
+                <p className="font-display text-3xl font-extrabold tabular-nums text-gold-primary">Bs {searchingOffer}</p>
+              )}
 
               <div>
                 <h3 className="font-display text-lg font-extrabold text-white">
@@ -647,7 +696,7 @@ export const PassengerHome = () => {
                     : 'Buscando mototaxi…'}
                 </h3>
                 <p className="text-sm text-text-secondary mt-1 leading-snug">
-                  Los conductores cercanos ya ven tu viaje con precio fijo.
+                  {activeTrip?.meter ? 'Los conductores ven tu destino escrito y que se cobra por km.' : 'Los conductores cercanos ya ven tu viaje con precio fijo.'}
                 </p>
                 {activeTrip?.destination?.name && activeTrip.destination.name !== DESTINATION_IN_PERSON.name && (
                   <p className="text-sm font-semibold text-white mt-2 flex items-center justify-center gap-1.5">
@@ -805,11 +854,13 @@ export const PassengerHome = () => {
                 </span>
               </div>
 
+              {activeTrip?.meter && <TaxiMeter meter={activeTrip.meter} km={activeTrip.meterKm || 0} role="PASSENGER" running />}
+
               {driverCard?.verified && <DriverIdentityCard card={driverCard} compact />}
 
               <div className="p-3 rounded-2xl bg-surface-2 border border-border-custom text-xs space-y-1.5">
-                <p className="text-text-secondary">Destino: <span className="text-white font-bold">{destination?.name}</span></p>
-                <p className="text-text-secondary">Tarifa acordada: <span className="text-gold-primary font-bold">{activeTrip?.price || (activeTrip?.serviceType === 'REMOLCADA' ? 15 : 10)} BOB</span></p>
+                <p className="text-text-secondary">Destino: <span className="text-white font-bold">{activeTrip?.destination?.name || destination?.name}</span></p>
+                {!activeTrip?.meter && <p className="text-text-secondary">Precio fijo: <span className="text-gold-primary font-bold">{activeTrip?.price || (activeTrip?.serviceType === 'REMOLCADA' ? 15 : 10)} BOB</span></p>}
               </div>
 
               {/* Trip In Progress Notice */}
@@ -871,7 +922,7 @@ export const PassengerHome = () => {
               {/* Payment Section (CASH vs QR) */}
               <div className="p-4 rounded-2xl bg-surface-2 border border-border-custom text-left space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-text-secondary">Total a Pagar</span>
+                  <span className="text-xs font-semibold text-text-secondary">Total a Pagar{activeTrip?.meter ? ` · taxímetro ${(activeTrip.meterKm || 0).toFixed(2).replace('.', ',')} km` : ''}</span>
                   <span className="text-lg font-black text-gold-primary">{activeTrip?.price || 10} BOB</span>
                 </div>
 

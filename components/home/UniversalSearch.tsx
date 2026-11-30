@@ -64,7 +64,7 @@ export function UniversalSearch({ restaurants, menu, onTaxi, onPlace, onPickOnMa
   const custom = useMemo<DestinationOption | null>(() => {
     const typed = text.replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
     if (typed.length < 2) return null;
-    return { id: 'custom-text', name: typed, address: 'Lugar escrito por ti · se lo enviamos al conductor', lat: RIBERALTA_CENTER.lat, lng: RIBERALTA_CENTER.lng, custom: true };
+    return { id: 'custom-text', name: typed, address: 'Taxímetro: pagas por km recorrido', lat: RIBERALTA_CENTER.lat, lng: RIBERALTA_CENTER.lng, custom: true };
   }, [text]);
 
   useEffect(() => {
@@ -159,7 +159,7 @@ export function UniversalSearch({ restaurants, menu, onTaxi, onPlace, onPickOnMa
                       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-surface-2 text-gold-primary"><Send className="h-[18px] w-[18px]" /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[15px] font-bold">Ir a «{custom.name}»</span>
-                        <span className="block truncate text-[13px] text-text-secondary"><MapPin className="mr-1 inline h-3 w-3" aria-hidden />Se lo enviamos al conductor</span>
+                        <span className="block truncate text-[13px] text-text-secondary"><MapPin className="mr-1 inline h-3 w-3" aria-hidden />El conductor lo ve · taxímetro por km</span>
                       </span>
                     </button>
                   </li>
@@ -169,7 +169,7 @@ export function UniversalSearch({ restaurants, menu, onTaxi, onPlace, onPickOnMa
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold-primary text-background"><MapPinned className="h-[18px] w-[18px]" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[15px] font-bold">Elegir destino en el mapa</span>
-                      <span className="block truncate text-[13px] text-text-secondary">¿No lo encuentras? Marca el punto tú mismo</span>
+                      <span className="block truncate text-[13px] text-text-secondary">Marca el punto exacto: precio fijo por km</span>
                     </span>
                   </button>
                 </li>

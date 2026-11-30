@@ -5,6 +5,12 @@ export interface Place {
   id: string;
   name: string;
   category: DestinationCategory;
+  /** Texto del tipo: "Farmacia", "Restaurante", "Calle"… */
+  kind?: string;
+  /** De dónde salió: agregado a mano, OpenStreetMap u Overture */
+  source?: 'admin' | 'osm' | 'ovt';
+  /** 0-1 local, 2 barrio, 3 calle (los menores salen primero en el buscador) */
+  rank?: number;
   address: string;
   lat: number;
   lng: number;
@@ -33,24 +39,15 @@ export const inServiceArea = (lat: number, lng: number) => lat > -12.2 && lat < 
 export const placeToDestination = (p: Place): DestinationOption => ({
   id: `pl-${p.id}`,
   name: p.name,
-  address: p.address || 'Riberalta',
+  address: p.address || `${p.kind || 'Lugar'} · Riberalta`,
   lat: p.lat,
   lng: p.lng,
   category: p.category,
-  aliases: p.aliases,
-  rank: 0,
+  aliases: [...(p.aliases || []), ...(p.kind ? [p.kind] : [])],
+  // lo agregado a mano va primero; luego locales, barrios y calles
+  rank: p.source === 'admin' || !p.source ? 0 : p.rank ?? 1,
+  kind: p.kind,
 });
 
-/** Local o calle importado de OpenStreetMap (public/places-osm.json). */
-export interface OsmPlace { n: string; c: DestinationCategory; k: string; lat: number; lng: number; r: number }
-
-export const osmToDestination = (p: OsmPlace, i: number): DestinationOption => ({
-  id: `osm-${i}`,
-  name: p.n,
-  address: `${p.k} · Riberalta`,
-  lat: p.lat,
-  lng: p.lng,
-  category: p.c,
-  aliases: [p.k],
-  rank: p.r,
-});
+/** Documento único con todos los lugares (una sola lectura para la app). */
+export const PLACES_DOC = 'system_config/places';

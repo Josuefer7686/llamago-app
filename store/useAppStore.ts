@@ -103,6 +103,10 @@ export interface ActiveTripInfo {
   paymentMethod?: PaymentMethodType;
   paymentStatus?: PaymentStatusType;
   status?: string;
+  /** Taxímetro (destino sin punto en el mapa): tarifa guardada al pedir */
+  meter?: { start: number; perKm: number; min: number; surge: number };
+  /** Km medidos por el GPS del conductor desde que empezó el viaje */
+  meterKm?: number;
 }
 
 export interface TerminalDeparture {

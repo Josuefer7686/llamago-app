@@ -11,6 +11,9 @@ import { VehicleIcon, getVehicleSvgString } from '@/components/ui/VehicleIcon';
 import { haptics } from '@/utils/haptics';
 import { audio } from '@/utils/audio';
 import { fetchLiveRoute } from '@/utils/routing';
+import { usePlaces } from '@/hooks/usePlaces';
+import { placeIconHtml } from '@/lib/placeIcons';
+import type { DestinationOption } from '@/services/mockData';
 
 // Fix Leaflet default icon paths
 if (typeof window !== 'undefined') {
@@ -203,6 +206,61 @@ function MapUpdater({
   return null;
 }
 
+const placeIconCache = new Map<string, L.DivIcon>();
+function placeIcon(p: DestinationOption, label: boolean) {
+  const key = `${p.id}|${label}`;
+  let ic = placeIconCache.get(key);
+  if (!ic) {
+    ic = new L.DivIcon({ html: placeIconHtml(p.category, p.kind, p.name, label), className: '', iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -14] });
+    placeIconCache.set(key, ic);
+  }
+  return ic;
+}
+
+const MAX_PLACE_MARKERS = 70;
+const PLACES_MIN_ZOOM = 16;
+
+/**
+ * Lugares de referencia (farmacias, bancos, colegios…) con su icono. Solo se dibujan de cerca (zoom ≥ 16)
+ * y los que están en pantalla (máx. 70, los más cercanos al centro), para que el mapa se lea limpio. Con zoom ≥ 17 muestran su nombre.
+ */
+function PlaceMarkers({ canGo }: { canGo: boolean }) {
+  const places = usePlaces();
+  const map = useMap();
+  const [view, setView] = useState(() => ({ b: map.getBounds().pad(0.2), z: map.getZoom() }));
+  useMapEvents({ moveend: () => setView({ b: map.getBounds().pad(0.2), z: map.getZoom() }) });
+  if (view.z < PLACES_MIN_ZOOM) return null;
+  const c = map.getCenter();
+  const shown = places
+    .filter((p) => (p.rank ?? 1) <= 1 && view.b.contains([p.lat, p.lng]))
+    .sort((a, b) => Math.hypot(a.lat - c.lat, a.lng - c.lng) - Math.hypot(b.lat - c.lat, b.lng - c.lng))
+    .slice(0, MAX_PLACE_MARKERS);
+  const label = view.z >= 17;
+  return (
+    <>
+      {shown.map((p) => (
+        <Marker key={p.id} position={[p.lat, p.lng]} icon={placeIcon(p, label)} zIndexOffset={-500}>
+          <Popup closeButton={false} className="llamago-place-popup" autoPanPaddingTopLeft={[16, 170]} autoPanPaddingBottomRight={[16, 220]}>
+            <div style={{ minWidth: 150 }}>
+              <div style={{ fontWeight: 800, fontSize: 14, lineHeight: 1.2 }}>{p.name}</div>
+              <div style={{ fontSize: 12, opacity: 0.7, marginTop: 2 }}>{p.kind || 'Lugar'}</div>
+              {canGo && (
+                <button
+                  type="button"
+                  onClick={() => { haptics.impact(); map.closePopup(); window.dispatchEvent(new CustomEvent('llamago:go_place', { detail: p })); }}
+                  style={{ marginTop: 8, width: '100%', minHeight: 36, borderRadius: 10, background: '#FCEA0D', color: '#0C0C0C', fontWeight: 900, fontSize: 13, border: 0 }}
+                >
+                  Ir aquí
+                </button>
+              )}
+            </div>
+          </Popup>
+        </Marker>
+      ))}
+    </>
+  );
+}
+
 /** Avisa el centro del mapa (para "elegir en el mapa"): al terminar de mover y cuando se lo piden. */
 function MapCenterReporter() {
   const map = useMap();
@@ -370,6 +428,7 @@ export default function MapComponent() {
           recenterTrigger={mapRecenterTrigger}
         />
         <MapCenterReporter />
+        <PlaceMarkers canGo={role === 'PASSENGER' && ['IDLE', 'LOCATION_READY', 'LOCATION_LOADING', 'CONFIRMING'].includes(passengerState)} />
         <MapInteractionTracker 
           onMapClick={() => setSelectedDriverId(null)} 
           onZoomChange={(newZoom) => setCurrentZoom(newZoom)}

@@ -30,3 +30,24 @@ export function rideFare(service: string, km: number | null): number {
   if (service === 'REMOLCADA') return REMOLCADA_FARE;
   return priceFor(RIDE_TARIFFS[service] ?? RIDE_TARIFFS.MOTOTAXI, km);
 }
+
+/**
+ * TAXÍMETRO (km = Bs): cuando el destino no tiene punto en el mapa (escrito a mano o "acordar en persona"),
+ * el precio se calcula con los km REALES del viaje, medidos con el GPS del conductor desde "Iniciar viaje".
+ * Misma tarifa que el precio fijo: bandera + Bs por km, con mínimo, + recargo de lluvia/noche.
+ * La tarifa se guarda en el viaje al pedirlo, así pasajero y conductor calculan exactamente igual.
+ */
+export interface MeterTariff { start: number; perKm: number; min: number; surge: number }
+
+export function meterTariff(service: string, surge: number): MeterTariff | null {
+  if (service === 'REMOLCADA') return null;
+  const t = RIDE_TARIFFS[service] ?? RIDE_TARIFFS.MOTOTAXI;
+  return { start: t.start, perKm: t.perKm, min: t.min, surge };
+}
+
+export const meterPrice = (m: MeterTariff, km: number) =>
+  Math.max(m.min, Math.round(m.start + m.perKm * Math.max(0, km))) + (m.surge || 0);
+
+/** "Bs 3 + Bs 1 por km" */
+export const meterRule = (m: MeterTariff) =>
+  `Bs ${m.start} + Bs ${String(m.perKm).replace('.', ',')} por km${m.surge ? ` + Bs ${m.surge} de recargo` : ''}`;

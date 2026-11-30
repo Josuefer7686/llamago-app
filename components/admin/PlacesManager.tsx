@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Crosshair, MapPin, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { PLACE_CATEGORIES, inServiceArea, type Place } from '@/lib/places';
+import { fmtCoords, parseCoords } from '@/lib/coords';
 
 const PickerMap = dynamic(() => import('./PlacePickerMap'), { ssr: false, loading: () => <div className="grid h-full place-items-center text-sm text-text-secondary">Cargando mapa…</div> });
 
@@ -11,8 +12,10 @@ const input = 'h-11 w-full rounded-xl border border-white/10 bg-surface-2 px-3 t
 const label = 'mb-1.5 block text-sm font-semibold text-text-secondary';
 const catLabel = (id: string) => PLACE_CATEGORIES.find((c) => c.id === id)?.label ?? 'Otro';
 
-type Draft = { id?: string; name: string; category: Place['category']; address: string; aliases: string; lat: number | null; lng: number | null; active: boolean };
-const EMPTY: Draft = { name: '', category: 'salud', address: '', aliases: '', lat: null, lng: null, active: true };
+type Draft = { id?: string; name: string; category: Place['category']; kind: string; address: string; aliases: string; lat: number | null; lng: number | null; active: boolean };
+const EMPTY: Draft = { name: '', category: 'salud', kind: '', address: '', aliases: '', lat: null, lng: null, active: true };
+const SOURCE: Record<string, string> = { admin: 'Agregado por ti', osm: 'OpenStreetMap', ovt: 'Overture' };
+const toDraft = (p: Place): Draft => ({ id: p.id, name: p.name, category: p.category, kind: p.kind || '', address: p.address, aliases: (p.aliases || []).join(', '), lat: p.lat, lng: p.lng, active: p.active !== false });
 
 async function api(method: 'GET' | 'POST', body?: unknown) {
   const r = await fetch('/api/admin/places', { method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
@@ -26,12 +29,25 @@ export function PlaceForm({ draft, onClose, onSaved, onUnauthorized }: { draft: 
   const [err, setErr] = useState('');
   const [locating, setLocating] = useState(false);
   const point = d.lat != null && d.lng != null ? { lat: d.lat, lng: d.lng } : null;
+  // Texto de coordenadas: se puede escribir/pegar; se actualiza solo al tocar el mapa
+  const [coordText, setCoordText] = useState(point ? fmtCoords(point) : '');
+  const [coordErr, setCoordErr] = useState('');
+  const setPoint = (lat: number, lng: number) => { setD((x) => ({ ...x, lat, lng })); setCoordText(fmtCoords({ lat, lng })); setCoordErr(''); };
+  const applyCoords = (text: string) => {
+    setCoordText(text);
+    if (!text.trim()) { setCoordErr(''); return; }
+    const c = parseCoords(text);
+    if (!c) return setCoordErr('No entiendo esas coordenadas. Ejemplo: -11.0055, -66.0700');
+    if (!inServiceArea(c.lat, c.lng)) return setCoordErr('Ese punto está fuera de Riberalta y alrededores.');
+    setCoordErr('');
+    setD((x) => ({ ...x, lat: c.lat, lng: c.lng }));
+  };
 
   const here = () => {
     if (!navigator.geolocation) return setErr('Este navegador no da la ubicación.');
     setLocating(true); setErr('');
     navigator.geolocation.getCurrentPosition(
-      (p) => { setLocating(false); if (!inServiceArea(p.coords.latitude, p.coords.longitude)) setErr('Tu ubicación está fuera de Riberalta y alrededores.'); else setD((x) => ({ ...x, lat: p.coords.latitude, lng: p.coords.longitude })); },
+      (p) => { setLocating(false); if (!inServiceArea(p.coords.latitude, p.coords.longitude)) setErr('Tu ubicación está fuera de Riberalta y alrededores.'); else setPoint(p.coords.latitude, p.coords.longitude); },
       () => { setLocating(false); setErr('No se pudo obtener tu ubicación.'); },
       { enableHighAccuracy: true, timeout: 12000 },
     );
@@ -40,7 +56,7 @@ export function PlaceForm({ draft, onClose, onSaved, onUnauthorized }: { draft: 
   const save = async () => {
     setErr('');
     if (d.name.trim().length < 2) return setErr('Escribe el nombre del lugar.');
-    if (!point) return setErr('Toca el mapa para marcar dónde está.');
+    if (!point) return setErr('Toca el mapa o escribe las coordenadas.');
     setBusy(true);
     try {
       const j = await api('POST', { action: 'save', place: { ...d, aliases: d.aliases } });
@@ -67,6 +83,7 @@ export function PlaceForm({ draft, onClose, onSaved, onUnauthorized }: { draft: 
                 {PLACE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
               </select>
             </div>
+            <div><label className={label} htmlFor="pl-kind">Qué es (lo que ve la gente)</label><input id="pl-kind" className={input} value={d.kind} maxLength={30} onChange={(e) => setD({ ...d, kind: e.target.value })} placeholder="Ej.: Farmacia, Restaurante, Taller de motos" /></div>
             <div><label className={label} htmlFor="pl-addr">Dirección o referencia</label><input id="pl-addr" className={input} value={d.address} maxLength={120} onChange={(e) => setD({ ...d, address: e.target.value })} placeholder="Ej.: Av. Ejército, frente al mercado" /></div>
             <div><label className={label} htmlFor="pl-alias">Otros nombres (separados por coma)</label><input id="pl-alias" className={input} value={d.aliases} onChange={(e) => setD({ ...d, aliases: e.target.value })} placeholder="Ej.: botica, farmacia del centro" />
               <p className="mt-1 text-xs text-text-secondary">Así la gente lo encuentra aunque lo escriba distinto.</p>
@@ -78,7 +95,12 @@ export function PlaceForm({ draft, onClose, onSaved, onUnauthorized }: { draft: 
               <span className="text-sm font-semibold text-text-secondary">{point ? 'Punto marcado. Puedes arrastrarlo.' : 'Toca el mapa donde está el lugar'}</span>
               <button type="button" onClick={here} disabled={locating} className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-sm font-semibold hover:bg-white/[0.05] disabled:opacity-50"><Crosshair className="h-4 w-4" />{locating ? 'Buscando…' : 'Estoy aquí'}</button>
             </div>
-            <div className="min-h-[280px] flex-1 overflow-hidden rounded-xl border border-white/10"><PickerMap value={point} onChange={(lat, lng) => setD((x) => ({ ...x, lat, lng }))} /></div>
+            <div className="min-h-[280px] flex-1 overflow-hidden rounded-xl border border-white/10"><PickerMap value={point} onChange={setPoint} /></div>
+            <div>
+              <label className={label} htmlFor="pl-coords">Coordenadas (latitud, longitud)</label>
+              <input id="pl-coords" className={`${input} font-mono tabular-nums`} value={coordText} onChange={(e) => applyCoords(e.target.value)} placeholder="-11.005500, -66.070000" inputMode="text" autoComplete="off" spellCheck={false} />
+              <p className={`mt-1 text-xs ${coordErr ? 'text-red-300' : 'text-text-secondary'}`}>{coordErr || 'Escríbelas o pégalas (también sirve un enlace con coordenadas). El punto del mapa se mueve solo.'}</p>
+            </div>
           </div>
         </div>
         <footer className="flex items-center justify-end gap-2 border-t border-white/10 px-5 py-4">
@@ -95,6 +117,9 @@ export function PlaceForm({ draft, onClose, onSaved, onUnauthorized }: { draft: 
 export function PlacesManager({ onUnauthorized }: { onUnauthorized: () => void }) {
   const [places, setPlaces] = useState<Place[] | null>(null);
   const [q, setQ] = useState('');
+  const [cat, setCat] = useState('');
+  const [src, setSrc] = useState('');
+  const [limit, setLimit] = useState(60);
   const [editing, setEditing] = useState<Draft | null>(null);
   const [confirmDel, setConfirmDel] = useState<Place | null>(null);
   const [err, setErr] = useState('');
@@ -108,8 +133,10 @@ export function PlacesManager({ onUnauthorized }: { onUnauthorized: () => void }
 
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return (places || []).filter((p) => !t || `${p.name} ${p.address} ${p.aliases.join(' ')}`.toLowerCase().includes(t));
-  }, [places, q]);
+    return (places || []).filter((p) =>
+      (!cat || p.category === cat) && (!src || (p.source || 'admin') === src) &&
+      (!t || `${p.name} ${p.kind || ''} ${p.address} ${(p.aliases || []).join(' ')}`.toLowerCase().includes(t)));
+  }, [places, q, cat, src]);
 
   const remove = async (p: Place) => {
     setConfirmDel(null);
@@ -122,15 +149,25 @@ export function PlacesManager({ onUnauthorized }: { onUnauthorized: () => void }
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold">Lugares</h1>
-          <p className="mt-1 text-[15px] text-text-secondary">Farmacias, tiendas, talleres… Lo que agregues aquí sale en el buscador de la app para pedir taxi.</p>
+          <p className="mt-1 text-[15px] text-text-secondary">Todo lo que está aquí sale en el buscador y como icono en el mapa de la app. {places ? `${places.length} lugares.` : ''}</p>
         </div>
         <button onClick={() => setEditing(EMPTY)} className="flex h-11 items-center gap-2 rounded-xl bg-gold-primary px-4 text-sm font-black text-background"><Plus className="h-4 w-4" /> Agregar lugar</button>
       </header>
 
-      <label className="mb-4 flex h-11 items-center gap-2 rounded-xl border border-white/10 bg-surface-2 px-3">
-        <Search className="h-4 w-4 text-text-secondary" aria-hidden />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar lugar" aria-label="Buscar lugar" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-text-secondary" />
-      </label>
+      <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+        <label className="flex h-11 items-center gap-2 rounded-xl border border-white/10 bg-surface-2 px-3">
+          <Search className="h-4 w-4 text-text-secondary" aria-hidden />
+          <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} placeholder="Buscar por nombre, tipo o dirección" aria-label="Buscar lugar" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-text-secondary" />
+        </label>
+        <select aria-label="Filtrar por tipo" value={cat} onChange={(e) => { setCat(e.target.value); setLimit(60); }} className="h-11 rounded-xl border border-white/10 bg-surface-2 px-3 text-[15px]">
+          <option value="">Todos los tipos</option>
+          {PLACE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+        </select>
+        <select aria-label="Filtrar por origen" value={src} onChange={(e) => { setSrc(e.target.value); setLimit(60); }} className="h-11 rounded-xl border border-white/10 bg-surface-2 px-3 text-[15px]">
+          <option value="">Todo origen</option>
+          {Object.entries(SOURCE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </div>
 
       {err && <p role="alert" className="mb-3 text-sm text-red-300">{err}</p>}
       {places === null ? <p className="py-6 text-sm text-text-secondary">Cargando…</p> : !shown.length ? (
@@ -141,17 +178,22 @@ export function PlacesManager({ onUnauthorized }: { onUnauthorized: () => void }
         </div>
       ) : (
         <ul className="divide-y divide-white/10 rounded-2xl border border-white/10">
-          {shown.map((p) => (
+          {shown.slice(0, limit).map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-4 py-3">
               <MapPin className={`h-5 w-5 shrink-0 ${p.active ? 'text-gold-primary' : 'text-text-secondary'}`} aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{p.name}{!p.active && <span className="ml-2 text-xs font-normal text-text-secondary">(oculto)</span>}</p>
-                <p className="truncate text-sm text-text-secondary">{catLabel(p.category)}{p.address ? ` · ${p.address}` : ''}</p>
+                <p className="truncate text-sm text-text-secondary">{p.kind || catLabel(p.category)}{p.address ? ` · ${p.address}` : ''} · <span className="text-white/50">{SOURCE[p.source || 'admin']}</span></p>
               </div>
-              <button onClick={() => setEditing({ id: p.id, name: p.name, category: p.category, address: p.address, aliases: p.aliases.join(', '), lat: p.lat, lng: p.lng, active: p.active })} aria-label={`Editar ${p.name}`} className="grid h-10 w-10 place-items-center rounded-lg hover:bg-white/[0.06]"><Pencil className="h-4 w-4" /></button>
+              <button onClick={() => setEditing(toDraft(p))} aria-label={`Editar ${p.name}`} className="grid h-10 w-10 place-items-center rounded-lg hover:bg-white/[0.06]"><Pencil className="h-4 w-4" /></button>
               <button onClick={() => setConfirmDel(p)} aria-label={`Borrar ${p.name}`} className="grid h-10 w-10 place-items-center rounded-lg text-red-300 hover:bg-red-400/10"><Trash2 className="h-4 w-4" /></button>
             </li>
           ))}
+          {shown.length > limit && (
+            <li className="p-3 text-center">
+              <button onClick={() => setLimit((l) => l + 120)} className="h-10 rounded-xl border border-white/10 px-4 text-sm font-semibold hover:bg-white/[0.05]">Ver más ({shown.length - limit} restantes)</button>
+            </li>
+          )}
         </ul>
       )}
 

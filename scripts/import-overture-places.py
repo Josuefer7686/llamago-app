@@ -1,5 +1,5 @@
 """
-Suma a public/places-osm.json los locales de Overture Maps (datos abiertos de Meta, Microsoft y Amazon;
+Suma a data/places-seed.json los locales de Overture Maps (datos abiertos de Meta, Microsoft y Amazon;
 licencia CDLA-Permissive 2.0 / ODbL). Correr DESPUÉS de scripts/import-osm-places.mjs.
 
   python3 -m venv /tmp/ovt && /tmp/ovt/bin/pip install duckdb
@@ -9,7 +9,7 @@ import json, math, sys, unicodedata
 import duckdb
 
 REL = sys.argv[1] if len(sys.argv) > 1 else '2026-11-18.0'
-OUT = 'public/places-osm.json'
+OUT = 'data/places-seed.json'
 MIN_CONF = 0.4
 
 # basic_category → (categoría del buscador, texto en español)

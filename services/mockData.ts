@@ -12,6 +12,8 @@ export interface DestinationOption {
   custom?: boolean;
   /** Prioridad en el buscador: 0 admin, 1 locales del mapa, 2 barrios, 3 calles (menor = primero) */
   rank?: number;
+  /** Tipo en palabras ("Farmacia", "Calle"…), para el icono del mapa */
+  kind?: string;
 }
 
 export type DestinationCategory =

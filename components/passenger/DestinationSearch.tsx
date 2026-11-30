@@ -109,7 +109,7 @@ export function DestinationSearch({ selected, onSelect, onClear, onGo, onPickOnM
     return {
       id: 'custom-text',
       name: typed,
-      address: 'Destino escrito por ti · se lo enviamos al conductor',
+      address: 'Taxímetro: pagas por km recorrido',
       lat: RIBERALTA_CENTER.lat,
       lng: RIBERALTA_CENTER.lng,
       custom: true,
@@ -117,9 +117,11 @@ export function DestinationSearch({ selected, onSelect, onClear, onGo, onPickOnM
   }, [text, selected?.name, results]);
 
   // Última fila siempre disponible: acordar el destino con el conductor.
+  // Sin escribir: populares + "acordar en persona". Escribiendo: resultados y "Ir a «…»".
+  // Si no hay resultados quedan solo 2 botones: "Ir a «…»" y "Elegir en el mapa".
   const rows = useMemo(
-    () => [...results, ...(customRow ? [customRow] : []), DESTINATION_IN_PERSON],
-    [results, customRow]
+    () => (query ? [...results, ...(customRow ? [customRow] : [])] : [...results, DESTINATION_IN_PERSON]),
+    [query, results, customRow]
   );
 
   useEffect(() => {
@@ -252,10 +254,10 @@ export function DestinationSearch({ selected, onSelect, onClear, onGo, onPickOnM
             className="absolute left-0 right-0 top-[calc(100%+8px)] z-30 rounded-2xl bg-surface border border-white/10 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.85)] overflow-hidden"
           >
             <p className="px-4 pt-3 pb-1.5 text-xs font-bold text-text-secondary">
-              {query ? 'Resultados' : 'Lugares populares'}
+              {query ? (results.length ? 'Resultados' : 'No está en el mapa') : 'Lugares populares'}
             </p>
             <ul id={listId} role="listbox" className="pb-1.5 max-h-[52dvh] overflow-y-auto no-scrollbar">
-              {onPickOnMap && (
+              {onPickOnMap && !query && (
                 <li>
                   <button
                     type="button"
@@ -306,6 +308,23 @@ export function DestinationSearch({ selected, onSelect, onClear, onGo, onPickOnM
                   </li>
                 );
               })}
+              {onPickOnMap && query && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => { haptics.selection(); setText(''); setOpen(false); inputRef.current?.blur(); onPickOnMap(); }}
+                    className="w-full min-h-14 px-4 py-2 flex items-center gap-3 text-left border-t border-white/10 mt-1 active:bg-white/[0.06]"
+                  >
+                    <span className="w-10 h-10 rounded-xl bg-gold-primary text-background flex items-center justify-center shrink-0">
+                      <MapPinned className="w-[18px] h-[18px]" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-bold text-white">Elegir en el mapa</span>
+                      <span className="block text-[13px] text-text-secondary">Marca el punto exacto: precio fijo por km</span>
+                    </span>
+                  </button>
+                </li>
+              )}
             </ul>
           </motion.div>
         )}

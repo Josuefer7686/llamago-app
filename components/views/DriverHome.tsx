@@ -18,6 +18,9 @@ import { QrTopupModal } from '@/components/modals/QrTopupModal';
 import { NegotiationChatModal } from '@/components/modals/NegotiationChatModal';
 import { useSurge } from '@/hooks/useSurge';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
+import { useTripMeter, clearTripMeter } from '@/hooks/useTripMeter';
+import { TaxiMeter } from '@/components/shared/TaxiMeter';
+import { meterRule } from '@/lib/fares';
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { VehicleType } from '@/services/mockData';
 
@@ -86,6 +89,8 @@ export const DriverHome = () => {
 
   const isOnline = driverState !== 'OFFLINE';
   const surge = useSurge();
+  // Taxímetro: si el destino no tiene punto en el mapa, el precio se mide con el GPS desde "Iniciar viaje"
+  const tripMeter = useTripMeter(activeTrip?.id, activeTrip?.meter, driverState === 'TRIP_STARTED' && !!activeTrip?.meter, activeTrip?.meterKm || 0);
   const walletBalance = user?.walletBalance ?? 0.0;
   const freeTrips = user?.freeTripsRemaining ?? 0;
 
@@ -369,6 +374,7 @@ export const DriverHome = () => {
           serviceType: req.serviceType || 'MOTOTAXI',
           paymentMethod: req.paymentMethod || 'CASH',
           paymentStatus: req.paymentStatus || 'PENDING',
+          ...(req.meter ? { meter: req.meter, meterKm: 0 } : {}),
         });
         haptics.driverIncoming();
         audio.driverIncomingRequest();
@@ -518,6 +524,9 @@ export const DriverHome = () => {
   const handleFinishDriverTrip = async () => {
     haptics.success();
     audio.driverTripAccepted();
+    // Con taxímetro, el precio final es lo que marcó (km reales); si no, el precio fijo
+    const finalPrice = activeTrip?.meter && tripMeter.price != null ? tripMeter.price : activeTrip?.price || 10;
+    if (activeTrip?.id && activeTrip.meter) clearTripMeter(activeTrip.id);
     if (activeTrip?.id) {
       await apiService.completeDriverTrip(activeTrip.id, {
         passengerId: (activeTrip as any).passengerId || '',
@@ -527,7 +536,8 @@ export const DriverHome = () => {
         driverName: driverName,
         driverPhone: driverPhone,
         vehicle: motorcycle,
-        price: activeTrip.price || 10,
+        price: finalPrice,
+        ...(activeTrip.meter ? { meterKm: Math.round(tripMeter.km * 1000) / 1000 } : {}),
         pickup: activeTrip.pickup?.name || 'Origen',
         destination: activeTrip.destination?.name || 'Destino',
         status: 'COMPLETED',
@@ -540,7 +550,7 @@ export const DriverHome = () => {
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         pickup: activeTrip.pickup.name || 'Origen',
         destination: activeTrip.destination.name || 'Destino',
-        price: activeTrip.price,
+        price: finalPrice,
         driverName: activeTrip.passengerName || 'Pasajero',
         driverRating: typeof rating === 'number' ? rating : 5,
         motorcycle: motorcycle,
@@ -759,8 +769,12 @@ export const DriverHome = () => {
                   >
                     {priceTrend === 'up' && <TrendingUp className="w-5 h-5 text-emerald-400" aria-label="Subió" />}
                     {priceTrend === 'down' && <TrendingDown className="w-5 h-5 text-rose-400" aria-label="Bajó" />}
+                    {pendingRequest.meter && <span className="text-xs font-bold text-text-secondary">desde</span>}
                     {pendingRequest.price} Bs
                   </span>
+                  {pendingRequest.meter && (
+                    <span className="block text-[10px] font-black text-sky-300 uppercase tracking-wider">Taxímetro · por km</span>
+                  )}
                   {pendingRequest.serviceType === 'REMOLCADA' ? (
                     <span className="block text-[9px] font-black text-amber-400 uppercase tracking-wider flex items-center justify-end gap-1">
                       <Wrench className="w-3 h-3 text-amber-400" />
@@ -852,7 +866,13 @@ export const DriverHome = () => {
                 <div className="space-y-1.5 text-xs border-t border-border-custom pt-2">
                   <p className="text-text-secondary"><span className="font-bold text-white">Recogida:</span> {pendingRequest.pickup.name}</p>
                   <p className="text-text-secondary"><span className="font-bold text-gold-primary">Destino:</span> {pendingRequest.destination.name}{pendingRequest.destination.isCustom && <span className="ml-1.5 px-1.5 py-0.5 rounded-md bg-surface text-[10px] font-bold text-text-secondary">escrito por el pasajero</span>}</p>
-                  <p className="text-text-secondary">Distancia viaje: <span className="text-white font-semibold">{preferences.settings.units === 'mi' ? (pendingRequest.distanceKm * 0.621371).toFixed(1) + ' mi' : pendingRequest.distanceKm + ' km'}</span></p>
+                  {pendingRequest.meter ? (
+                    <p className="mt-1 rounded-lg bg-sky-400/10 px-2 py-1.5 text-sky-100 leading-snug">
+                      <span className="font-bold">Taxímetro:</span> el destino no está en el mapa. Cobras {meterRule(pendingRequest.meter)}, medido con tu GPS desde que inicies el viaje.
+                    </p>
+                  ) : (
+                    <p className="text-text-secondary">Distancia viaje: <span className="text-white font-semibold">{preferences.settings.units === 'mi' ? (pendingRequest.distanceKm * 0.621371).toFixed(1) + ' mi' : (pendingRequest.distanceKm ? pendingRequest.distanceKm.toFixed(1).replace('.', ',') : '—') + ' km'}</span></p>
+                  )}
                 </div>
               </div>
 
@@ -869,7 +889,7 @@ export const DriverHome = () => {
                   disabled={accepting}
                   className="py-3 bg-gold-primary hover:bg-gold-light text-background rounded-xl font-black text-xs uppercase shadow-xl shadow-gold-primary/25 transition active:scale-95 disabled:opacity-60 disabled:active:scale-100"
                 >
-                  {accepting ? 'ACEPTANDO…' : `ACEPTAR POR ${pendingRequest.price} BS`}
+                  {accepting ? 'ACEPTANDO…' : pendingRequest.meter ? 'ACEPTAR · TAXÍMETRO' : `ACEPTAR POR ${pendingRequest.price} BS`}
                 </button>
               </div>
             </motion.div>
@@ -903,6 +923,8 @@ export const DriverHome = () => {
                   Ruta trazada
                 </span>
               </div>
+
+              {activeTrip.meter && <TaxiMeter meter={activeTrip.meter} km={0} role="DRIVER" running={false} />}
 
               <div className="flex items-center gap-3">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
@@ -961,8 +983,10 @@ export const DriverHome = () => {
                     </>
                   )}
                 </span>
-                <span className="text-sm font-black text-gold-primary">{activeTrip.price} BOB</span>
+                <span className="text-sm font-black text-gold-primary">{activeTrip.meter ? tripMeter.price : activeTrip.price} BOB</span>
               </div>
+
+              {activeTrip.meter && <TaxiMeter meter={activeTrip.meter} km={tripMeter.km} role="DRIVER" running />}
 
               <div className="p-3 rounded-2xl bg-surface-2 border border-border-custom text-xs space-y-1">
                 <p className="text-text-secondary">Destino: <span className="text-white font-bold">{activeTrip.destination.name}</span></p>

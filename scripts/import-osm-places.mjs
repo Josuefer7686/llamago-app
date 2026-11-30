@@ -1,6 +1,6 @@
 /**
  * Descarga de OpenStreetMap (gratis, licencia ODbL) todos los locales con nombre y las calles de Riberalta
- * y los guarda en public/places-osm.json para el buscador de la app.
+ * y los guarda en data/places-seed.json para el buscador de la app.
  *   node scripts/import-osm-places.mjs
  *   node scripts/import-osm-places.mjs --from locales.json calles.json   (respuestas de Overpass ya descargadas)
  * Vuelve a correrlo cuando alguien agregue locales al mapa de OpenStreetMap.
@@ -87,5 +87,5 @@ for (const [n, pts] of byName) {
   out.push({ n, c: 'otro', k: 'Calle', lat: r5(lat), lng: r5(lng), r: 3 });
 }
 out.sort((a, b) => a.r - b.r || a.n.localeCompare(b.n, 'es'));
-fs.writeFileSync('public/places-osm.json', JSON.stringify({ updated: new Date().toISOString().slice(0, 10), source: '© OpenStreetMap', places: out }));
-console.log(`Listo: ${out.filter((p) => p.r < 3).length} locales y ${out.filter((p) => p.r === 3).length} calles → public/places-osm.json`);
+fs.writeFileSync('data/places-seed.json', JSON.stringify({ updated: new Date().toISOString().slice(0, 10), source: '© OpenStreetMap', places: out }));
+console.log(`Listo: ${out.filter((p) => p.r < 3).length} locales y ${out.filter((p) => p.r === 3).length} calles → data/places-seed.json`);
