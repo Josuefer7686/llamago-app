@@ -23,6 +23,7 @@ import { TaxiMeter } from '@/components/shared/TaxiMeter';
 import { meterRule } from '@/lib/fares';
 import { fmtDist, rideVisibility } from '@/lib/dispatch';
 import { HuntCard } from '@/components/driver/HuntCard';
+import { startNav } from '@/lib/nav/store';
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { VehicleType } from '@/services/mockData';
 
@@ -977,6 +978,14 @@ export const DriverHome = () => {
                 </div>
               </div>
 
+              <button
+                type="button"
+                onClick={() => startNav({ lat: activeTrip.pickup.lat, lng: activeTrip.pickup.lng, name: activeTrip.pickup.name || 'Pasajero', kind: 'pickup' })}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 text-sm font-black text-background touch-manipulation active:scale-[0.98]"
+              >
+                <Navigation className="h-[18px] w-[18px]" aria-hidden /> Navegar al pasajero
+              </button>
+
               <div className="grid grid-cols-2 gap-3">
                 <button
                   onClick={() => setActiveTab('MESSAGES')}
@@ -1029,6 +1038,16 @@ export const DriverHome = () => {
                 <p className="text-text-secondary">Destino: <span className="text-white font-bold">{activeTrip.destination.name}</span></p>
                 <p className="text-text-secondary">Pasajero: <span className="text-white font-semibold">{activeTrip.passengerName}</span></p>
               </div>
+
+              {!activeTrip.meter && !activeTrip.destination.isCustom && Number.isFinite(activeTrip.destination.lat) && (
+                <button
+                  type="button"
+                  onClick={() => startNav({ lat: activeTrip.destination.lat, lng: activeTrip.destination.lng, name: activeTrip.destination.name || 'Destino', kind: 'destination' })}
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 text-sm font-black text-background touch-manipulation active:scale-[0.98]"
+                >
+                  <Navigation className="h-[18px] w-[18px]" aria-hidden /> Navegar al destino
+                </button>
+              )}
 
               {/* QR PAYMENT VERIFICATION CARD (IF PASSENGER SELECTED QR) */}
               {activeTrip.paymentMethod === 'QR' && (

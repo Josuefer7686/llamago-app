@@ -20,6 +20,7 @@ import { apiService } from '@/services/apiService';
 import { syncPush } from '@/services/pushClient';
 import { hasPendingRestaurant } from '@/services/adClient';
 import { DriverVerificationGate } from '@/components/driver/DriverVerificationGate';
+import { NavigationScreen } from '@/components/nav/NavigationScreen';
 
 function MainAppInner() {
   useEffect(() => { void syncPush(); }, []);
@@ -136,6 +137,7 @@ function MainAppInner() {
         {renderContent()}
       </div>
       <BottomNavigation />
+      <NavigationScreen />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { useHotspots, type HotspotData } from '@/hooks/useHotspots';
 import { distanceKm } from '@/lib/delivery';
 import { fmtDist } from '@/lib/dispatch';
 import { haptics } from '@/utils/haptics';
+import { startNav } from '@/lib/nav/store';
 
 /**
  * "Zona de caza": la mejor zona caliente para esperar viajes, mezclando qué tan caliente está
@@ -66,13 +67,13 @@ export function HuntCard({ here, data }: { here: { lat: number; lng: number } | 
           >
             Ver en el mapa
           </button>
-          <a
-            href={`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}&travelmode=driving`}
-            target="_blank" rel="noopener noreferrer" onClick={() => haptics.impact()}
+          <button
+            type="button"
+            onClick={() => { haptics.impact(); startNav({ lat: h.lat, lng: h.lng, name: h.name || 'Zona caliente', kind: 'hunt' }); }}
             className="flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-orange-400 text-sm font-black text-background touch-manipulation active:scale-[0.97]"
           >
             <Navigation className="h-4 w-4" aria-hidden /> Ir allá
-          </a>
+          </button>
         </div>
       )}
     </div>

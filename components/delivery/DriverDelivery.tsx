@@ -10,8 +10,8 @@ import { haptics } from '@/utils/haptics';
 import { GoldButton, Skeleton, StatusPill, motion, useStagger } from './ui';
 import { DeliveryChat } from './DeliveryChat';
 import { DeliveryMapView } from './DeliveryMapView';
+import { startNav } from '@/lib/nav/store';
 
-const navLink = (lat: number, lng: number) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
 
 function OpenCard({ o, i, here, onTake, busy }: { o: OpenOrder; i: number; here: { lat: number; lng: number } | null; onTake: () => void; busy: boolean }) {
   const stagger = useStagger();
@@ -116,7 +116,7 @@ function ActiveOrder({ o }: { o: DeliveryOrder }) {
           {error && <p role="alert" className="rounded-2xl bg-red-400/10 px-4 py-3 text-sm text-red-200">{error}</p>}
 
           <div className="grid grid-cols-[1fr_auto] gap-2">
-            <a href={navLink(target.lat, target.lng)} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white/[0.08] font-bold touch-manipulation active:scale-[0.98]"><Navigation className="h-[18px] w-[18px]" aria-hidden /> Abrir en Maps</a>
+            <button type="button" onClick={() => { haptics.impact(); startNav(going ? { ...target, name: o.restaurantName, kind: 'restaurant' } : { ...target, name: o.address.text || 'Cliente', kind: 'customer' }); }} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gold-primary font-black text-background touch-manipulation active:scale-[0.98]"><Navigation className="h-[18px] w-[18px]" aria-hidden /> {going ? 'Navegar al restaurante' : 'Navegar al cliente'}</button>
             <button type="button" onClick={() => { haptics.selection(); setChat(true); }} aria-label="Chat con el cliente" className="grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.08] touch-manipulation active:scale-95"><MessageCircle className="h-5 w-5" aria-hidden /></button>
           </div>
 

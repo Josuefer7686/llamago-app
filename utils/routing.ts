@@ -1,4 +1,5 @@
 import { calculateDistanceMeters } from './geo';
+import { routeOnRoads } from '@/lib/nav/router';
 
 /**
  * In-memory LRU route cache to prevent repeated requests
@@ -48,6 +49,22 @@ export async function fetchLiveRoute(
   const cached = routeCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
     return cached.coords;
+  }
+
+  // 1) Nuestro propio GPS (calles de Riberalta en el teléfono): ruta más rápida, respeta sentido único.
+  try {
+    const own = await routeOnRoads({ lat: startLat, lng: startLng }, { lat: endLat, lng: endLng });
+    if (own && own.coords.length >= 2 && own.snapM[0] < 250 && own.snapM[1] < 250) {
+      const points: [number, number][] = [[startLat, startLng], ...own.coords, [endLat, endLng]];
+      routeCache.set(cacheKey, { coords: points, timestamp: Date.now() });
+      if (routeCache.size > 60) {
+        const oldest = routeCache.keys().next().value;
+        if (oldest) routeCache.delete(oldest);
+      }
+      return points;
+    }
+  } catch {
+    // seguir con los servidores públicos
   }
 
   for (const buildUrl of ROUTING_ENDPOINTS) {
