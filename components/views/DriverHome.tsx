@@ -21,6 +21,8 @@ import { SurgeBanner } from '@/components/passenger/SurgeBanner';
 import { useTripMeter, clearTripMeter } from '@/hooks/useTripMeter';
 import { TaxiMeter } from '@/components/shared/TaxiMeter';
 import { meterRule } from '@/lib/fares';
+import { fmtDist, rideVisibility } from '@/lib/dispatch';
+import { HuntCard } from '@/components/driver/HuntCard';
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { VehicleType } from '@/services/mockData';
 
@@ -301,7 +303,11 @@ export const DriverHome = () => {
     }
 
     const driverVehicleType: VehicleType = user?.vehicleType || 'MOTOTAXI';
-    const unsubscribe = apiService.subscribeToPendingRides((pendingRides) => {
+    // Reparto por oleadas: una solicitud se vuelve visible cuando su círculo (que crece con los segundos)
+    // alcanza a este conductor. Se re-evalúa cada 3 s aunque no cambie nada en la base.
+    let latest: any[] = [];
+    const createdMs = (r: any) => r.createdAtMs || (typeof r.createdAt?.toMillis === 'function' ? r.createdAt.toMillis() : (r.createdAt?.seconds ? r.createdAt.seconds * 1000 : 0));
+    const handle = (pendingRides: any[]) => {
       // Filtrar solicitudes que este chofer específico ya rechazó
       let rejected: string[] = [];
       try {
@@ -309,7 +315,15 @@ export const DriverHome = () => {
         if (raw) rejected = JSON.parse(raw);
       } catch (e) {}
       const allRejected = Array.from(new Set([...rejectedRideIds, ...rejected]));
-      const availableRides = pendingRides.filter((r) => !allRejected.includes(r.id));
+      const me = useAppStore.getState().currentLocation;
+      const nowMs = Date.now();
+      const availableRides = pendingRides
+        .filter((r) => !allRejected.includes(r.id))
+        .map((r) => ({ r, v: rideVisibility(me, r.pickup, createdMs(r), nowMs) }))
+        .filter((x) => x.v.visible)
+        // el más cercano primero
+        .sort((a, b) => (a.v.km ?? 99) - (b.v.km ?? 99))
+        .map((x) => ({ ...x.r, dispatch: { km: x.v.km, tier: x.v.tier, eta: x.v.eta } }));
 
       const store = useAppStore.getState();
       const currentState = store.driverState;
@@ -375,15 +389,23 @@ export const DriverHome = () => {
           paymentMethod: req.paymentMethod || 'CASH',
           paymentStatus: req.paymentStatus || 'PENDING',
           ...(req.meter ? { meter: req.meter, meterKm: 0 } : {}),
+          dispatch: req.dispatch,
         });
         haptics.driverIncoming();
         audio.driverIncomingRequest();
+        // Oportunidad ideal: el pasajero está a pocas cuadras → alerta más fuerte
+        if (req.dispatch?.tier === 'golden') {
+          haptics.heavy();
+          setTimeout(() => { audio.driverIncomingRequest(); haptics.heavy(); }, 450);
+        }
         setDriverState('RIDE_REQUEST');
         setCountdown(15);
       }
-    }, driverVehicleType);
+    };
+    const unsubscribe = apiService.subscribeToPendingRides((rides) => { latest = rides; handle(rides); }, driverVehicleType);
+    const tick = setInterval(() => handle(latest), 3000);
 
-    return () => unsubscribe();
+    return () => { unsubscribe(); clearInterval(tick); };
   }, [isOnline, rejectedRideIds, user?.vehicleType, driverId, setPendingRequest, setDriverState]);
 
   // Request countdown timer with sound & haptic alerts
@@ -736,6 +758,7 @@ export const DriverHome = () => {
                   <p className="text-xs text-text-secondary">Conectado y listo para recibir pasajeros.</p>
                 </div>
               </div>
+              <HuntCard here={currentLocation ? { lat: currentLocation.lat, lng: currentLocation.lng } : null} />
             </motion.div>
           )}
 
@@ -797,6 +820,20 @@ export const DriverHome = () => {
                   ) : null}
                 </div>
               </div>
+
+              {pendingRequest.dispatch?.km != null && (
+                pendingRequest.dispatch.tier === 'golden' ? (
+                  <div className="relative overflow-hidden rounded-2xl border border-gold-primary bg-gold-primary/15 px-3 py-2.5 shadow-[0_0_24px_-6px_rgba(252,234,13,0.7)]">
+                    <span className="absolute inset-0 animate-pulse bg-gold-primary/10" aria-hidden />
+                    <p className="relative text-sm font-black uppercase tracking-wide text-gold-primary">⚡ Oportunidad ideal</p>
+                    <p className="relative text-[13px] font-semibold text-white">El pasajero está a {fmtDist(pendingRequest.dispatch.km)} · llegas en ~{pendingRequest.dispatch.eta} min</p>
+                  </div>
+                ) : (
+                  <p className={`rounded-xl px-3 py-2 text-[13px] font-semibold ${pendingRequest.dispatch.tier === 'near' ? 'bg-emerald-500/15 text-emerald-200' : 'bg-white/[0.05] text-text-secondary'}`}>
+                    📍 Pasajero a {fmtDist(pendingRequest.dispatch.km)} · ~{pendingRequest.dispatch.eta} min{pendingRequest.dispatch.tier === 'near' ? ' · te llegó primero por estar cerca' : ''}
+                  </p>
+                )
+              )}
 
               {requestNotice && (
                 <p role="status" className="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-sm font-semibold leading-snug">

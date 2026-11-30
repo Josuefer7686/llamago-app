@@ -57,7 +57,7 @@ export async function syncPush(): Promise<void> {
 }
 
 /** Avisa al servidor que pasó algo (nuevo viaje, cambio de estado, mensaje) para que mande el push a la otra persona. */
-export function pushEvent(event: 'ride_new' | 'ride_update' | 'ride_chat' | 'delivery_chat', id: string, messageId?: string) {
+export function pushEvent(event: 'ride_new' | 'ride_wave' | 'ride_update' | 'ride_chat' | 'delivery_chat', id: string, messageId?: string) {
   (async () => {
     const t = await token();
     if (!t) return;

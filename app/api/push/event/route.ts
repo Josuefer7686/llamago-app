@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { verifyCaller } from '@/lib/safety';
-import { driverUids, sendPush } from '@/lib/push';
+import { sendPush } from '@/lib/push';
+import { pushRideWave } from '@/lib/dispatchServer';
 
 export const runtime = 'nodejs';
 
@@ -29,21 +30,19 @@ export async function POST(req: NextRequest) {
   if (!id) return NextResponse.json({ ok: false }, { status: 400 });
 
   try {
-    if (event === 'ride_chat' || event === 'ride_new' || event === 'ride_update') {
+    if (event === 'ride_chat' || event === 'ride_new' || event === 'ride_wave' || event === 'ride_update') {
       const ref = db.collection('rides').doc(id);
       const ride = (await ref.get()).data();
       if (!ride) return NextResponse.json({ ok: false }, { status: 404 });
       const isPassenger = ride.passengerId === uid, isDriver = ride.driverId === uid;
       if (!isPassenger && !isDriver) return NextResponse.json({ ok: false }, { status: 403 });
 
-      if (event === 'ride_new') {
-        if (!isPassenger || ride.status !== 'SEARCHING_DRIVER' || ride.pushNew) return NextResponse.json({ ok: true, skipped: true });
-        await ref.update({ pushNew: true });
-        const vehicle = ride.serviceType === 'REMOLCADA' ? 'MOTOTAXI' : ride.serviceType;
-        const drivers = (await driverUids(vehicle)).filter((d) => d !== uid);
-        const dest = ride.destination?.name ? ` → ${snippet(ride.destination.name)}` : '';
-        const sent = await sendPush(drivers, { title: '🛵 Nuevo viaje cerca', body: `Bs ${ride.price}${dest}`, tag: `ride-${id}`, urgent: true });
-        return NextResponse.json({ ok: true, sent });
+      // Nueva solicitud y cada oleada siguiente: avisa por cercanía (ver lib/dispatch.ts)
+      if (event === 'ride_new' || event === 'ride_wave') {
+        if (!isPassenger || ride.status !== 'SEARCHING_DRIVER' || ride.driverId) return NextResponse.json({ ok: true, skipped: true });
+        if (event === 'ride_new') { if (ride.pushNew) return NextResponse.json({ ok: true, skipped: true }); await ref.update({ pushNew: true }); }
+        const r = await pushRideWave(db, id, ride);
+        return NextResponse.json({ ok: true, ...r });
       }
 
       if (event === 'ride_update') {

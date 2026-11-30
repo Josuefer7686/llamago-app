@@ -1,0 +1,65 @@
+import 'server-only';
+import { FieldValue, type Firestore } from 'firebase-admin/firestore';
+import { canServe, etaMin, fmtDist, tierFor, waveAt } from './dispatch';
+import { distanceKm } from './delivery';
+import { driverUids, sendPush } from './push';
+
+const PRESENCE_MS = 2 * 60 * 1000;
+const snippet = (t: unknown) => String(t || '').replace(/\s+/g, ' ').slice(0, 80);
+
+/**
+ * Avisos al celular por oleadas: manda la solicitud a los conductores conectados que ya entran en el círculo
+ * de esta oleada (los más cercanos primero) y que todavía no recibieron aviso. En la última oleada también
+ * avisa a los conductores desconectados que tienen avisos activados. Nunca avisa dos veces al mismo.
+ */
+export async function pushRideWave(db: Firestore, rideId: string, ride: Record<string, any>) {
+  const now = Date.now();
+  const { index, radiusKm } = waveAt(now - (Number(ride.createdAtMs) || now));
+  const pickup = ride.pickup;
+  const already = new Set<string>(ride.pushedTo || []);
+  const dest = ride.destination?.name ? ` → ${snippet(ride.destination.name)}` : '';
+  const price = ride.meter ? `desde Bs ${ride.price} (taxímetro)` : `Bs ${ride.price}`;
+
+  const online = await db.collection('online_drivers').get();
+  const near: { uid: string; km: number }[] = [];
+  const onlineIds = new Set<string>();
+  for (const d of online.docs) {
+    const x = d.data();
+    const last = typeof x.lastActive?.toMillis === 'function' ? x.lastActive.toMillis() : 0;
+    if (!last || now - last > PRESENCE_MS) continue;
+    onlineIds.add(d.id);
+    if (d.id === ride.passengerId || already.has(d.id) || !canServe(x.vehicleType, ride.serviceType)) continue;
+    const loc = x.currentLocation;
+    if (!loc || !pickup || !Number.isFinite(loc.lat)) { if (!Number.isFinite(radiusKm)) near.push({ uid: d.id, km: NaN }); continue; }
+    const km = distanceKm(loc, pickup);
+    if (km <= radiusKm) near.push({ uid: d.id, km });
+  }
+  near.sort((a, b) => (a.km || 99) - (b.km || 99));
+
+  // Cada conductor recibe su propio texto (a cuánto está); se mandan en paralelo para no pasar el tiempo límite
+  const counts = await Promise.all(near.slice(0, 60).map(({ uid, km }) => {
+    const tier = Number.isFinite(km) ? tierFor(km) : 'normal';
+    const title = tier === 'golden' ? `⚡ ¡Pasajero a ${fmtDist(km)}!` : Number.isFinite(km) ? `🛵 Viaje a ${fmtDist(km)} de ti` : '🛵 Nuevo viaje';
+    const body = `${price}${dest}${Number.isFinite(km) ? ` · llegas en ~${etaMin(km)} min` : ''}`;
+    return sendPush([uid], { title, body, tag: `ride-${rideId}`, urgent: true }).catch(() => 0);
+  }));
+  let sent = counts.reduce((a, b) => a + b, 0);
+  const notified = near.map((n) => n.uid);
+
+  // Última oleada: nadie cercano lo tomó → también a los que tienen la app cerrada (con avisos activados)
+  if (!Number.isFinite(radiusKm) && !ride.pushOffline) {
+    const vehicle = ride.serviceType === 'REMOLCADA' ? 'MOTOTAXI' : ride.serviceType;
+    const offline = (await driverUids(vehicle)).filter((u) => u !== ride.passengerId && !already.has(u) && !onlineIds.has(u));
+    if (offline.length) {
+      sent += await sendPush(offline, { title: '🛵 Un pasajero espera viaje', body: `${price}${dest} · conéctate para tomarlo`, tag: `ride-${rideId}`, urgent: true });
+      notified.push(...offline);
+    }
+  }
+
+  await db.collection('rides').doc(rideId).update({
+    pushWave: index,
+    ...(notified.length ? { pushedTo: FieldValue.arrayUnion(...notified) } : {}),
+    ...(!Number.isFinite(radiusKm) ? { pushOffline: true } : {}),
+  });
+  return { wave: index, radiusKm: Number.isFinite(radiusKm) ? radiusKm : null, sent, notified: notified.length };
+}

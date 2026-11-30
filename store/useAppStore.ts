@@ -107,6 +107,10 @@ export interface ActiveTripInfo {
   meter?: { start: number; perKm: number; min: number; surge: number };
   /** Km medidos por el GPS del conductor desde que empezó el viaje */
   meterKm?: number;
+  /** Hora en que el pasajero pidió (para las oleadas de aviso) */
+  createdAtMs?: number;
+  /** Solo en el teléfono del conductor: qué tan cerca está del pasajero al recibir la solicitud */
+  dispatch?: { km: number | null; tier: 'golden' | 'near' | 'normal'; eta: number | null };
 }
 
 export interface TerminalDeparture {

@@ -29,6 +29,9 @@ import { TaxiMeter } from '@/components/shared/TaxiMeter';
 import { fmtKm } from '@/lib/delivery';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
 import { MapPicker } from '@/components/passenger/MapPicker';
+import { WAVES } from '@/lib/dispatch';
+import { WaveStatus } from '@/components/passenger/WaveStatus';
+import { pushEvent } from '@/services/pushClient';
 import { HomeDashboard } from '@/components/home/HomeDashboard';
 import { useAutoLocation } from '@/hooks/useAutoLocation';
 import { calculateDistanceMeters, formatDistance, getBearingDirectionLabel } from '@/utils/geo';
@@ -107,6 +110,20 @@ export const PassengerHome = () => {
   useEffect(() => () => {
     if (offerTimerRef.current) clearTimeout(offerTimerRef.current);
   }, []);
+
+  // Oleadas de aviso: mientras nadie acepta, a los 20, 40 y 60 s se avisa a conductores cada vez más lejos
+  // (el servidor decide a quién, ver lib/dispatch.ts). Solo mientras esta pantalla sigue buscando.
+  useEffect(() => {
+    const id = activeTrip?.id;
+    if (passengerState !== 'SEARCHING_DRIVER' || !id) return;
+    const created = activeTrip?.createdAtMs || Date.now();
+    const timers = WAVES.slice(1).map((w, i) => {
+      const at = WAVES[i].untilSec * 1000 + 1500 - (Date.now() - created);
+      return at > 0 ? setTimeout(() => pushEvent('ride_wave', id), at) : null;
+    });
+    return () => timers.forEach((t) => t && clearTimeout(t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [passengerState, activeTrip?.id]);
 
   // Destino escrito a mano: al aceptar un conductor se le envía solo por el chat.
   useEffect(() => {
@@ -698,6 +715,7 @@ export const PassengerHome = () => {
                 <p className="text-sm text-text-secondary mt-1 leading-snug">
                   {activeTrip?.meter ? 'Los conductores ven tu destino escrito y que se cobra por km.' : 'Los conductores cercanos ya ven tu viaje con precio fijo.'}
                 </p>
+                <div className="mt-3"><WaveStatus createdAtMs={activeTrip?.createdAtMs} /></div>
                 {activeTrip?.destination?.name && activeTrip.destination.name !== DESTINATION_IN_PERSON.name && (
                   <p className="text-sm font-semibold text-white mt-2 flex items-center justify-center gap-1.5">
                     <MapPin className="w-4 h-4 text-gold-primary shrink-0" />

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, Polyline } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, Polyline, Circle } from 'react-leaflet';
 import L from 'leaflet';
 import { useAppStore } from '@/store/useAppStore';
 import { DriverData, VehicleType } from '@/services/mockData';
@@ -12,6 +12,7 @@ import { haptics } from '@/utils/haptics';
 import { audio } from '@/utils/audio';
 import { fetchLiveRoute } from '@/utils/routing';
 import { usePlaces } from '@/hooks/usePlaces';
+import { useHotspots } from '@/hooks/useHotspots';
 import { placeIconHtml } from '@/lib/placeIcons';
 import type { DestinationOption } from '@/services/mockData';
 
@@ -204,6 +205,53 @@ function MapUpdater({
   }, [recenterTrigger, map]);
 
   return null;
+}
+
+const heatColor = (heat: number) => (heat >= 70 ? '#F97316' : heat >= 40 ? '#F59E0B' : '#FCEA0D');
+const flameIconCache = new Map<string, L.DivIcon>();
+function flameIcon(heat: number) {
+  const c = heatColor(heat);
+  const key = c;
+  let ic = flameIconCache.get(key);
+  if (!ic) {
+    ic = new L.DivIcon({
+      html: `<div style="width:30px;height:30px;border-radius:50%;background:#0C0C0C;border:2px solid ${c};display:flex;align-items:center;justify-content:center;box-shadow:0 0 16px ${c}"><svg width="16" height="16" viewBox="0 0 24 24" fill="${c}" stroke="none"><path d="M12 2c1 3.5-1.5 5.5-1.5 8 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.4 2.2-3 2 1.5 3 3.7 3 6A6 6 0 0 1 6 15.5C6 10.5 11 8 12 2z"/></svg></div>`,
+      className: '', iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -16],
+    });
+    flameIconCache.set(key, ic);
+  }
+  return ic;
+}
+
+/** Zonas calientes (de "caza") en el mapa del conductor: círculos de calor + llama con explicación. */
+function HotspotLayer() {
+  const { hotspots, learned } = useHotspots(true, 'ride');
+  return (
+    <>
+      {hotspots.map((h) => (
+        <Circle
+          key={`c-${h.id}`} center={[h.lat, h.lng]} radius={230}
+          pathOptions={{ color: heatColor(h.heat), weight: 1.5, opacity: 0.7, fillColor: heatColor(h.heat), fillOpacity: 0.12 + h.heat / 600 }}
+          interactive={false}
+        />
+      ))}
+      {hotspots.map((h) => (
+        <Marker key={`f-${h.id}`} position={[h.lat, h.lng]} icon={flameIcon(h.heat)} zIndexOffset={-200}>
+          <Popup closeButton={false} className="llamago-place-popup">
+            <div style={{ minWidth: 170 }}>
+              <div style={{ fontWeight: 800, fontSize: 14 }}>🔥 {h.suggested ? 'Zona típica' : 'Zona caliente'}</div>
+              {h.name && <div style={{ fontSize: 12, marginTop: 2 }}>{h.name}</div>}
+              <div style={{ fontSize: 12, opacity: 0.75, marginTop: 4, lineHeight: 1.35 }}>
+                {h.suggested || !learned
+                  ? 'Lugar con mucho movimiento. Cuando haya más viajes, LlamaGO aprenderá las zonas reales.'
+                  : `${h.atThisHour} pedido${h.atThisHour === 1 ? '' : 's'} a esta hora · ${h.total} en el último mes y medio.`}
+              </div>
+            </div>
+          </Popup>
+        </Marker>
+      ))}
+    </>
+  );
 }
 
 const placeIconCache = new Map<string, L.DivIcon>();
@@ -428,6 +476,7 @@ export default function MapComponent() {
           recenterTrigger={mapRecenterTrigger}
         />
         <MapCenterReporter />
+        {role === 'DRIVER' && driverState === 'ONLINE' && <HotspotLayer />}
         <PlaceMarkers canGo={role === 'PASSENGER' && ['IDLE', 'LOCATION_READY', 'LOCATION_LOADING', 'CONFIRMING'].includes(passengerState)} />
         <MapInteractionTracker 
           onMapClick={() => setSelectedDriverId(null)} 

@@ -971,6 +971,7 @@ export const apiService = {
       paymentStatus: 'PENDING',
       status: 'SEARCHING_DRIVER',
       serviceType,
+      createdAtMs: nowMs,
       ...extra,
     };
 
