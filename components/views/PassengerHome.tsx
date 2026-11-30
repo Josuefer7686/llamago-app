@@ -27,6 +27,7 @@ import { surgeAmount } from '@/lib/surge';
 import { rideFare, tripKm } from '@/lib/fares';
 import { fmtKm } from '@/lib/delivery';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
+import { MapPicker } from '@/components/passenger/MapPicker';
 import { HomeDashboard } from '@/components/home/HomeDashboard';
 import { useAutoLocation } from '@/hooks/useAutoLocation';
 import { calculateDistanceMeters, formatDistance, getBearingDirectionLabel } from '@/utils/geo';
@@ -35,6 +36,8 @@ import { DriverData } from '@/services/mockData';
 export const PassengerHome = () => {
   // false = inicio con buscador universal; true = pantalla del mapa para pedir taxi
   const [taxiMode, setTaxiMode] = useState(false);
+  // Elegir el destino moviendo el mapa bajo un pin fijo
+  const [picking, setPicking] = useState(false);
   const { 
     user,
     currentLocation, setCurrentLocation,
@@ -431,11 +434,25 @@ export const PassengerHome = () => {
     );
   }
 
+  const startPick = () => {
+    haptics.selection();
+    setTaxiMode(true);
+    if (destination) handleClearDestination();
+    setPicking(true);
+  };
+  const confirmPick = (d: DestinationOption) => {
+    setPicking(false);
+    handlePickDestination(d);
+    setPassengerState('CONFIRMING');
+  };
+  const isPicking = picking && isIdle;
+
   if (showHome) {
     return (
       <div className="h-full w-full">
         <HomeDashboard
           onTerminal={() => setActiveTransportMode('TERMINAL_INTERPROVINCIAL')}
+          onPickOnMap={startPick}
           onTaxi={(dest) => {
             setTaxiMode(true);
             if (dest) {
@@ -460,7 +477,7 @@ export const PassengerHome = () => {
       <div className="relative z-30 px-4 pt-[max(1rem,env(safe-area-inset-top))] pointer-events-none space-y-3 max-w-[430px] mx-auto w-full">
         <div className="flex items-center justify-between gap-3 pointer-events-auto">
           {isIdle && (
-            <button type="button" aria-label="Volver al inicio" onClick={() => { haptics.selection(); handleClearDestination(); setTaxiMode(false); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/10 bg-surface touch-manipulation active:scale-95 transition">
+            <button type="button" aria-label="Volver al inicio" onClick={() => { haptics.selection(); if (isPicking) { setPicking(false); return; } handleClearDestination(); setTaxiMode(false); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/10 bg-surface touch-manipulation active:scale-95 transition">
               <ChevronLeft className="h-5 w-5" />
             </button>
           )}
@@ -492,12 +509,13 @@ export const PassengerHome = () => {
           </div>
         </div>
 
-        {isPlanning && (
+        {isPlanning && !isPicking && (
           <DestinationSearch
             selected={destination}
             onSelect={handlePickDestination}
             onClear={handleClearDestination}
             onGo={handleGoToDestination}
+            onPickOnMap={startPick}
           />
         )}
 
@@ -514,7 +532,9 @@ export const PassengerHome = () => {
       </div>
 
       {/* Botón de recentrar (fuera del panel solo cuando no hay panel arrastrable) */}
-      {passengerState !== 'CONFIRMING' && (
+      {isPicking && <MapPicker onConfirm={confirmPick} onCancel={() => setPicking(false)} />}
+
+      {passengerState !== 'CONFIRMING' && !isPicking && (
         <div className="relative z-20 px-4 w-full max-w-[430px] mx-auto flex justify-end pointer-events-none mb-3 mt-auto">
           <div className="pointer-events-auto">{gpsButton}</div>
         </div>

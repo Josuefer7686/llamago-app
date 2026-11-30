@@ -15,12 +15,13 @@ import { haptics } from '@/utils/haptics';
 
 interface Props {
   onTaxi: (dest: DestinationOption | null) => void;
+  onPickOnMap: () => void;
   onTerminal: () => void;
 }
 
 const press = 'touch-manipulation transition-transform duration-150 ease-out active:scale-[0.97]';
 
-export function HomeDashboard({ onTaxi, onTerminal }: Props) {
+export function HomeDashboard({ onTaxi, onTerminal, onPickOnMap }: Props) {
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const here = useAppStore((s) => s.currentLocation);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -89,6 +90,7 @@ export function HomeDashboard({ onTaxi, onTerminal }: Props) {
           menu={menu}
           onTaxi={onTaxi}
           onPlace={(id) => openPlace(id)}
+          onPickOnMap={onPickOnMap}
         />
 
         <div className="grid grid-cols-3 gap-2.5">

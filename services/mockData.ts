@@ -10,6 +10,8 @@ export interface DestinationOption {
   aliases?: string[];
   /** Destino escrito a mano por el pasajero (no está en el catálogo) */
   custom?: boolean;
+  /** Prioridad en el buscador: 0 admin, 1 locales del mapa, 2 barrios, 3 calles (menor = primero) */
+  rank?: number;
 }
 
 export type DestinationCategory =

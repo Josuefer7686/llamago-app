@@ -203,6 +203,27 @@ function MapUpdater({
   return null;
 }
 
+/** Avisa el centro del mapa (para "elegir en el mapa"): al terminar de mover y cuando se lo piden. */
+function MapCenterReporter() {
+  const map = useMap();
+  const emit = () => {
+    const c = map.getCenter();
+    window.dispatchEvent(new CustomEvent('llamago:map_center', { detail: { lat: c.lat, lng: c.lng } }));
+  };
+  useMapEvents({
+    movestart: () => window.dispatchEvent(new Event('llamago:map_move_start')),
+    moveend: emit,
+  });
+  // Al montar (por si alguien ya estaba esperando el centro)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { const t = setTimeout(emit, 300); return () => clearTimeout(t); }, [map]);
+  useEffect(() => {
+    window.addEventListener('llamago:map_center_request', emit);
+    return () => window.removeEventListener('llamago:map_center_request', emit);
+  });
+  return null;
+}
+
 export default function MapComponent() {
   const { 
     user, currentLocation, destination, role, passengerState, driverState, 
@@ -348,6 +369,7 @@ export default function MapComponent() {
         <MapUpdater 
           recenterTrigger={mapRecenterTrigger}
         />
+        <MapCenterReporter />
         <MapInteractionTracker 
           onMapClick={() => setSelectedDriverId(null)} 
           onZoomChange={(newZoom) => setCurrentZoom(newZoom)}

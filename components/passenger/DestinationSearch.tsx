@@ -4,13 +4,14 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight, Banknote, Bus, GraduationCap, Hotel, Landmark, MapPin, Search,
-  Send, ShoppingBasket, Stethoscope, Trees, Trophy, Wrench, X, Handshake,
+  Send, ShoppingBasket, Stethoscope, Trees, Trophy, Wrench, X, Handshake, MapPinned,
 } from 'lucide-react';
 import {
   DESTINATION_IN_PERSON, RIBERALTA_CENTER, RIBERALTA_DESTINATIONS,
   type DestinationCategory, type DestinationOption,
 } from '@/services/mockData';
 import { haptics } from '@/utils/haptics';
+import { usePlaces } from '@/hooks/usePlaces';
 
 /** Quita tildes y mayúsculas conservando la longitud (para poder resaltar). */
 const fold = (text: string) =>
@@ -66,9 +67,12 @@ interface Props {
   onSelect: (dest: DestinationOption) => void;
   onClear: () => void;
   onGo: () => void;
+  /** Abre el modo "elegir en el mapa" */
+  onPickOnMap?: () => void;
 }
 
-export function DestinationSearch({ selected, onSelect, onClear, onGo }: Props) {
+export function DestinationSearch({ selected, onSelect, onClear, onGo, onPickOnMap }: Props) {
+  const extra = usePlaces();
   const reduce = useReducedMotion();
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -83,17 +87,18 @@ export function DestinationSearch({ selected, onSelect, onClear, onGo }: Props) 
   const query = selected?.name ? '' : fold(text.trim());
 
   const results = useMemo<DestinationOption[]>(() => {
-    const places = RIBERALTA_DESTINATIONS.filter((d) => d.id !== DESTINATION_IN_PERSON.id);
+    const places = [...extra, ...RIBERALTA_DESTINATIONS.filter((d) => d.id !== DESTINATION_IN_PERSON.id)];
     if (!query) {
       return POPULAR_IDS.map((id) => places.find((p) => p.id === id)).filter(Boolean) as DestinationOption[];
     }
     return places
       .map((d) => ({ d, s: score(d, query) }))
       .filter((r) => r.s >= 0)
-      .sort((a, b) => a.s - b.s || a.d.name.localeCompare(b.d.name, 'es'))
-      .slice(0, 6)
+      // Primero lo que coincide por nombre; dentro de eso, los locales del mapa antes que barrios y calles
+      .sort((a, b) => Number(a.s > 2) - Number(b.s > 2) || (a.d.rank ?? 1) - (b.d.rank ?? 1) || a.s - b.s || a.d.name.localeCompare(b.d.name, 'es'))
+      .slice(0, 8)
       .map((r) => r.d);
-  }, [query]);
+  }, [query, extra]);
 
   // Lo escrito a mano (si no coincide exacto con un lugar) se ofrece como destino personalizado:
   // el conductor que acepte lo recibe automáticamente en el chat.
@@ -250,6 +255,23 @@ export function DestinationSearch({ selected, onSelect, onClear, onGo }: Props) 
               {query ? 'Resultados' : 'Lugares populares'}
             </p>
             <ul id={listId} role="listbox" className="pb-1.5 max-h-[52dvh] overflow-y-auto no-scrollbar">
+              {onPickOnMap && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => { haptics.selection(); setText(''); setOpen(false); inputRef.current?.blur(); onPickOnMap(); }}
+                    className="w-full min-h-14 px-4 py-2 flex items-center gap-3 text-left border-b border-white/10 mb-1 active:bg-white/[0.06]"
+                  >
+                    <span className="w-10 h-10 rounded-xl bg-gold-primary text-background flex items-center justify-center shrink-0">
+                      <MapPinned className="w-[18px] h-[18px]" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-bold text-white">Elegir en el mapa</span>
+                      <span className="block text-[13px] text-text-secondary">¿No lo encuentras? Marca el punto tú mismo</span>
+                    </span>
+                  </button>
+                </li>
+              )}
               {rows.map((dest, i) => {
                 const inPerson = dest.id === DESTINATION_IN_PERSON.id;
                 const Icon = inPerson ? Handshake : dest.custom ? Send : CATEGORY_ICON[dest.category ?? 'otro'];

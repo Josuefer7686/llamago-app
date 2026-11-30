@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Bike, MapPin, Search, Send, Store, UtensilsCrossed, X } from 'lucide-react';
+import { Bike, MapPin, MapPinned, Search, Send, Store, UtensilsCrossed, X } from 'lucide-react';
+import { usePlaces } from '@/hooks/usePlaces';
 import { RIBERALTA_CENTER, RIBERALTA_DESTINATIONS, DESTINATION_IN_PERSON, type DestinationOption } from '@/services/mockData';
 import { bs, type MenuItem, type Restaurant } from '@/lib/delivery';
 import { haptics } from '@/utils/haptics';
@@ -22,10 +23,13 @@ interface Props {
   menu: MenuItem[];
   onTaxi: (dest: DestinationOption | null) => void;
   onPlace: (restaurantId: string) => void;
+  /** Abre el mapa para marcar el destino a mano */
+  onPickOnMap: () => void;
 }
 
 /** Un solo buscador: lugares para viajar, restaurantes, tiendas y productos. */
-export function UniversalSearch({ restaurants, menu, onTaxi, onPlace }: Props) {
+export function UniversalSearch({ restaurants, menu, onTaxi, onPlace, onPickOnMap }: Props) {
+  const extra = usePlaces();
   const reduce = useReducedMotion();
   const listId = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -38,12 +42,15 @@ export function UniversalSearch({ restaurants, menu, onTaxi, onPlace }: Props) {
     if (q.length < 2) return [];
     const out: Row[] = [];
     const wantsTaxi = TAXI_WORDS.some((w) => q.startsWith(w) || w.startsWith(q));
-    const places = RIBERALTA_DESTINATIONS.filter((d) => d.id !== DESTINATION_IN_PERSON.id);
+    const places = [...extra, ...RIBERALTA_DESTINATIONS.filter((d) => d.id !== DESTINATION_IN_PERSON.id)];
     // "mototaxi al mercado" → busca "mercado"
     const destQ = q.replace(/^(mototaxi|taxi|moto|motocar|viaje|ir)\s+(al|a la|a|hasta)?\s*/, '').trim() || q;
     const dests = places
-      .filter((d) => [d.name, ...(d.aliases ?? []), d.address].some((x) => fold(x).includes(destQ)))
-      .slice(0, wantsTaxi ? 4 : 2);
+      .map((d) => ({ d, byName: fold(d.name).includes(destQ) }))
+      .filter((x) => x.byName || [...(x.d.aliases ?? []), x.d.address].some((t) => fold(t).includes(destQ)))
+      .sort((a, b) => Number(b.byName) - Number(a.byName) || (a.d.rank ?? 1) - (b.d.rank ?? 1))
+      .slice(0, wantsTaxi ? 5 : 3)
+      .map((x) => x.d);
     dests.forEach((dest) => out.push({ k: 'taxi', id: `t-${dest.id}`, dest }));
     const open = restaurants.filter((r) => r.active !== false);
     open.filter((r) => fold(`${r.name} ${r.category} ${r.description}`).includes(q)).slice(0, 4)
@@ -52,7 +59,7 @@ export function UniversalSearch({ restaurants, menu, onTaxi, onPlace }: Props) {
     menu.filter((m) => byId.has(m.restaurantId) && fold(`${m.name} ${m.category}`).includes(q)).slice(0, 6)
       .forEach((it) => out.push({ k: 'item', id: `i-${it.id}`, it, r: byId.get(it.restaurantId)! }));
     return out;
-  }, [q, restaurants, menu]);
+  }, [q, restaurants, menu, extra]);
 
   const custom = useMemo<DestinationOption | null>(() => {
     const typed = text.replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -117,6 +124,10 @@ export function UniversalSearch({ restaurants, menu, onTaxi, onPlace }: Props) {
                     <button key={s} type="button" onClick={() => { haptics.selection(); setText(s); input.current?.focus(); }} className="min-h-10 rounded-full border border-white/10 bg-surface-2 px-3.5 text-sm font-semibold touch-manipulation active:scale-95">{s}</button>
                   ))}
                 </div>
+                <button type="button" onClick={() => { haptics.selection(); done(); onPickOnMap(); }} className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-xl border border-white/10 bg-surface-2 px-3 text-left touch-manipulation active:scale-[0.98]">
+                  <MapPinned className="h-5 w-5 shrink-0 text-gold-primary" aria-hidden />
+                  <span className="text-[15px] font-semibold">Elegir destino en el mapa</span>
+                </button>
               </div>
             ) : (
               <ul id={listId} role="listbox" className="max-h-[56dvh] overflow-y-auto overscroll-contain py-1.5">
@@ -136,7 +147,7 @@ export function UniversalSearch({ restaurants, menu, onTaxi, onPlace }: Props) {
                           {row.k === 'taxi' ? `Viaje a ${row.dest.name}` : row.k === 'place' ? row.r.name : row.it.name}
                         </span>
                         <span className="block truncate text-[13px] text-text-secondary">
-                          {row.k === 'taxi' ? 'Mototaxi, taxi o motocar' : row.k === 'place' ? `${row.r.category}${row.r.open ? '' : ' · cerrado'}` : `${row.r.name} · ${bs(row.it.price)}`}
+                          {row.k === 'taxi' ? (row.dest.address && row.dest.address !== 'Riberalta' ? `${row.dest.address} · ir en taxi` : 'Mototaxi, taxi o motocar') : row.k === 'place' ? `${row.r.category}${row.r.open ? '' : ' · cerrado'}` : `${row.r.name} · ${bs(row.it.price)}`}
                         </span>
                       </span>
                     </button>
@@ -153,6 +164,15 @@ export function UniversalSearch({ restaurants, menu, onTaxi, onPlace }: Props) {
                     </button>
                   </li>
                 )}
+                <li>
+                  <button type="button" onClick={() => { haptics.selection(); done(); onPickOnMap(); }} className="flex min-h-14 w-full items-center gap-3 border-t border-white/10 px-4 py-2 text-left touch-manipulation active:bg-white/[0.06]">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold-primary text-background"><MapPinned className="h-[18px] w-[18px]" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-bold">Elegir destino en el mapa</span>
+                      <span className="block truncate text-[13px] text-text-secondary">¿No lo encuentras? Marca el punto tú mismo</span>
+                    </span>
+                  </button>
+                </li>
                 {!rows.length && !custom && <li className="px-4 py-3 text-sm text-text-secondary">Sin resultados</li>}
               </ul>
             )}
