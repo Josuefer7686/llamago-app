@@ -1,4 +1,4 @@
-const CACHE_NAME = 'llamago-v4.22';
+const CACHE_NAME = 'llamago-v4.23';
 const ASSETS_TO_CACHE = [
   '/',
   '/manifest.json',

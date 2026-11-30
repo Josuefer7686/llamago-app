@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { Crosshair, MapPin, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { PLACE_CATEGORIES, inServiceArea, type Place } from '@/lib/places';
 import { fmtCoords, parseCoords } from '@/lib/coords';
+import { TagInput } from './TagInput';
 
 const PickerMap = dynamic(() => import('./PlacePickerMap'), { ssr: false, loading: () => <div className="grid h-full place-items-center text-sm text-text-secondary">Cargando mapa…</div> });
 
@@ -12,10 +13,10 @@ const input = 'h-11 w-full rounded-xl border border-white/10 bg-surface-2 px-3 t
 const label = 'mb-1.5 block text-sm font-semibold text-text-secondary';
 const catLabel = (id: string) => PLACE_CATEGORIES.find((c) => c.id === id)?.label ?? 'Otro';
 
-type Draft = { id?: string; name: string; category: Place['category']; kind: string; address: string; aliases: string; lat: number | null; lng: number | null; active: boolean };
-const EMPTY: Draft = { name: '', category: 'salud', kind: '', address: '', aliases: '', lat: null, lng: null, active: true };
+type Draft = { id?: string; name: string; category: Place['category']; kind: string; address: string; aliases: string[]; lat: number | null; lng: number | null; active: boolean };
+const EMPTY: Draft = { name: '', category: 'salud', kind: '', address: '', aliases: [], lat: null, lng: null, active: true };
 const SOURCE: Record<string, string> = { admin: 'Agregado por ti', osm: 'OpenStreetMap', ovt: 'Overture' };
-const toDraft = (p: Place): Draft => ({ id: p.id, name: p.name, category: p.category, kind: p.kind || '', address: p.address, aliases: (p.aliases || []).join(', '), lat: p.lat, lng: p.lng, active: p.active !== false });
+const toDraft = (p: Place): Draft => ({ id: p.id, name: p.name, category: p.category, kind: p.kind || '', address: p.address, aliases: p.aliases || [], lat: p.lat, lng: p.lng, active: p.active !== false });
 
 async function api(method: 'GET' | 'POST', body?: unknown) {
   const r = await fetch('/api/admin/places', { method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
@@ -85,8 +86,9 @@ export function PlaceForm({ draft, onClose, onSaved, onUnauthorized }: { draft: 
             </div>
             <div><label className={label} htmlFor="pl-kind">Qué es (lo que ve la gente)</label><input id="pl-kind" className={input} value={d.kind} maxLength={30} onChange={(e) => setD({ ...d, kind: e.target.value })} placeholder="Ej.: Farmacia, Restaurante, Taller de motos" /></div>
             <div><label className={label} htmlFor="pl-addr">Dirección o referencia</label><input id="pl-addr" className={input} value={d.address} maxLength={120} onChange={(e) => setD({ ...d, address: e.target.value })} placeholder="Ej.: Av. Ejército, frente al mercado" /></div>
-            <div><label className={label} htmlFor="pl-alias">Otros nombres (separados por coma)</label><input id="pl-alias" className={input} value={d.aliases} onChange={(e) => setD({ ...d, aliases: e.target.value })} placeholder="Ej.: botica, farmacia del centro" />
-              <p className="mt-1 text-xs text-text-secondary">Así la gente lo encuentra aunque lo escriba distinto.</p>
+            <div><label className={label} htmlFor="pl-alias">Otros nombres (como lo conoce la gente)</label>
+              <TagInput id="pl-alias" value={d.aliases} onChange={(aliases) => setD({ ...d, aliases })} placeholder="Escribe y presiona Enter. Ej.: botica" />
+              <p className="mt-1 text-xs text-text-secondary">Cada nombre queda en un cuadrito. Así lo encuentran aunque lo busquen distinto.</p>
             </div>
             <label className="flex items-center gap-2.5 text-[15px]"><input type="checkbox" className="h-5 w-5 accent-[#FCEA0D]" checked={d.active} onChange={(e) => setD({ ...d, active: e.target.checked })} /> Visible en la app</label>
           </div>

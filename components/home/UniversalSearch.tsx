@@ -3,8 +3,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Bike, MapPin, MapPinned, Search, Send, Store, UtensilsCrossed, X } from 'lucide-react';
-import { usePlaces } from '@/hooks/usePlaces';
-import { RIBERALTA_CENTER, RIBERALTA_DESTINATIONS, DESTINATION_IN_PERSON, type DestinationOption } from '@/services/mockData';
+import { refreshPlaces, usePlaces } from '@/hooks/usePlaces';
+import { RIBERALTA_CENTER, DESTINATION_IN_PERSON, type DestinationOption } from '@/services/mockData';
 import { bs, type MenuItem, type Restaurant } from '@/lib/delivery';
 import { haptics } from '@/utils/haptics';
 
@@ -42,7 +42,7 @@ export function UniversalSearch({ restaurants, menu, onTaxi, onPlace, onPickOnMa
     if (q.length < 2) return [];
     const out: Row[] = [];
     const wantsTaxi = TAXI_WORDS.some((w) => q.startsWith(w) || w.startsWith(q));
-    const places = [...extra, ...RIBERALTA_DESTINATIONS.filter((d) => d.id !== DESTINATION_IN_PERSON.id)];
+    const places = extra.filter((d) => d.id !== DESTINATION_IN_PERSON.id);
     // "mototaxi al mercado" → busca "mercado"
     const destQ = q.replace(/^(mototaxi|taxi|moto|motocar|viaje|ir)\s+(al|a la|a|hasta)?\s*/, '').trim() || q;
     const dests = places
@@ -90,7 +90,7 @@ export function UniversalSearch({ restaurants, menu, onTaxi, onPlace, onPickOnMa
           ref={input}
           value={text}
           onChange={(e) => { setText(e.target.value); setOpen(true); }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => { refreshPlaces(); setOpen(true); }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') setOpen(false);
             if (e.key === 'Enter') { e.preventDefault(); if (rows[0]) pick(rows[0]); else if (custom) { haptics.selection(); done(); onTaxi(custom); } }

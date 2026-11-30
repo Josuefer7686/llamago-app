@@ -7,11 +7,11 @@ import {
   Send, ShoppingBasket, Stethoscope, Trees, Trophy, Wrench, X, Handshake, MapPinned,
 } from 'lucide-react';
 import {
-  DESTINATION_IN_PERSON, RIBERALTA_CENTER, RIBERALTA_DESTINATIONS,
+  DESTINATION_IN_PERSON, RIBERALTA_CENTER,
   type DestinationCategory, type DestinationOption,
 } from '@/services/mockData';
 import { haptics } from '@/utils/haptics';
-import { usePlaces } from '@/hooks/usePlaces';
+import { refreshPlaces, usePlaces } from '@/hooks/usePlaces';
 
 /** Quita tildes y mayúsculas conservando la longitud (para poder resaltar). */
 const fold = (text: string) =>
@@ -87,7 +87,7 @@ export function DestinationSearch({ selected, onSelect, onClear, onGo, onPickOnM
   const query = selected?.name ? '' : fold(text.trim());
 
   const results = useMemo<DestinationOption[]>(() => {
-    const places = [...extra, ...RIBERALTA_DESTINATIONS.filter((d) => d.id !== DESTINATION_IN_PERSON.id)];
+    const places = extra.filter((d) => d.id !== DESTINATION_IN_PERSON.id);
     if (!query) {
       return POPULAR_IDS.map((id) => places.find((p) => p.id === id)).filter(Boolean) as DestinationOption[];
     }
@@ -189,6 +189,7 @@ export function DestinationSearch({ selected, onSelect, onClear, onGo, onPickOnM
               setOpen(true);
             }}
             onFocus={(e) => {
+              refreshPlaces();
               setOpen(true);
               if (selected) e.currentTarget.select();
             }}
