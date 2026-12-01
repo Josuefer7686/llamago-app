@@ -10,6 +10,15 @@ import { motion, AnimatePresence } from 'motion/react';
 import { haptics } from '@/utils/haptics';
 import { audio } from '@/utils/audio';
 import { apiService } from '@/services/apiService';
+import { useDriverCard } from '@/components/driver/DriverIdentityCard';
+
+/** Foto de la otra persona del chat; si no hay, sus iniciales (nunca una foto de stock). */
+function ChatAvatar({ src, name, className }: { src?: string; name: string; className: string }) {
+  const [broken, setBroken] = useState(false);
+  const initials = name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?';
+  if (src && !broken) return <img src={src} alt={name} onError={() => setBroken(true)} className={`${className} object-cover`} />;
+  return <div aria-label={name} className={`${className} grid place-items-center bg-gold-primary/15 font-black text-gold-primary`}>{initials}</div>;
+}
 
 const REPORT_REASONS = ['Apodo ofensivo', 'Malas palabras', 'Acoso o amenazas', 'Otro motivo'];
 
@@ -39,15 +48,21 @@ export const MessagesView = () => {
   const longPressed = useRef(false);
   const [isWalletChatOpen, setIsWalletChatOpen] = useState(false);
   const [isInputFocused, setIsInputFocused] = useState(false);
-  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+  // Con el teclado abierto el chat se ajusta a la parte VISIBLE de la pantalla (así la cabecera no se esconde)
+  const [kb, setKb] = useState<{ top: number; h: number } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const effectiveChatId = selectedChatId;
   const rideId = activeTrip?.id;
 
-  const driverName = assignedDriver?.name || activeTrip?.driver?.name || (role === 'PASSENGER' ? 'Conductor LlamaGO' : 'Pasajero LlamaGO');
-  const driverAvatar = assignedDriver?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80';
+  // Foto real del conductor verificado (rostro del registro); el conductor ve las iniciales del pasajero.
+  const driverCard = useDriverCard(role === 'PASSENGER' ? (selectedChatId ?? activeTrip?.id ?? null) : null);
+  const driverAvatar = role === 'PASSENGER' ? (driverCard?.facePhoto || assignedDriver?.avatar || '') : '';
+  const driverName = role === 'PASSENGER'
+    ? (driverCard?.fullName || assignedDriver?.name || activeTrip?.driver?.name || 'Conductor LlamaGO')
+    : (activeTrip?.passengerName || 'Pasajero LlamaGO');
 
   // Listen to real-time chat messages in Firestore for the active ride
   useEffect(() => {
@@ -108,9 +123,11 @@ export const MessagesView = () => {
     if (typeof window === 'undefined') return;
 
     const handleViewportResize = () => {
-      if (window.visualViewport) {
-        setViewportHeight(window.visualViewport.height);
-      }
+      const vv = window.visualViewport;
+      if (!vv) return;
+      const open = vv.height < window.innerHeight - 120;
+      setKb(open ? { top: vv.offsetTop, h: vv.height } : null);
+      if (open) setTimeout(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; }, 60);
     };
 
     if (window.visualViewport) {
@@ -128,7 +145,9 @@ export const MessagesView = () => {
 
   // Scroll to bottom when messages or active chat changes
   const scrollToBottom = (instant = false) => {
-    messagesEndRef.current?.scrollIntoView({ behavior: instant ? 'auto' : 'smooth' });
+    // solo se mueve la lista de mensajes (scrollIntoView movía toda la pantalla y escondía la cabecera)
+    const el = listRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: instant ? 'auto' : 'smooth' });
   };
 
   useEffect(() => {
@@ -169,11 +188,11 @@ export const MessagesView = () => {
   if (isWalletChatOpen && role === 'DRIVER') {
     return (
       <div 
-        className="w-full flex flex-col justify-between bg-background text-white relative overflow-hidden transition-all duration-200"
-        style={{ height: viewportHeight ? `${viewportHeight}px` : '100dvh' }}
+        className={`w-full flex flex-col bg-background text-white overflow-hidden ${kb ? 'fixed inset-x-0 z-[60]' : 'relative h-full'}`}
+        style={kb ? { top: kb.top, height: kb.h } : undefined}
       >
         {/* Header */}
-        <div className="shrink-0 pt-safe px-4 py-3 bg-surface/90 border-b border-border-custom backdrop-blur-md z-20 flex items-center gap-3">
+        <div className="shrink-0 px-4 pb-3 bg-surface/95 border-b border-border-custom backdrop-blur-md z-20 flex items-center gap-3" style={{ paddingTop: kb ? 12 : 'max(12px, env(safe-area-inset-top))' }}>
           <button
             onClick={() => {
               haptics.selection();
@@ -204,7 +223,7 @@ export const MessagesView = () => {
         </div>
 
         {/* Messages Scroll Area */}
-        <div className="flex-1 p-4 overflow-y-auto no-scrollbar space-y-3 relative z-10">
+        <div className="flex-1 min-h-0 p-4 overflow-y-auto overscroll-contain no-scrollbar space-y-3 relative z-10">
           {/* Welcome Intro Bubble */}
           <div className="p-4 rounded-3xl bg-surface border border-border-custom text-xs space-y-2">
             <div className="flex items-center gap-2 text-gold-primary font-bold">
@@ -294,11 +313,11 @@ export const MessagesView = () => {
   if (effectiveChatId) {
     return (
       <div 
-        className="w-full flex flex-col justify-between bg-background text-white relative overflow-hidden transition-all duration-200"
-        style={{ height: viewportHeight ? `${viewportHeight}px` : '100dvh' }}
+        className={`w-full flex flex-col bg-background text-white overflow-hidden ${kb ? 'fixed inset-x-0 z-[60]' : 'relative h-full'}`}
+        style={kb ? { top: kb.top, height: kb.h } : undefined}
       >
         {/* Header */}
-        <div className="shrink-0 pt-safe px-4 py-3 bg-surface/90 border-b border-border-custom backdrop-blur-md z-20 flex items-center gap-3">
+        <div className="shrink-0 px-4 pb-3 bg-surface/95 border-b border-border-custom backdrop-blur-md z-20 flex items-center gap-3" style={{ paddingTop: kb ? 12 : 'max(12px, env(safe-area-inset-top))' }}>
           <button
             onClick={() => {
               haptics.selection();
@@ -310,11 +329,7 @@ export const MessagesView = () => {
           </button>
 
           <div className="relative">
-            <img
-              src={driverAvatar}
-              alt={roomName}
-              className="w-10 h-10 rounded-full object-cover border border-gold-primary/40 shadow-md"
-            />
+            <ChatAvatar src={driverAvatar} name={roomName} className="w-11 h-11 rounded-full border-2 border-gold-primary/60 shadow-md" />
             {isChatOpen && <div className="w-3.5 h-3.5 rounded-full bg-gold-primary border-2 border-background absolute bottom-0 right-0 animate-pulse" />}
           </div>
           
@@ -347,7 +362,7 @@ export const MessagesView = () => {
         </div>
 
         {/* Messages Scroll Area */}
-        <div className="flex-1 p-4 overflow-y-auto no-scrollbar space-y-3 relative z-10">
+        <div ref={listRef} className="flex-1 min-h-0 p-4 overflow-y-auto overscroll-contain no-scrollbar space-y-3 relative z-10">
           {roomMessages.length === 0 ? (
             <div className="p-6 text-center my-auto space-y-2 text-text-secondary">
               <MessageCircleIcon />
@@ -637,11 +652,7 @@ export const MessagesView = () => {
             >
               <div className="flex items-center gap-3.5">
                 <div className="relative">
-                  <img
-                    src={driverAvatar}
-                    alt={driverName}
-                    className="w-12 h-12 rounded-2xl object-cover border-2 border-gold-primary"
-                  />
+                  <ChatAvatar src={driverAvatar} name={driverName} className="w-12 h-12 rounded-2xl border-2 border-gold-primary" />
                   <div className="w-3.5 h-3.5 rounded-full bg-gold-primary border-2 border-background absolute bottom-0 right-0 animate-ping" />
                 </div>
                 <div>
