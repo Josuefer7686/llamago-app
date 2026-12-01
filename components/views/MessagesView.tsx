@@ -22,12 +22,27 @@ function ChatAvatar({ src, name, className }: { src?: string; name: string; clas
 
 const REPORT_REASONS = ['Apodo ofensivo', 'Malas palabras', 'Acoso o amenazas', 'Otro motivo'];
 
-const PRESET_MESSAGES = [
-  'Ya estoy cerca de tu ubicación.',
-  'Perfecto, gracias.',
-  'Voy por la avenida principal.',
-  'Sí, aquí te espero.',
-];
+/** Mensajes rápidos según quién escribe (conductor o pasajero). */
+const PRESET_MESSAGES = {
+  DRIVER: [
+    'Ya voy en camino 🛵',
+    'Llego en 2 minutos.',
+    'Ya llegué, estoy afuera.',
+    '¿Dónde estás exactamente?',
+    'No encuentro la dirección, ¿me das una referencia?',
+    'Hay tráfico, llego en un momento.',
+    'Gracias por viajar conmigo 🙏',
+  ],
+  PASSENGER: [
+    'Aquí te espero.',
+    'Ya salgo 🏃',
+    '¿Cuánto te falta?',
+    'Estoy en la puerta.',
+    'Espérame un minuto, por favor.',
+    'Llevo cosas/bulto, ¿hay espacio?',
+    'Gracias 🙏',
+  ],
+} as const;
 
 export const MessagesView = () => {
   const { 
@@ -412,7 +427,7 @@ export const MessagesView = () => {
         <div className="shrink-0 bg-surface/95 border-t border-border-custom backdrop-blur-2xl p-3 z-30 space-y-2.5 shadow-2xl">
           {/* Quick Presets Scrollable */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-            {PRESET_MESSAGES.map((preset, idx) => (
+            {PRESET_MESSAGES[role === 'DRIVER' ? 'DRIVER' : 'PASSENGER'].map((preset, idx) => (
               <motion.button
                 key={idx}
                 whileHover={{ scale: 1.05 }}
