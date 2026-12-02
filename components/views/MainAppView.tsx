@@ -21,10 +21,14 @@ import { syncPush } from '@/services/pushClient';
 import { hasPendingRestaurant } from '@/services/adClient';
 import { DriverVerificationGate } from '@/components/driver/DriverVerificationGate';
 import { NavigationScreen } from '@/components/nav/NavigationScreen';
+import { RewardsHost } from '@/components/rewards/RewardsHost';
+import { claimPendingRef } from '@/services/rewardsClient';
 
 function MainAppInner() {
   useEffect(() => { void syncPush(); }, []);
   const { role, activeTab, setActiveTab, activeTrip, assignedDriver, passengerState, driverState } = useAppStore();
+  // Pasajero que entró por el link de un conductor: queda como su invitado (si aún no viajó)
+  useEffect(() => { if (role === 'PASSENGER') void claimPendingRef(); }, [role]);
   // Un aviso al celular de un restaurante abre directo Delivery
   useEffect(() => { if (hasPendingRestaurant()) setActiveTab('DELIVERY'); }, [setActiveTab]);
   const [activeToast, setActiveToast] = useState<ToastMessageData | null>(null);
@@ -138,6 +142,7 @@ function MainAppInner() {
       </div>
       <BottomNavigation />
       <NavigationScreen />
+      {role === 'DRIVER' && <RewardsHost />}
     </div>
   );
 }

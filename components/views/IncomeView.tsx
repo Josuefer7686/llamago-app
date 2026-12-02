@@ -12,6 +12,7 @@ import { QrTopupModal } from '@/components/modals/QrTopupModal';
 import { DriverWalletTutorialModal } from '@/components/modals/DriverWalletTutorialModal';
 import { apiService, DriverBox } from '@/services/apiService';
 import { haptics } from '@/utils/haptics';
+import { RewardsEntryCard } from '@/components/rewards/RewardsEntryCard';
 
 export const IncomeView = () => {
   const { user, driverState, topUpWallet, setHasCompletedDriverTutorial } = useAppStore();
@@ -165,6 +166,9 @@ export const IncomeView = () => {
             <span>Recargar Saldo (QR Bolivia Instantáneo)</span>
           </button>
         </div>
+
+        {/* Centro de recompensas */}
+        <RewardsEntryCard />
 
         {/* Main Today Earnings Card */}
         <div className="p-5 rounded-3xl bg-surface border border-gold-primary/40 shadow-2xl relative overflow-hidden">

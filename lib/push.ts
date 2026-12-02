@@ -1,6 +1,10 @@
 import 'server-only';
 import crypto from 'node:crypto';
-import webpush from 'web-push';
+import * as webpushNs from 'web-push';
+
+// web-push es CommonJS: según el empaquetador llega como `default` o como el módulo mismo
+const wpMod: any = webpushNs;
+const webpush = (typeof wpMod.setVapidDetails === 'function' ? wpMod : wpMod['default']) as typeof import('web-push');
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 

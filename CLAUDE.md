@@ -146,6 +146,15 @@ Visor en vivo de Firestore en español, solo para el dueño. **Lee por el servid
 - **Panel `/admin` → Delivery → Restaurantes y menú** ([`DeliveryManager.tsx`](components/admin/DeliveryManager.tsx), API `/api/admin/delivery`): alta/edición de restaurantes y platos con fotos, abierto/cerrado, agotado y cancelar pedidos en curso. Los de demostración (`demo: true`) se crean con `node scripts/seed-delivery.mjs` y se quitan con `--remove`.
 - `node scripts/publish-rules.mjs` publica `firestore.rules` en el proyecto de `.env.local` sin abrir la consola.
 
+### 3.6f. Recompensas de conductores (solo conductores; el pasajero no ve nada)
+- **Invita pasajeros (misión principal):** cada conductor tiene su link `https://llamago.vercel.app/?ref=CODIGO` (WhatsApp, copiar o QR en la app). El pasajero que entra por el link queda como invitado al elegir "Pasajero" (`captureRefFromUrl` en `app/(app)/page.tsx` → `claimPendingRef` en `MainAppView`; sin campo de código). Cuando ese invitado termina su **primer viaje o pedido** (≥ precio mínimo), el conductor que lo invitó gana **2 viajes gratis** (`users.freeTripsRemaining` con `increment`, solo servidor) + puntos.
+- **Puntos y niveles** (Bronce 0 / Plata 300 / Oro 1000 / Diamante 2500): +10 por viaje, +10 por entrega, +50 por invitado, más misiones. Al subir a un nivel con premio se crea `reward_prizes` PENDING y avisa por Telegram; el premio físico se entrega a mano y se marca en el panel. Los puntos no se canjean.
+- **Misiones** (`reward_missions`): RIDES / DELIVERIES / REFERRALS, semanales (se reinician el lunes, hora Bolivia) o una sola vez; premio en viajes gratis y/o puntos, automático.
+- **Todo premio lo da el servidor** (`lib/rewardsServer.ts`): los viajes se cuentan en `/api/push/event` (`ride_update` COMPLETED, lee el viaje real) y las entregas en `deliverOrder`; `reward_events/{RIDE|DELIVERY}_{id}` evita contar dos veces. Anti-trampa: no a uno mismo, una vez por pasajero, solo pasajeros sin viajes previos, tope diario por conductor, precio mínimo, anular desde el panel.
+- Datos: `system_config/rewards` (campaña, puntos, niveles), `driver_rewards/{uid}` (el conductor solo lee el suyo, en vivo), `referral_codes`, `referrals/{pasajero}`, `reward_events`, `reward_prizes` (solo servidor).
+- App: `components/rewards/` (`RewardsCenter`, `RewardsHost` con aviso Dynamic Island y sincronía de viajes gratis, `RewardsEntryCard`). Entradas: tarjeta en **Ingresos**, fila en **Perfil**, globito "N gratis" del inicio. API: `GET /api/rewards/me`, `POST /api/rewards/referral`.
+- Panel `/admin` → **Recompensas** (`RewardsManager`, `/api/admin/rewards`): campaña (activar/pausar, fecha fin, viajes por invitado, tope), niveles y premios, misiones, ranking con ± puntos, premios por entregar, invitados con "Anular". Semilla: `node scripts/seed-rewards.mjs`.
+
 ### 3.7. Directorio `components/map/`
 - [`MapComponent.tsx`](components/map/MapComponent.tsx): Componente Leaflet con marcadores personalizados (pasajero, conductores cercanos, rutas trazadas y radio de búsqueda).
 - [`MapView.tsx`](components/map/MapView.tsx): Envoltorio cliente con importación dinámica (`next/dynamic` con `ssr: false`) para evitar errores de compilación del objeto `window` en Next.js.
@@ -396,6 +405,6 @@ curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
 - **Riesgos que quedan (aceptados por ahora):** la comisión por viaje y las calificaciones se escriben desde el cliente (un conductor tramposo podría no descontarse la comisión o un pasajero manipular una calificación). Para blindarlo hay que moverlos a rutas de servidor.
 - Nunca subas tokens, claves ni `.env*` al repositorio. Si se filtra un token, revócalo en @BotFather (`/revoke`).
 
-- **Versión actual: 3.0** (`lib/appVersion.ts`: `APP_VERSION`, `DATA_EPOCH = 3`; SW `llamago-v3.1`). Al abrir la app, si la cuenta guardada ya no existe en Firebase se cierra la sesión con el aviso de reinicio.
+- **Versión actual: 3.0** (`lib/appVersion.ts`: `APP_VERSION`, `DATA_EPOCH = 3`; SW `llamago-v4.28`). Al abrir la app, si la cuenta guardada ya no existe en Firebase se cierra la sesión con el aviso de reinicio.
 
 - **Marca LlamaGO:** proyecto de Firebase `llamago-bo` (Firestore en São Paulo, Auth con Google y correo/contraseña), correo interno del login por teléfono `@llamago.bo`, clave local de sesión `llamago-session-v1`, dominio `llamago.vercel.app`. El logo de `public/` es provisional (texto + pin) hasta tener el definitivo.

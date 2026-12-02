@@ -220,3 +220,20 @@ test('delivery: el chat es solo del cliente y su repartidor, y se cierra al term
   await assertFails(getDoc(doc(as('pax2'), 'delivery_orders/o1/messages/m1')));
   await assertFails(setDoc(doc(as('pax1'), 'delivery_orders/o2/messages/m5'), { senderId: 'pax1', text: 'tarde' }));
 });
+
+test('recompensas: el conductor solo lee las suyas y nadie las escribe; invitaciones cerradas', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'driver_rewards/driver1'), { points: 10, code: 'JOSU7K2' });
+    await setDoc(doc(ctx.firestore(), 'referrals/pax1'), { driverId: 'driver1', status: 'REGISTERED' });
+    await setDoc(doc(ctx.firestore(), 'referral_codes/JOSU7K2'), { driverId: 'driver1' });
+  });
+  await assertSucceeds(getDoc(doc(as('driver1'), 'driver_rewards/driver1')));
+  await assertFails(getDoc(doc(as('pax1'), 'driver_rewards/driver1')));
+  await assertFails(updateDoc(doc(as('driver1'), 'driver_rewards/driver1'), { points: 99999 }));
+  await assertFails(setDoc(doc(as('driver1'), 'driver_rewards/driver1'), { points: 5 }));
+  await assertFails(getDoc(doc(as('driver1'), 'referrals/pax1')));
+  await assertFails(setDoc(doc(as('pax1'), 'referrals/pax1'), { driverId: 'driver1', status: 'COMPLETED' }));
+  await assertFails(getDoc(doc(as('pax1'), 'referral_codes/JOSU7K2')));
+  await assertFails(setDoc(doc(as('driver1'), 'reward_missions/m1'), { target: 1, rewardFreeTrips: 50 }));
+  await assertFails(setDoc(doc(as('driver1'), 'reward_events/RIDE_r1'), { x: 1 }));
+});

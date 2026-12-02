@@ -9,11 +9,14 @@ import { audio } from '@/utils/audio';
 import { apiService } from '@/services/apiService';
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { VehicleType } from '@/services/mockData';
+import { pendingRef } from '@/services/rewardsClient';
 
 export const RoleSelectionView = () => {
   const { user, updateUserProfile, setRole, setCurrentView } = useAppStore();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Vino por el link de un conductor (solo un aviso chiquito; el registro del invitado es automático)
+  const [invited] = useState(() => typeof window !== 'undefined' && !!pendingRef());
 
   // Si el usuario ya cuenta con rol seleccionado permanentemente, redirigir directo a MAIN_APP
   useEffect(() => {
@@ -63,6 +66,11 @@ export const RoleSelectionView = () => {
               <h2 className="text-2xl font-bold tracking-tight mb-2">
                 ¿Cómo quieres usar <span className="text-white">Llama</span><span className="text-gold-primary">GO</span>?
               </h2>
+              {invited && (
+                <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-gold-primary/40 bg-gold-primary/10 px-3 py-1 text-[11px] font-bold text-gold-light">
+                  Te invitó un conductor de LlamaGO 🙌
+                </p>
+              )}
               <p className="text-xs text-text-secondary">
                 Selecciona el tipo de cuenta para este registro. Por seguridad, la cuenta queda vinculada permanentemente a este rol.
               </p>

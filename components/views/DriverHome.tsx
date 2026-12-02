@@ -5,10 +5,11 @@ import { useState, useEffect, useRef } from 'react';
 import { useAppStore, LocationPoint } from '@/store/useAppStore';
 import { MapView } from '@/components/map/MapView';
 import { 
-  Power, Navigation, MapPin, MessageSquare, Check, X, Clock, DollarSign, User, Bike, ChevronRight, AlertCircle, QrCode, Sparkles, Wrench, AlertTriangle, TrendingUp, TrendingDown 
+  Power, Navigation, MapPin, MessageSquare, Check, X, Clock, DollarSign, User, Bike, ChevronRight, AlertCircle, QrCode, Sparkles, Wrench, AlertTriangle, TrendingUp, TrendingDown, Gift 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { haptics } from '@/utils/haptics';
+import { openRewards } from '@/components/rewards/rewardsStore';
 import { audio } from '@/utils/audio';
 import { calculateBearing, calculateDistanceMeters } from '@/utils/geo';
 
@@ -636,10 +637,14 @@ export const DriverHome = () => {
           <div className="flex items-center gap-2">
             {/* Free Trips Gift Badge */}
             {freeTrips > 0 && (
-              <div className="px-2.5 py-1.5 rounded-2xl bg-gradient-to-r from-gold-primary/20 to-gold-light/20 border border-gold-primary text-gold-primary backdrop-blur-md text-xs font-black flex items-center gap-1 shadow-lg animate-pulse">
-                <Bike className="w-3.5 h-3.5" />
+              <button
+                onClick={() => { haptics.selection(); openRewards(); }}
+                aria-label={`${freeTrips} viajes gratis. Abrir recompensas`}
+                className="px-2.5 py-1.5 rounded-2xl bg-gradient-to-r from-gold-primary/20 to-gold-light/20 border border-gold-primary text-gold-primary backdrop-blur-md text-xs font-black flex items-center gap-1 shadow-lg active:scale-95"
+              >
+                <Gift className="w-3.5 h-3.5" />
                 <span>{freeTrips} gratis</span>
-              </div>
+              </button>
             )}
 
             {/* Quick Wallet Balance Pill */}

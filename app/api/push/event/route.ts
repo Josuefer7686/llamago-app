@@ -3,6 +3,7 @@ import { getAdminDb } from '@/lib/firebaseAdmin';
 import { verifyCaller } from '@/lib/safety';
 import { sendPush } from '@/lib/push';
 import { pushRideWave } from '@/lib/dispatchServer';
+import { trackRideDoc } from '@/lib/rewardsServer';
 
 export const runtime = 'nodejs';
 
@@ -47,6 +48,8 @@ export async function POST(req: NextRequest) {
 
       if (event === 'ride_update') {
         const status = String(ride.status);
+        // Recompensas: puntos, misiones y viajes gratis por invitados (se cuenta una sola vez por viaje)
+        if (status === 'COMPLETED') await trackRideDoc(db, id, ride);
         if (ride.lastPushStatus === status) return NextResponse.json({ ok: true, skipped: true });
         let target = '', msg: { title: string; body: string } | null = null;
         if (status === 'CANCELLED') {

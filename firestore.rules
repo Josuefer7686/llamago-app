@@ -203,6 +203,13 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.passengerId == request.auth.uid;
       allow update, delete: if false;
     }
+    // ───────── Recompensas de conductores: solo el servidor da premios ─────────
+    // (referrals, referral_codes, reward_missions, reward_events y reward_prizes no tienen regla: cerradas)
+    match /driver_rewards/{driverId} {
+      allow read: if isSelf(driverId);
+      allow write: if false;
+    }
+
     match /terminal_encomiendas/{encomiendaId} {
       // el código de rastreo permite consultar un envío ajeno: lectura con sesión
       allow read: if signedIn();

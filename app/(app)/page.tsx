@@ -12,11 +12,15 @@ import { RoleSelectionView } from '@/components/views/RoleSelectionView';
 import { MainAppView } from '@/components/views/MainAppView';
 import dynamic from 'next/dynamic';
 import { SmartPwaInstallModal } from '@/components/modals/SmartPwaInstallModal';
+import { captureRefFromUrl } from '@/services/rewardsClient';
 
 export default function App() {
   const { currentView, setCurrentView, user, loginUser } = useAppStore();
 
   // Register Service Worker and actively check for updates to refresh installed PWAs
+  // Link de invitación de un conductor (?ref=...): se guarda para cuando el pasajero se registre
+  useEffect(() => { captureRefFromUrl(); }, []);
+
   useEffect(() => {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').then((registration) => {

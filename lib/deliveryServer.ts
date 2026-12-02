@@ -2,6 +2,7 @@ import 'server-only';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { notifyAdmin } from '@/lib/safety';
 import { driverUids, sendPush } from '@/lib/push';
+import { trackJob } from '@/lib/rewardsServer';
 import {
   ACTIVE_STATUSES, AD_SLOTS, COMMISSION_BS, MAX_ITEM_QTY, MAX_NOTE, MAX_TIP, PROMO_ORDERS, TIP_OPTIONS, promoCustomerFee, promoGift, bs, deliveryFeeFor, roadKm, unitPriceFor,
   type AdSlot, type DeliveryOrder, type MenuItem, type OpenOrder, type Restaurant,
@@ -230,6 +231,10 @@ export async function deliverOrder(db: Firestore, uid: string, orderId: string):
   } catch (e: any) {
     return fail(e?.message || 'No se pudo cerrar el pedido.');
   }
+  await (async () => {
+    const o = (await ref.get()).data();
+    if (o) await trackJob(db, { kind: 'DELIVERY', jobId: orderId, driverId: uid, customerId: String(o.customerId || ''), price: Number(o.deliveryFee || 0) }).catch((e) => console.warn('rewards delivery', e));
+  })().catch(() => {});
   await pushSafe((async () => {
     const o = (await ref.get()).data();
     if (o) await sendPush([o.customerId], { title: '¡Pedido entregado! ✅', body: 'Que lo disfrutes. Gracias por pedir con LlamaGO.', tag: `del-${orderId}`, urgent: true });
