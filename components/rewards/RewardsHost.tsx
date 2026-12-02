@@ -6,8 +6,7 @@ import { db } from '@/lib/firebase';
 import { useAppStore } from '@/store/useAppStore';
 import { rewardsClient } from '@/services/rewardsClient';
 import { IosDynamicIslandNotification, type DynamicIslandBannerData } from '@/components/shared/IosDynamicIslandNotification';
-import { RewardsCenter } from './RewardsCenter';
-import { refreshRewards, useRewards } from './rewardsStore';
+import { openRewards, refreshRewards, useRewards } from './rewardsStore';
 
 /** Viajes gratis reales (los que dio el servidor) → al estado local, para que la app no cobre comisión de más. */
 async function syncFreeTrips(uid: string) {
@@ -22,11 +21,11 @@ async function syncFreeTrips(uid: string) {
   } catch { /* sin conexión: se corrige al volver */ }
 }
 
-/** Solo conductores: centro de recompensas + aviso arriba cuando gana algo (en vivo). */
+/** Solo conductores: escucha sus recompensas en vivo y avisa arriba cuando gana algo. */
 export function RewardsHost() {
   const uid = useAppStore((s) => s.user?.id);
   const setLive = useRewards((s) => s.setLive);
-  const setOpen = useRewards((s) => s.setOpen);
+  const setUnseen = useRewards((s) => s.setUnseen);
   const [banner, setBanner] = useState<DynamicIslandBannerData | null>(null);
   const seen = useRef<number>(0);
 
@@ -47,15 +46,15 @@ export function RewardsHost() {
         title: top.kind === 'LEVEL' ? '¡Subiste de nivel!' : top.kind === 'INFO' ? 'Recompensas' : '¡Ganaste un premio!',
         subtitle: top.text,
       });
+      if (useAppStore.getState().activeTab !== 'REWARDS') setUnseen(true);
       void syncFreeTrips(uid);
     });
     return () => unsub();
-  }, [uid, setLive]);
+  }, [uid, setLive, setUnseen]);
 
   return (
     <>
-      <IosDynamicIslandNotification banner={banner} onClose={() => setBanner(null)} onAction={() => { setBanner(null); setOpen(true); }} />
-      <RewardsCenter />
+      <IosDynamicIslandNotification banner={banner} onClose={() => setBanner(null)} onAction={() => { setBanner(null); openRewards(); }} />
     </>
   );
 }

@@ -9,7 +9,6 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { haptics } from '@/utils/haptics';
-import { RewardsEntryCard } from '@/components/rewards/RewardsEntryCard';
 import { audio } from '@/utils/audio';
 import { notifications } from '@/utils/notifications';
 import { enablePush, getPromoPref, setPromoPref } from '@/services/pushClient';
@@ -251,9 +250,6 @@ export const ProfileView = () => {
 
         {/* Functional Menu Items */}
         <div className="p-2 rounded-3xl bg-surface border border-border-custom space-y-1">
-
-          {/* RECOMPENSAS (EXCLUSIVO CONDUCTOR) */}
-          {user?.role === 'DRIVER' && <RewardsEntryCard compact />}
 
           {/* CAMBIAR TIPO DE VEHÍCULO (EXCLUSIVO CONDUCTOR) */}
           {user?.role === 'DRIVER' && (

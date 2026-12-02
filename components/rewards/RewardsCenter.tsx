@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import QRCode from 'qrcode';
 import {
-  ArrowLeft, Bike, Check, CheckCircle2, Copy, Gift, History, QrCode, RefreshCw, ShieldCheck, Sparkles, Star, Trophy, UserPlus, Users, UtensilsCrossed, X,
+  Bike, Check, CheckCircle2, Copy, Gift, History, QrCode, RefreshCw, ShieldCheck, Sparkles, Star, Trophy, UserPlus, Users, UtensilsCrossed, X,
 } from 'lucide-react';
 import { haptics } from '@/utils/haptics';
 import { levelFor, progressFor, type MissionType, type RewardHistoryItem, type RewardMission } from '@/lib/rewards';
@@ -27,21 +27,12 @@ const MISSION_ICON: Record<MissionType, typeof Bike> = { RIDES: Bike, DELIVERIES
 const HISTORY_ICON: Record<RewardHistoryItem['kind'], typeof Bike> = { POINTS: Star, FREE_TRIPS: Gift, LEVEL: Trophy, REFERRAL: UserPlus, INFO: Sparkles };
 
 export function RewardsCenter() {
-  const { open, setOpen, data, error } = useRewards();
+  const { data, error } = useRewards();
   const [qr, setQr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const close = () => { haptics.selection(); setOpen(false); setQr(null); };
-
-  // Volver atrás con el botón del teléfono cierra el centro
-  useEffect(() => {
-    if (!open) return;
-    void refreshRewards();
-    window.history.pushState({ rewards: true }, '');
-    const onPop = () => setOpen(false);
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, [open, setOpen]);
+  // Cada vez que entra a la pestaña, datos frescos (misiones de la semana, campaña)
+  useEffect(() => { void refreshRewards(); }, []);
 
   const share = () => {
     if (!data) return;
@@ -61,20 +52,12 @@ export function RewardsCenter() {
   };
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          key="rewards"
-          initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-          transition={{ type: 'spring', duration: 0.42, bounce: 0.08 }}
-          className="fixed inset-0 z-[2500] flex flex-col bg-background text-white"
-          role="dialog" aria-modal="true" aria-label="Centro de recompensas"
-        >
+    <div className="relative flex h-full w-full flex-col bg-background text-white">
           {/* Encabezado */}
           <header className="flex shrink-0 items-center gap-3 border-b border-white/[0.06] bg-background/95 px-4 pb-3 backdrop-blur" style={{ paddingTop: 'max(14px, env(safe-area-inset-top))' }}>
-            <button onClick={() => window.history.state?.rewards ? window.history.back() : close()} aria-label="Volver" className="grid h-10 w-10 place-items-center rounded-2xl bg-surface-2 active:scale-95">
-              <ArrowLeft className="h-5 w-5" />
-            </button>
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-gold-primary/40 bg-gold-primary/15 text-gold-primary">
+              <Trophy className="h-5 w-5" />
+            </div>
             <div className="min-w-0">
               <h1 className="text-lg font-black leading-tight tracking-tight">Recompensas</h1>
               <p className="text-[11px] font-semibold text-gold-primary">Tu esfuerzo tiene premio</p>
@@ -82,7 +65,7 @@ export function RewardsCenter() {
           </header>
 
           <div className="no-scrollbar flex-1 overflow-y-auto overscroll-contain">
-            <div className="mx-auto max-w-md space-y-5 px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-4">
+            <div className="mx-auto max-w-md space-y-5 px-4 pb-8 pt-4">
               {!data ? (
                 error ? (
                   <div className="rounded-3xl border border-white/10 bg-surface p-6 text-center">
@@ -113,7 +96,7 @@ export function RewardsCenter() {
             {qr && (
               <motion.div
                 initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                className="absolute inset-0 z-10 grid place-items-center bg-black/80 px-6 backdrop-blur-sm"
+                className="fixed inset-0 z-[2500] grid place-items-center bg-black/80 px-6 backdrop-blur-sm"
                 onClick={() => setQr(null)}
               >
                 <motion.div
@@ -133,9 +116,7 @@ export function RewardsCenter() {
               </motion.div>
             )}
           </AnimatePresence>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    </div>
   );
 }
 

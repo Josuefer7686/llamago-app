@@ -203,8 +203,8 @@ interface AppState {
   // Navigation & View
   currentView: AppView;
   setCurrentView: (view: AppView) => void;
-  activeTab: 'HOME' | 'DELIVERY' | 'TRIPS' | 'MESSAGES' | 'PROFILE' | 'INCOME';
-  setActiveTab: (tab: 'HOME' | 'DELIVERY' | 'TRIPS' | 'MESSAGES' | 'PROFILE' | 'INCOME') => void;
+  activeTab: 'HOME' | 'DELIVERY' | 'TRIPS' | 'MESSAGES' | 'PROFILE' | 'INCOME' | 'REWARDS';
+  setActiveTab: (tab: 'HOME' | 'DELIVERY' | 'TRIPS' | 'MESSAGES' | 'PROFILE' | 'INCOME' | 'REWARDS') => void;
 
   // Auth & Role
   user: UserProfile | null;

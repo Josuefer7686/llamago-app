@@ -22,6 +22,7 @@ import { hasPendingRestaurant } from '@/services/adClient';
 import { DriverVerificationGate } from '@/components/driver/DriverVerificationGate';
 import { NavigationScreen } from '@/components/nav/NavigationScreen';
 import { RewardsHost } from '@/components/rewards/RewardsHost';
+import { RewardsCenter } from '@/components/rewards/RewardsCenter';
 import { claimPendingRef } from '@/services/rewardsClient';
 
 function MainAppInner() {
@@ -108,6 +109,8 @@ function MainAppInner() {
         return <IncomeView />;
       case 'PROFILE':
         return <ProfileView />;
+      case 'REWARDS':
+        return role === 'DRIVER' ? <RewardsCenter /> : <PassengerHome />;
       default:
         return role === 'PASSENGER' ? <PassengerHome /> : <DriverHome />;
     }

@@ -85,7 +85,7 @@
 - [`SmartPwaInstallModal.tsx`](components/modals/SmartPwaInstallModal.tsx): Modal inteligente que detecta si el usuario está en Android (evento `beforeinstallprompt`) o iOS Safari (guía paso a paso "Compartir -> Agregar al inicio").
 
 ### 3.5. Directorio `components/shared/` (Componentes Reutilizables)
-- [`BottomNavigation.tsx`](components/shared/BottomNavigation.tsx): Barra de navegación inferior móvil con pestañas dinámicas según el rol (pasajero: Inicio, Mis viajes, Mensajes, Mi cuenta; conductor: Inicio, Viajes, Ingresos, Perfil), con retroalimentación háptica.
+- [`BottomNavigation.tsx`](components/shared/BottomNavigation.tsx): Barra de navegación inferior móvil con pestañas dinámicas según el rol (pasajero: Inicio, Delivery, Viajes, Mensajes, Mi cuenta; conductor: Inicio, Pedidos, Premios, Viajes, Ingresos, Perfil), con retroalimentación háptica.
 - [`IosDynamicIslandNotification.tsx`](components/shared/IosDynamicIslandNotification.tsx): Banner flotante superior estilo Dynamic Island de iOS 18 para notificaciones de recarga de saldo aprobadas/rechazadas, deslizable para descartar con auto-cierre.
 - [`IosMessageToast.tsx`](components/shared/IosMessageToast.tsx): Notificación flotante superior para nuevos mensajes de chat durante un viaje cuando el usuario no está en la pestaña de mensajes.
 - [`IosModal.tsx`](components/shared/IosModal.tsx): Envoltorio base para modales con fondo difuminado, tirador superior para arrastrar y animaciones suaves de entrada/salida.
@@ -152,7 +152,7 @@ Visor en vivo de Firestore en español, solo para el dueño. **Lee por el servid
 - **Misiones** (`reward_missions`): RIDES / DELIVERIES / REFERRALS, semanales (se reinician el lunes, hora Bolivia) o una sola vez; premio en viajes gratis y/o puntos, automático.
 - **Todo premio lo da el servidor** (`lib/rewardsServer.ts`): los viajes se cuentan en `/api/push/event` (`ride_update` COMPLETED, lee el viaje real) y las entregas en `deliverOrder`; `reward_events/{RIDE|DELIVERY}_{id}` evita contar dos veces. Anti-trampa: no a uno mismo, una vez por pasajero, solo pasajeros sin viajes previos, tope diario por conductor, precio mínimo, anular desde el panel.
 - Datos: `system_config/rewards` (campaña, puntos, niveles), `driver_rewards/{uid}` (el conductor solo lee el suyo, en vivo), `referral_codes`, `referrals/{pasajero}`, `reward_events`, `reward_prizes` (solo servidor).
-- App: `components/rewards/` (`RewardsCenter`, `RewardsHost` con aviso Dynamic Island y sincronía de viajes gratis, `RewardsEntryCard`). Entradas: tarjeta en **Ingresos**, fila en **Perfil**, globito "N gratis" del inicio. API: `GET /api/rewards/me`, `POST /api/rewards/referral`.
+- App: `components/rewards/` (`RewardsCenter`, `RewardsHost` con aviso Dynamic Island y sincronía de viajes gratis, `RewardsEntryCard`). Es una **pestaña propia «Premios»** en la barra inferior del conductor (6 pestañas; puntito dorado si ganó algo nuevo), además de la tarjeta en **Ingresos** y el globito "N gratis" del inicio. No va en Perfil (el dueño la quiere bien visible). API: `GET /api/rewards/me`, `POST /api/rewards/referral`.
 - Panel `/admin` → **Recompensas** (`RewardsManager`, `/api/admin/rewards`): campaña (activar/pausar, fecha fin, viajes por invitado, tope), niveles y premios, misiones, ranking con ± puntos, premios por entregar, invitados con "Anular". Semilla: `node scripts/seed-rewards.mjs`.
 
 ### 3.7. Directorio `components/map/`
