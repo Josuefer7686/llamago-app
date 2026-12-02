@@ -141,13 +141,24 @@ function CampaignTab({ config, busy, onSave }: { config: RewardsConfig; busy: bo
         <p className="text-sm text-text-secondary">Al llegar a un nivel con premio, te aviso por Telegram y queda en «Conductores y premios» para marcarlo entregado.</p>
         <div className="mt-4 space-y-3">
           {c.levels.map((l, i) => (
-            <div key={l.id} className="grid gap-3 sm:grid-cols-[1fr_140px_2fr]">
+            <div key={l.id} className="grid items-end gap-3 sm:grid-cols-[1fr_140px_2fr_auto]">
               <Field label={i === 0 ? 'Nombre' : ''}><input className={input} value={l.name} onChange={(e) => setC({ ...c, levels: c.levels.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} /></Field>
               <Field label={i === 0 ? 'Desde (pts)' : ''}><input type="number" min={0} disabled={i === 0} className={input} value={l.min} onChange={(e) => setC({ ...c, levels: c.levels.map((x, j) => (j === i ? { ...x, min: num(e.target.value) } : x)) })} /></Field>
-              <Field label={i === 0 ? 'Premio (vacío = sin premio)' : ''}><input className={input} value={l.prize} placeholder="Ej. Chaleco oficial LlamaGO" onChange={(e) => setC({ ...c, levels: c.levels.map((x, j) => (j === i ? { ...x, prize: e.target.value } : x)) })} /></Field>
+              <Field label={i === 0 ? 'Premio (vacío = sin premio)' : ''}><input className={input} value={l.prize} placeholder="Ej. Vale de gasolina Bs 20" onChange={(e) => setC({ ...c, levels: c.levels.map((x, j) => (j === i ? { ...x, prize: e.target.value } : x)) })} /></Field>
+              <button type="button" disabled={i === 0} aria-label={`Quitar nivel ${l.name}`} onClick={() => setC({ ...c, levels: c.levels.filter((_, j) => j !== i) })}
+                className={`${btn} h-11 border border-white/10 text-text-secondary disabled:invisible`}><Trash2 className="h-4 w-4" /></button>
             </div>
           ))}
         </div>
+        {c.levels.length < 8 && (
+          <button type="button" className={`${btn} mt-3 border border-white/15`}
+            onClick={() => {
+              const last = c.levels[c.levels.length - 1];
+              setC({ ...c, levels: [...c.levels, { id: `N${Date.now().toString(36).toUpperCase()}`, name: 'Nuevo nivel', min: (last?.min || 0) + 5000, prize: '' }] });
+            }}>
+            <Plus className="h-4 w-4" /> Agregar nivel
+          </button>
+        )}
       </section>
 
       <div className="flex justify-end">

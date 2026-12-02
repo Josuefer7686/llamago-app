@@ -18,21 +18,22 @@ const db = getFirestore(initializeApp({ credential: cert(account), projectId: ac
 
 // Copia de DEFAULT_REWARDS_CONFIG y SAMPLE_MISSIONS (lib/rewards.ts)
 const CONFIG = {
-  referral: { active: true, endsAtMs: null, freeTrips: 2, points: 50, minTripBs: 5, maxPerDay: 10 },
-  pointsPerRide: 10,
-  pointsPerDelivery: 10,
+  referral: { active: true, endsAtMs: null, freeTrips: 2, points: 20, minTripBs: 5, maxPerDay: 10 },
+  pointsPerRide: 5,
+  pointsPerDelivery: 5,
   levels: [
     { id: 'BRONCE', name: 'Bronce', min: 0, prize: '' },
-    { id: 'PLATA', name: 'Plata', min: 300, prize: 'Soporte de celular para moto' },
-    { id: 'ORO', name: 'Oro', min: 1000, prize: 'Chaleco oficial LlamaGO' },
-    { id: 'DIAMANTE', name: 'Diamante', min: 2500, prize: 'Casco oficial LlamaGO' },
+    { id: 'PLATA', name: 'Plata', min: 1500, prize: 'Vale de gasolina Bs 20' },
+    { id: 'ORO', name: 'Oro', min: 4000, prize: 'Aceite para tu moto (1 litro)' },
+    { id: 'PLATINO', name: 'Platino', min: 7500, prize: 'Chaleco oficial LlamaGO' },
+    { id: 'DIAMANTE', name: 'Diamante', min: 12000, prize: 'Mochila térmica de delivery LlamaGO' },
   ],
 };
 const MISSIONS = [
-  { title: 'Invita 3 pasajeros nuevos', description: 'Que se registren con tu link y hagan su primer viaje.', type: 'REFERRALS', target: 3, period: 'WEEKLY', rewardFreeTrips: 1, rewardPoints: 50, active: true, order: 1 },
-  { title: 'Completa 20 viajes esta semana', description: 'Viajes terminados en LlamaGO.', type: 'RIDES', target: 20, period: 'WEEKLY', rewardFreeTrips: 2, rewardPoints: 30, active: true, order: 2 },
-  { title: 'Completa 5 entregas de delivery', description: 'Pedidos entregados al cliente.', type: 'DELIVERIES', target: 5, period: 'WEEKLY', rewardFreeTrips: 0, rewardPoints: 50, active: true, order: 3 },
-  { title: 'Tus primeros 10 viajes', description: 'Una sola vez, para empezar con todo.', type: 'RIDES', target: 10, period: 'ONCE', rewardFreeTrips: 2, rewardPoints: 50, active: true, order: 4 },
+  { title: 'Invita 3 pasajeros nuevos', description: 'Que se registren con tu link y hagan su primer viaje.', type: 'REFERRALS', target: 3, period: 'WEEKLY', rewardFreeTrips: 1, rewardPoints: 15, active: true, order: 1 },
+  { title: 'Completa 20 viajes esta semana', description: 'Viajes terminados en LlamaGO.', type: 'RIDES', target: 20, period: 'WEEKLY', rewardFreeTrips: 2, rewardPoints: 10, active: true, order: 2 },
+  { title: 'Completa 5 entregas de delivery', description: 'Pedidos entregados al cliente.', type: 'DELIVERIES', target: 5, period: 'WEEKLY', rewardFreeTrips: 0, rewardPoints: 10, active: true, order: 3 },
+  { title: 'Tus primeros 10 viajes', description: 'Una sola vez, para empezar con todo.', type: 'RIDES', target: 10, period: 'ONCE', rewardFreeTrips: 2, rewardPoints: 10, active: true, order: 4 },
 ];
 
 const cfgRef = db.doc('system_config/rewards');

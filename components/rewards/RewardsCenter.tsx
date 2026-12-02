@@ -10,7 +10,7 @@ import { haptics } from '@/utils/haptics';
 import { levelFor, progressFor, type MissionType, type RewardHistoryItem, type RewardMission } from '@/lib/rewards';
 import { refreshRewards, useRewards } from './rewardsStore';
 
-const LEVEL_COLORS = ['#D08A4E', '#C9D1DB', '#FFC61A', '#7DD3FC', '#C4B5FD'];
+const LEVEL_COLORS = ['#D08A4E', '#C9D1DB', '#FFC61A', '#5EEAD4', '#7DD3FC', '#C4B5FD'];
 const levelColor = (i: number) => LEVEL_COLORS[Math.min(i, LEVEL_COLORS.length - 1)];
 
 const fmtDate = (ms: number) => new Date(ms).toLocaleDateString('es-BO', { day: '2-digit', month: '2-digit', timeZone: 'America/La_Paz' });
@@ -191,7 +191,7 @@ function LevelCard({ points, levels, freeTrips }: { points: number; levels: { id
               <span className="mx-auto mb-1 grid h-5 w-5 place-items-center rounded-full" style={{ background: reached ? levelColor(i) : 'rgba(255,255,255,.08)' }}>
                 {reached ? <Check className="h-3 w-3 text-background" strokeWidth={3} /> : null}
               </span>
-              <p className="truncate text-[11px] font-bold" style={{ color: reached ? levelColor(i) : 'rgba(255,255,255,.55)' }}>{l.name}</p>
+              <p className="truncate text-[10px] font-bold" style={{ color: reached ? levelColor(i) : 'rgba(255,255,255,.55)' }}>{l.name}</p>
               <p className="text-[10px] tabular-nums text-text-secondary">{l.min.toLocaleString('es-BO')}</p>
             </li>
           );
