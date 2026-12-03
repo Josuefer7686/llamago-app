@@ -238,24 +238,6 @@ test('recompensas: el conductor solo lee las suyas y nadie las escribe; invitaci
   await assertFails(setDoc(doc(as('driver1'), 'reward_events/RIDE_r1'), { x: 1 }));
 });
 
-test('multa por cancelar: el pasajero no puede borrarse la deuda ni marcar su viaje como "ya revisado"', async () => {
-  await env.withSecurityRulesDisabled(async (ctx) => {
-    await setDoc(doc(ctx.firestore(), 'users/pax1'), { role: 'PASSENGER', hasSelectedRole: false, cancelDebt: { amount: 2 } });
-    await setDoc(doc(ctx.firestore(), 'rides/r5'), { passengerId: 'pax1', driverId: 'driver1', status: 'GOING_TO_PASSENGER', acceptedAtMs: 1000, price: 10 });
-  });
-  // la deuda y las marcas solo las escribe el servidor
-  await assertFails(updateDoc(doc(as('pax1'), 'users/pax1'), { cancelDebt: { amount: 0 } }));
-  await assertFails(setDoc(doc(as('pax1'), 'users/pax1'), { cancelDebt: { amount: 0 } }, { merge: true }));
-  await assertFails(updateDoc(doc(as('pax1'), 'rides/r5'), { fineChecked: true }));
-  await assertFails(updateDoc(doc(as('pax1'), 'rides/r5'), { cancelDebtAmount: 5 }));
-  // el pasajero tampoco puede mover la hora en que el conductor aceptó ni "iniciar" el viaje por su cuenta
-  await assertFails(updateDoc(doc(as('pax1'), 'rides/r5'), { acceptedAtMs: Date.now() }));
-  await assertFails(updateDoc(doc(as('pax1'), 'rides/r5'), { tripStartedAtMs: Date.now() }));
-  // sí puede cancelar normalmente, y el conductor sí puede escribir sus datos
-  await assertSucceeds(updateDoc(doc(as('pax1'), 'rides/r5'), { status: 'CANCELLED', cancelledAtMs: Date.now() }));
-  await assertSucceeds(updateDoc(doc(as('driver1'), 'rides/r5'), { tripStartedAtMs: Date.now() }));
-});
-
 test('recojo lejano: el conductor lo escribe al aceptar un viaje sin conductor', async () => {
   await assertSucceeds(updateDoc(doc(as('driver1'), 'rides/r1'), {
     driverId: 'driver1', status: 'GOING_TO_PASSENGER', acceptedAtMs: Date.now(), driverStart: { lat: -11, lng: -66 },

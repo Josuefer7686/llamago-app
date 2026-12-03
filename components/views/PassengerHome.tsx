@@ -26,7 +26,6 @@ import { useSurge } from '@/hooks/useSurge';
 import { surgeAmount } from '@/lib/surge';
 import { fmtBs, getFares, maxPickupFee, meterRule, meterTariff, rideFare, tripKm } from '@/lib/fares';
 import { useFares } from '@/hooks/useFares';
-import { useCancelDebt } from '@/hooks/useCancelDebt';
 import { TaxiMeter } from '@/components/shared/TaxiMeter';
 import { fmtKm } from '@/lib/delivery';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
@@ -94,13 +93,12 @@ export const PassengerHome = () => {
   const surge = useSurge();
   useFares(); // tarifas que el dueño dejó en el panel
   // Multa pendiente por haber cancelado tarde: se suma al precio de este viaje (la decide y la cobra el servidor)
-  const cancelDebt = useCancelDebt(user?.id, passengerState === 'IDLE' ? `idle-${activeTrip?.id ?? ''}` : 'busy');
   // Tarifa por distancia (km de calle): precio fijo calculado hasta el destino.
   // Sin destino conocido (escrito a mano o "acordar en persona") se cobra el mínimo.
   const knownDest = destination && !destination.isCustom && destination.name !== DESTINATION_IN_PERSON.name ? destination : null;
   const estKm = tripKm(currentLocation, knownDest);
   // Precio = tarifa por km + recargo por lluvia / noche (11 pm a 6 am)
-  const getBaseFare = (st: ServiceType) => rideFare(st, estKm) + surgeAmount(st, surge) + cancelDebt;
+  const getBaseFare = (st: ServiceType) => rideFare(st, estKm) + surgeAmount(st, surge);
   const surgeExtra = surgeAmount(urbanServiceType, surge);
   const baseFare = getBaseFare(urbanServiceType);
   const currentOfferFare = baseFare;
@@ -181,9 +179,7 @@ export const PassengerHome = () => {
         urbanServiceType,
         (() => {
           const m = meterTariff(urbanServiceType, surgeExtra);
-          // La multa pendiente va en el viaje; el servidor la salda al terminar (y solo hasta lo que realmente debe)
-          const debt = cancelDebt > 0 ? { cancelDebtAmount: cancelDebt } : {};
-          return m ? { meter: m, meterKm: 0, distanceKm: 0, ...debt } : { distanceKm: 0, ...debt };
+          return m ? { meter: m, meterKm: 0, distanceKm: 0 } : { distanceKm: 0 };
         })()
       );
       setActiveTrip(trip);
@@ -353,7 +349,9 @@ export const PassengerHome = () => {
   };
 
   // Cancel active ride (passenger only cancels/exits; driver controls start/finish)
+  const [cancelWarn, setCancelWarn] = useState(false);
   const handleCancelActiveRide = async () => {
+    setCancelWarn(false);
     haptics.notification();
     if (offerTimerRef.current) clearTimeout(offerTimerRef.current);
     const tripId = activeTrip?.id;
@@ -518,6 +516,31 @@ export const PassengerHome = () => {
 
   return (
     <div className="w-full h-full relative flex flex-col justify-between overflow-hidden">
+
+      {/* Aviso antes de cancelar con conductor asignado */}
+      {cancelWarn && (
+        <div className="absolute inset-0 z-[3000] flex items-end justify-center bg-black/60 p-4 pb-safe backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-labelledby="cancel-warn-title">
+          <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-surface p-5 shadow-2xl">
+            <h3 id="cancel-warn-title" className="font-display text-lg font-extrabold text-white">
+              {passengerState === 'TRIP_STARTED' ? '¿Salir del viaje ahora?' : '¿Cancelar el viaje?'}
+            </h3>
+            <p className="mt-2 text-sm leading-snug text-text-secondary">
+              {passengerState === 'TRIP_STARTED'
+                ? 'El conductor ya te llevaba. Si lo dejas ahora, perdió su tiempo y su gasolina.'
+                : 'El conductor ya salió a buscarte: está gastando su tiempo, su gasolina y el desgaste de su vehículo. Si cancelas, se queda sin ganar nada por ese tramo.'}
+              {' '}Cancela solo si de verdad no lo necesitas.
+            </p>
+            <div className="mt-4 grid gap-2">
+              <button onClick={() => { haptics.selection(); setCancelWarn(false); }} className="min-h-12 rounded-2xl bg-gold-primary font-bold text-background transition active:scale-95">
+                Seguir con mi viaje
+              </button>
+              <button onClick={() => void handleCancelActiveRide()} className="min-h-12 rounded-2xl border border-rose-500/30 bg-rose-500/10 font-bold text-rose-300 transition active:scale-95">
+                Sí, cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Background Leaflet Map */}
       <div className="absolute inset-0 z-0">
         <MapView />
@@ -669,12 +692,6 @@ export const PassengerHome = () => {
                 </div>
               )}
 
-              {cancelDebt > 0 && (
-                <p className="flex items-start gap-2 rounded-2xl bg-rose-500/10 px-3 py-2.5 text-xs leading-snug text-rose-100">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" aria-hidden />
-                  <span>Este precio incluye <b>{fmtBs(cancelDebt)}</b> por cancelar tarde tu viaje anterior (ese dinero fue para el conductor que ya venía a buscarte).</span>
-                </p>
-              )}
               {urbanServiceType !== 'REMOLCADA' && maxPickupFee() > 0 && (
                 <p className="px-1 text-[11px] leading-snug text-text-secondary">
                   Si el conductor viene de lejos a buscarte, puede sumar hasta <b className="text-white">{fmtBs(maxPickupFee())}</b>. Lo ves antes de que acepte y va completo para él.
@@ -859,18 +876,13 @@ export const PassengerHome = () => {
                 </button>
 
                 <button
-                  onClick={handleCancelActiveRide}
+                  onClick={() => { haptics.selection(); setCancelWarn(true); }}
                   className="py-3 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95"
                 >
                   <X className="w-4 h-4" />
                   <span>Cancelar viaje</span>
                 </button>
               </div>
-              {getFares().cancel.enabled && getFares().cancel.fee > 0 && (
-                <p className="text-center text-[11px] leading-snug text-text-secondary">
-                  Si cancelas cuando el conductor ya avanzó hacia ti, se te cobrarán {fmtBs(getFares().cancel.fee)} en tu próximo viaje y serán para él.
-                </p>
-              )}
             </motion.div>
           )}
 
@@ -937,7 +949,7 @@ export const PassengerHome = () => {
                 </button>
 
                 <button
-                  onClick={handleCancelActiveRide}
+                  onClick={() => { haptics.selection(); setCancelWarn(true); }}
                   className="py-3 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95"
                 >
                   <X className="w-4 h-4" />

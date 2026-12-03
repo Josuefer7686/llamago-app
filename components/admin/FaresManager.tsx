@@ -32,7 +32,7 @@ function Toggle({ on, onClick, labels }: { on: boolean; onClick: () => void; lab
   );
 }
 
-/** Panel: tarifas de cada vehículo, recojo lejano y multa por cancelar tarde. */
+/** Panel: tarifas de cada vehículo, y recojo lejano. */
 export function FaresManager({ onUnauthorized }: { onUnauthorized: () => void }) {
   const [cfg, setCfg] = useState<FaresConfig | null>(null);
   const [defaults, setDefaults] = useState<FaresConfig | null>(null);
@@ -69,7 +69,6 @@ export function FaresManager({ onUnauthorized }: { onUnauthorized: () => void })
   const setTariff = (v: FareVehicle, k: 'start' | 'perKm' | 'min', val: number) =>
     setCfg({ ...cfg, tariffs: { ...cfg.tariffs, [v]: { ...cfg.tariffs[v], [k]: val } } });
   const setPickup = (k: keyof FaresConfig['pickup'], val: number | boolean) => setCfg({ ...cfg, pickup: { ...cfg.pickup, [k]: val } });
-  const setCancel = (k: keyof FaresConfig['cancel'], val: number | boolean) => setCfg({ ...cfg, cancel: { ...cfg.cancel, [k]: val } });
 
   return (
     <div className="min-w-0 max-w-5xl">
@@ -127,22 +126,6 @@ export function FaresManager({ onUnauthorized }: { onUnauthorized: () => void })
           </p>
         </section>
 
-        <section className="rounded-2xl border border-white/10 bg-surface p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-lg font-extrabold">Multa por cancelar tarde</h2>
-              <p className="text-sm text-text-secondary">
-                Si el pasajero cancela cuando el conductor ya venía en camino y avanzó un buen tramo, se le suma la multa a su próximo viaje y el conductor la recibe en su billetera al momento.
-              </p>
-            </div>
-            <Toggle on={cfg.cancel.enabled} onClick={() => setCancel('enabled', !cfg.cancel.enabled)} labels={['Activa ✓', 'Apagada']} />
-          </div>
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <Field label="Multa (Bs)"><input type="number" min={0} step="0.5" inputMode="decimal" className={input} value={cfg.cancel.fee} onChange={(e) => setCancel('fee', n(e.target.value))} /></Field>
-            <Field label="Cancelar gratis los primeros (segundos)" hint="Después de aceptar"><input type="number" min={0} step="10" inputMode="numeric" className={input} value={cfg.cancel.graceSec} onChange={(e) => setCancel('graceSec', n(e.target.value))} /></Field>
-            <Field label="Se multa si el conductor avanzó (km)" hint="O si ya llegó donde el pasajero"><input type="number" min={0} step="0.1" inputMode="decimal" className={input} value={cfg.cancel.minMoveKm} onChange={(e) => setCancel('minMoveKm', n(e.target.value))} /></Field>
-          </div>
-        </section>
 
         <div className="flex flex-wrap gap-3">
           <button disabled={busy} onClick={() => save({ config: cfg }, 'Tarifas guardadas ✓')} className={`${btn} bg-gold-primary text-background`}>Guardar tarifas</button>

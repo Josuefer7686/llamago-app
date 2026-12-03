@@ -14,13 +14,11 @@ export type FareVehicle = 'MOTOTAXI' | 'TAXI_AUTO' | 'MOTOCAR';
  * - tariffs: bandera + Bs por km + mínimo de cada vehículo.
  * - pickup: recojo lejano. Desde `freeKm` km de distancia conductor→pasajero se suma `perKm` Bs por km, hasta `maxFee`.
  *   Va ENTERO al conductor (la comisión de LlamaGO sigue siendo la misma de siempre).
- * - cancel: multa si el pasajero cancela cuando el conductor ya venía en camino (ver lib/cancelFine.ts).
  */
 export interface FaresConfig {
   tariffs: Record<FareVehicle, Tariff>;
   remolcada: number;
   pickup: { enabled: boolean; freeKm: number; perKm: number; maxFee: number };
-  cancel: { enabled: boolean; fee: number; graceSec: number; minMoveKm: number };
 }
 
 export const FARES_DOC = 'system_config/fares';
@@ -33,7 +31,6 @@ export const DEFAULT_FARES: FaresConfig = {
   },
   remolcada: 15,
   pickup: { enabled: true, freeKm: 1, perKm: 0.5, maxFee: 3 },
-  cancel: { enabled: true, fee: 2, graceSec: 60, minMoveKm: 0.3 },
 };
 
 const num = (v: unknown, def: number, min: number, max: number) => {
@@ -62,12 +59,6 @@ export function mergeFares(raw: any): FaresConfig {
       freeKm: num(p.freeKm, d.pickup.freeKm, 0, 20),
       perKm: num(p.perKm, d.pickup.perKm, 0, 20),
       maxFee: num(p.maxFee, d.pickup.maxFee, 0, 50),
-    },
-    cancel: {
-      enabled: typeof c.enabled === 'boolean' ? c.enabled : d.cancel.enabled,
-      fee: num(c.fee, d.cancel.fee, 0, 50),
-      graceSec: num(c.graceSec, d.cancel.graceSec, 0, 600),
-      minMoveKm: num(c.minMoveKm, d.cancel.minMoveKm, 0, 5),
     },
   };
 }

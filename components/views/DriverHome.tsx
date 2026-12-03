@@ -97,7 +97,7 @@ export const DriverHome = () => {
   // Taxímetro: si el destino no tiene punto en el mapa, el precio se mide con el GPS desde "Iniciar viaje"
   useFares(); // trae las tarifas del panel (recojo lejano, etc.)
   // Lo que se suma aparte del taxímetro: recojo lejano + multa pendiente del pasajero (ya incluidos en el precio del viaje)
-  const meterExtra = (Number((activeTrip as any)?.pickupFee) || 0) + (Number((activeTrip as any)?.cancelDebtAmount) || 0);
+  const meterExtra = (Number((activeTrip as any)?.pickupFee) || 0);
   const tripMeter = useTripMeter(activeTrip?.id, activeTrip?.meter, driverState === 'TRIP_STARTED' && !!activeTrip?.meter, activeTrip?.meterKm || 0, meterExtra);
   const walletBalance = user?.walletBalance ?? 0.0;
   const freeTrips = user?.freeTripsRemaining ?? 0;
