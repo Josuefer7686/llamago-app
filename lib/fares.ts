@@ -70,8 +70,11 @@ export const setFares = (c: FaresConfig) => { active = c; };
 
 const tariffOf = (service: string): Tariff => getFares().tariffs[service as FareVehicle] ?? getFares().tariffs.MOTOTAXI;
 
+/** Bs enteros, siempre hacia ARRIBA: 4,1 km cuesta más que 4,0 km (los metros sueltos cuentan). El 1e-9 evita que 4,0000001 salte. */
+const upBs = (v: number) => Math.ceil(v - 1e-9);
+
 export const priceFor = (t: Tariff, km: number | null) =>
-  km == null ? t.min : Math.max(t.min, Math.round(t.start + t.perKm * km));
+  km == null ? t.min : Math.max(t.min, upBs(t.start + t.perKm * km));
 
 /**
  * Recojo lejano: lo que se le suma al viaje cuando el conductor viene de lejos a buscar al pasajero.
@@ -117,7 +120,7 @@ export function meterTariff(service: string, surge: number): MeterTariff | null 
 
 /** `extra` = lo que se suma aparte del taxímetro (recojo lejano y multa pendiente del pasajero). */
 export const meterPrice = (m: MeterTariff, km: number, extra = 0) =>
-  Math.max(m.min, Math.round(m.start + m.perKm * Math.max(0, km))) + (m.surge || 0) + (extra || 0);
+  Math.max(m.min, upBs(m.start + m.perKm * Math.max(0, km))) + (m.surge || 0) + (extra || 0);
 
 /** "Bs 3 + Bs 1 por km" */
 export const meterRule = (m: MeterTariff) =>

@@ -36,7 +36,7 @@ export function TaxiMeter({ meter, km, role, running, extra = 0 }: Props) {
   const reduce = useReducedMotion();
   const [help, setHelp] = useState(false);
   const price = meterPrice(meter, km, extra);
-  const atMin = Math.round(meter.start + meter.perKm * km) < meter.min;
+  const atMin = Math.ceil(-1e-9 + meter.start + meter.perKm * km) < meter.min;
   // Medio km hasta el próximo boliviano: barrita de "falta poco"
   const nextBsKm = meter.perKm > 0 ? 1 / meter.perKm : 1;
   const progress = running ? ((km % nextBsKm) / nextBsKm) * 100 : 0;
