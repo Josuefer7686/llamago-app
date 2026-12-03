@@ -21,7 +21,8 @@ import { useSurge } from '@/hooks/useSurge';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
 import { useTripMeter, clearTripMeter } from '@/hooks/useTripMeter';
 import { TaxiMeter } from '@/components/shared/TaxiMeter';
-import { meterRule } from '@/lib/fares';
+import { fmtBs, meterRule, pickupFee } from '@/lib/fares';
+import { useFares } from '@/hooks/useFares';
 import { fmtDist, rideVisibility } from '@/lib/dispatch';
 import { HuntCard } from '@/components/driver/HuntCard';
 import { startNav } from '@/lib/nav/store';
@@ -94,7 +95,10 @@ export const DriverHome = () => {
   const isOnline = driverState !== 'OFFLINE';
   const surge = useSurge();
   // Taxímetro: si el destino no tiene punto en el mapa, el precio se mide con el GPS desde "Iniciar viaje"
-  const tripMeter = useTripMeter(activeTrip?.id, activeTrip?.meter, driverState === 'TRIP_STARTED' && !!activeTrip?.meter, activeTrip?.meterKm || 0);
+  useFares(); // trae las tarifas del panel (recojo lejano, etc.)
+  // Lo que se suma aparte del taxímetro: recojo lejano + multa pendiente del pasajero (ya incluidos en el precio del viaje)
+  const meterExtra = (Number((activeTrip as any)?.pickupFee) || 0) + (Number((activeTrip as any)?.cancelDebtAmount) || 0);
+  const tripMeter = useTripMeter(activeTrip?.id, activeTrip?.meter, driverState === 'TRIP_STARTED' && !!activeTrip?.meter, activeTrip?.meterKm || 0, meterExtra);
   const walletBalance = user?.walletBalance ?? 0.0;
   const freeTrips = user?.freeTripsRemaining ?? 0;
 
@@ -443,6 +447,9 @@ export const DriverHome = () => {
     }
   }, [driverState, setDriverState, setPendingRequest]);
 
+  /** Km por calle del conductor al pasajero (la línea recta ya viene en `dispatch.km`; calle ≈ ×1,3). */
+  const pickupKmOf = (r: any): number | null => (r?.dispatch?.km != null ? Math.round(r.dispatch.km * 1.3 * 10) / 10 : null);
+
   const handleAcceptRequest = async () => {
     if (!pendingRequest || isAcceptingRef.current) return;
     isAcceptingRef.current = true;
@@ -465,7 +472,10 @@ export const DriverHome = () => {
 
     try {
       // Acepta al precio que está viendo; si cambió justo ahora o ya la tomaron, avisa.
-      const result = await apiService.acceptRide(rideToAccept.id, driverData as any, rideToAccept.price);
+      const result = await apiService.acceptRide(rideToAccept.id, driverData as any, rideToAccept.price, {
+        km: pickupKmOf(rideToAccept),
+        from: currentLocation ? { lat: currentLocation.lat, lng: currentLocation.lng } : null,
+      });
 
       if (result.ok) {
         audio.driverTripAccepted();
@@ -475,6 +485,9 @@ export const DriverHome = () => {
           ...rideToAccept,
           price: result.price,
           proposedPrice: result.price,
+          baseFare: rideToAccept.price,
+          pickupFee: result.pickupFee,
+          pickupKm: pickupKmOf(rideToAccept),
           fareAgreed: true,
           status: 'GOING_TO_PASSENGER',
           driverId: driverData.id,
@@ -799,8 +812,11 @@ export const DriverHome = () => {
                     {priceTrend === 'up' && <TrendingUp className="w-5 h-5 text-emerald-400" aria-label="Subió" />}
                     {priceTrend === 'down' && <TrendingDown className="w-5 h-5 text-rose-400" aria-label="Bajó" />}
                     {pendingRequest.meter && <span className="text-xs font-bold text-text-secondary">desde</span>}
-                    {pendingRequest.price} Bs
+                    {pendingRequest.price + pickupFee(pickupKmOf(pendingRequest))} Bs
                   </span>
+                  {pickupFee(pickupKmOf(pendingRequest)) > 0 && (
+                    <span className="block text-[10px] font-black text-emerald-300 uppercase tracking-wider">incluye recojo +{fmtBs(pickupFee(pickupKmOf(pendingRequest)))}</span>
+                  )}
                   {pendingRequest.meter && (
                     <span className="block text-[10px] font-black text-sky-300 uppercase tracking-wider">Taxímetro · por km</span>
                   )}
@@ -827,6 +843,11 @@ export const DriverHome = () => {
                 </div>
               </div>
 
+              {pickupFee(pickupKmOf(pendingRequest)) > 0 && (
+                <p className="rounded-xl bg-emerald-500/15 px-3 py-2 text-[13px] font-semibold text-emerald-200">
+                  🛵 Recojo lejano ({pickupKmOf(pendingRequest)?.toString().replace('.', ',')} km): <b>+{fmtBs(pickupFee(pickupKmOf(pendingRequest)))}</b> para ti, completo.
+                </p>
+              )}
               {pendingRequest.dispatch?.km != null && (
                 pendingRequest.dispatch.tier === 'golden' ? (
                   <div className="relative overflow-hidden rounded-2xl border border-gold-primary bg-gold-primary/15 px-3 py-2.5 shadow-[0_0_24px_-6px_rgba(252,234,13,0.7)]">
@@ -932,7 +953,7 @@ export const DriverHome = () => {
                   disabled={accepting}
                   className="py-3 bg-gold-primary hover:bg-gold-light text-background rounded-xl font-black text-xs uppercase shadow-xl shadow-gold-primary/25 transition active:scale-95 disabled:opacity-60 disabled:active:scale-100"
                 >
-                  {accepting ? 'ACEPTANDO…' : pendingRequest.meter ? 'ACEPTAR · TAXÍMETRO' : `ACEPTAR POR ${pendingRequest.price} BS`}
+                  {accepting ? 'ACEPTANDO…' : pendingRequest.meter ? 'ACEPTAR · TAXÍMETRO' : `ACEPTAR POR ${pendingRequest.price + pickupFee(pickupKmOf(pendingRequest))} BS`}
                 </button>
               </div>
             </motion.div>
@@ -967,7 +988,7 @@ export const DriverHome = () => {
                 </span>
               </div>
 
-              {activeTrip.meter && <TaxiMeter meter={activeTrip.meter} km={0} role="DRIVER" running={false} />}
+              {activeTrip.meter && <TaxiMeter meter={activeTrip.meter} km={0} role="DRIVER" running={false} extra={meterExtra} />}
 
               <div className="flex items-center gap-3">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
@@ -1037,7 +1058,7 @@ export const DriverHome = () => {
                 <span className="text-sm font-black text-gold-primary">{activeTrip.meter ? tripMeter.price : activeTrip.price} BOB</span>
               </div>
 
-              {activeTrip.meter && <TaxiMeter meter={activeTrip.meter} km={tripMeter.km} role="DRIVER" running />}
+              {activeTrip.meter && <TaxiMeter meter={activeTrip.meter} km={tripMeter.km} role="DRIVER" running extra={meterExtra} />}
 
               <div className="p-3 rounded-2xl bg-surface-2 border border-border-custom text-xs space-y-1">
                 <p className="text-text-secondary">Destino: <span className="text-white font-bold">{activeTrip.destination.name}</span></p>

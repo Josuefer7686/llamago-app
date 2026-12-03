@@ -41,6 +41,8 @@ service cloud.firestore {
           && request.resource.data.get('walletBalance', 0) <= resource.data.get('walletBalance', 0)
           // los viajes de regalo solo pueden bajar
           && request.resource.data.get('freeTripsRemaining', 0) <= resource.data.get('freeTripsRemaining', 5)
+          // la multa por cancelar tarde la pone y la quita solo el servidor
+          && !changed().hasAny(['cancelDebt'])
           // el rol se elige una sola vez (regla de negocio n.º 1)
           && (!changed().hasAny(['role']) || resource.data.get('hasSelectedRole', false) != true)
           // la verificación de conductor no se autoasigna después de crear la cuenta
@@ -86,6 +88,12 @@ service cloud.firestore {
       allow update: if signedIn()
         // el dueño del viaje no cambia nunca
         && request.resource.data.passengerId == resource.data.passengerId
+        // marcas de la multa por cancelar: solo las escribe el servidor (si no, el pasajero podría esquivarla)
+        && !changed().hasAny(['fineChecked', 'fineAmount', 'debtSettled', 'debtPaid', 'cancelDebtAmount'])
+        // datos que solo el conductor del viaje puede escribir (aceptar, recojo, hora de inicio)
+        && (!changed().hasAny(['acceptedAtMs', 'driverStart', 'tripStartedAtMs', 'pickupFee', 'pickupKm', 'baseFare'])
+            || resource.data.get('driverId', '') == request.auth.uid
+            || (resource.data.get('driverId', '') == '' && request.resource.data.get('driverId', '') == request.auth.uid))
         && (
           resource.data.passengerId == request.auth.uid
           || resource.data.get('driverId', '') == request.auth.uid

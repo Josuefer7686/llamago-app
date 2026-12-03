@@ -4,6 +4,7 @@ import { verifyCaller } from '@/lib/safety';
 import { sendPush } from '@/lib/push';
 import { pushRideWave } from '@/lib/dispatchServer';
 import { trackRideDoc } from '@/lib/rewardsServer';
+import { applyCancelFine, settleCancelDebt } from '@/lib/cancelFine';
 
 export const runtime = 'nodejs';
 
@@ -49,11 +50,25 @@ export async function POST(req: NextRequest) {
       if (event === 'ride_update') {
         const status = String(ride.status);
         // Recompensas: puntos, misiones y viajes gratis por invitados (se cuenta una sola vez por viaje)
-        if (status === 'COMPLETED') await trackRideDoc(db, id, ride);
+        if (status === 'COMPLETED') {
+          await trackRideDoc(db, id, ride);
+          // Si el pasajero pagó una multa pendiente en este viaje, se salda (una sola vez)
+          await settleCancelDebt(db, id, ride).catch((e) => console.warn('cancelFine: saldar', e));
+        }
+        // Multa por cancelar tarde (solo cuando cancela el pasajero)
+        let fine = 0;
+        if (status === 'CANCELLED' && isPassenger) {
+          fine = (await applyCancelFine(db, id, ride).catch((e) => { console.warn('cancelFine', e); return { amount: 0 }; })).amount;
+        }
         if (ride.lastPushStatus === status) return NextResponse.json({ ok: true, skipped: true });
         let target = '', msg: { title: string; body: string } | null = null;
         if (status === 'CANCELLED') {
-          if (isPassenger && ride.driverId) { target = ride.driverId; msg = { title: 'Viaje cancelado', body: 'El pasajero canceló el viaje.' }; }
+          if (isPassenger && ride.driverId) {
+            target = ride.driverId;
+            msg = fine > 0
+              ? { title: 'Viaje cancelado · te pagamos tu tiempo', body: `El pasajero canceló cuando ya ibas en camino. Recibiste Bs ${String(fine).replace('.', ',')} en tu billetera.` }
+              : { title: 'Viaje cancelado', body: 'El pasajero canceló el viaje.' };
+          }
           else if (isDriver) { target = ride.passengerId; msg = { title: 'Viaje cancelado', body: 'El conductor canceló el viaje.' }; }
         } else if (TXT[status] && isDriver) {
           target = ride.passengerId; msg = TXT[status](ride);

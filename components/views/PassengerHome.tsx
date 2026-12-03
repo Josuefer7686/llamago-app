@@ -24,7 +24,9 @@ import { Wrench, Bus, AlertTriangle, Info, Siren, ChevronLeft, Gauge } from 'luc
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { useSurge } from '@/hooks/useSurge';
 import { surgeAmount } from '@/lib/surge';
-import { meterRule, meterTariff, rideFare, tripKm } from '@/lib/fares';
+import { fmtBs, getFares, maxPickupFee, meterRule, meterTariff, rideFare, tripKm } from '@/lib/fares';
+import { useFares } from '@/hooks/useFares';
+import { useCancelDebt } from '@/hooks/useCancelDebt';
 import { TaxiMeter } from '@/components/shared/TaxiMeter';
 import { fmtKm } from '@/lib/delivery';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
@@ -90,12 +92,15 @@ export const PassengerHome = () => {
   // TAXI_AUTO: 35 BOB (Auto taxi cómodo)
   // REMOLCADA: 15 BOB (Auxilio mecánico / remolque con pie a taller)
   const surge = useSurge();
+  useFares(); // tarifas que el dueño dejó en el panel
+  // Multa pendiente por haber cancelado tarde: se suma al precio de este viaje (la decide y la cobra el servidor)
+  const cancelDebt = useCancelDebt(user?.id, passengerState === 'IDLE' ? `idle-${activeTrip?.id ?? ''}` : 'busy');
   // Tarifa por distancia (km de calle): precio fijo calculado hasta el destino.
   // Sin destino conocido (escrito a mano o "acordar en persona") se cobra el mínimo.
   const knownDest = destination && !destination.isCustom && destination.name !== DESTINATION_IN_PERSON.name ? destination : null;
   const estKm = tripKm(currentLocation, knownDest);
   // Precio = tarifa por km + recargo por lluvia / noche (11 pm a 6 am)
-  const getBaseFare = (st: ServiceType) => rideFare(st, estKm) + surgeAmount(st, surge);
+  const getBaseFare = (st: ServiceType) => rideFare(st, estKm) + surgeAmount(st, surge) + cancelDebt;
   const surgeExtra = surgeAmount(urbanServiceType, surge);
   const baseFare = getBaseFare(urbanServiceType);
   const currentOfferFare = baseFare;
@@ -174,7 +179,12 @@ export const PassengerHome = () => {
         'CASH',
         user?.phone || '+591 70000000',
         urbanServiceType,
-        (() => { const m = meterTariff(urbanServiceType, surgeExtra); return m ? { meter: m, meterKm: 0, distanceKm: 0 } : { distanceKm: 0 }; })()
+        (() => {
+          const m = meterTariff(urbanServiceType, surgeExtra);
+          // La multa pendiente va en el viaje; el servidor la salda al terminar (y solo hasta lo que realmente debe)
+          const debt = cancelDebt > 0 ? { cancelDebtAmount: cancelDebt } : {};
+          return m ? { meter: m, meterKm: 0, distanceKm: 0, ...debt } : { distanceKm: 0, ...debt };
+        })()
       );
       setActiveTrip(trip);
     } catch (err) {
@@ -659,6 +669,18 @@ export const PassengerHome = () => {
                 </div>
               )}
 
+              {cancelDebt > 0 && (
+                <p className="flex items-start gap-2 rounded-2xl bg-rose-500/10 px-3 py-2.5 text-xs leading-snug text-rose-100">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" aria-hidden />
+                  <span>Este precio incluye <b>{fmtBs(cancelDebt)}</b> por cancelar tarde tu viaje anterior (ese dinero fue para el conductor que ya venía a buscarte).</span>
+                </p>
+              )}
+              {urbanServiceType !== 'REMOLCADA' && maxPickupFee() > 0 && (
+                <p className="px-1 text-[11px] leading-snug text-text-secondary">
+                  Si el conductor viene de lejos a buscarte, puede sumar hasta <b className="text-white">{fmtBs(maxPickupFee())}</b>. Lo ves antes de que acepte y va completo para él.
+                </p>
+              )}
+
               {urbanServiceType === 'REMOLCADA' && (
                 <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-sm flex items-start gap-2.5">
                   <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
@@ -844,6 +866,11 @@ export const PassengerHome = () => {
                   <span>Cancelar viaje</span>
                 </button>
               </div>
+              {getFares().cancel.enabled && getFares().cancel.fee > 0 && (
+                <p className="text-center text-[11px] leading-snug text-text-secondary">
+                  Si cancelas cuando el conductor ya avanzó hacia ti, se te cobrarán {fmtBs(getFares().cancel.fee)} en tu próximo viaje y serán para él.
+                </p>
+              )}
             </motion.div>
           )}
 
@@ -872,13 +899,14 @@ export const PassengerHome = () => {
                 </span>
               </div>
 
-              {activeTrip?.meter && <TaxiMeter meter={activeTrip.meter} km={activeTrip.meterKm || 0} role="PASSENGER" running />}
+              {activeTrip?.meter && <TaxiMeter meter={activeTrip.meter} km={activeTrip.meterKm || 0} role="PASSENGER" running extra={(Number((activeTrip as any).pickupFee) || 0) + (Number((activeTrip as any).cancelDebtAmount) || 0)} />}
 
               {driverCard?.verified && <DriverIdentityCard card={driverCard} compact />}
 
               <div className="p-3 rounded-2xl bg-surface-2 border border-border-custom text-xs space-y-1.5">
                 <p className="text-text-secondary">Destino: <span className="text-white font-bold">{activeTrip?.destination?.name || destination?.name}</span></p>
                 {!activeTrip?.meter && <p className="text-text-secondary">Precio fijo: <span className="text-gold-primary font-bold">{activeTrip?.price || (activeTrip?.serviceType === 'REMOLCADA' ? 15 : 10)} BOB</span></p>}
+                {Number((activeTrip as any)?.pickupFee) > 0 && <p className="text-[11px] text-text-secondary">Incluye {fmtBs(Number((activeTrip as any).pickupFee))} porque el conductor venía de lejos.</p>}
               </div>
 
               {/* Trip In Progress Notice */}

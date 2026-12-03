@@ -24,16 +24,18 @@ interface Props {
   role: 'PASSENGER' | 'DRIVER';
   /** El viaje ya empezó (si no, muestra "empieza al subir") */
   running: boolean;
+  /** Bs que se suman aparte del taxímetro: recojo lejano y multa pendiente */
+  extra?: number;
 }
 
 /**
  * Taxímetro km = Bs, igual en el celular del pasajero y del conductor.
  * El precio sale de la tarifa guardada en el viaje y los km que mide el GPS del conductor.
  */
-export function TaxiMeter({ meter, km, role, running }: Props) {
+export function TaxiMeter({ meter, km, role, running, extra = 0 }: Props) {
   const reduce = useReducedMotion();
   const [help, setHelp] = useState(false);
-  const price = meterPrice(meter, km);
+  const price = meterPrice(meter, km, extra);
   const atMin = Math.round(meter.start + meter.perKm * km) < meter.min;
   // Medio km hasta el próximo boliviano: barrita de "falta poco"
   const nextBsKm = meter.perKm > 0 ? 1 / meter.perKm : 1;

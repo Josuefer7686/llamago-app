@@ -3,6 +3,7 @@ import {
   TerminalDeparture, TerminalBooking, TerminalExpreso, TerminalEncomienda 
 } from '@/store/useAppStore';
 import { DriverData, VehicleType } from './mockData';
+import { pickupFee } from '@/lib/fares';
 import { db, auth, isFirebaseConfigured } from '@/lib/firebase';
 import { enablePush, pushEvent } from '@/services/pushClient';
 import { 
@@ -1510,8 +1511,16 @@ export const apiService = {
   async acceptRide(
     rideId: string,
     driver: DriverData,
-    seenPrice: number
-  ): Promise<{ ok: true; price: number } | { ok: false; reason: 'TAKEN' | 'PRICE_CHANGED' | 'GONE' | 'ERROR'; price?: number }> {
+    seenPrice: number,
+    /** Km por calle del conductor al pasajero (para el recojo lejano) y dónde estaba al aceptar (para la multa por cancelar). */
+    pickup?: { km: number | null; from?: { lat: number; lng: number } | null }
+  ): Promise<{ ok: true; price: number; pickupFee: number } | { ok: false; reason: 'TAKEN' | 'PRICE_CHANGED' | 'GONE' | 'ERROR'; price?: number }> {
+    const fee = pickupFee(pickup?.km);
+    const pickupFields = {
+      pickupKm: pickup?.km ?? null,
+      pickupFee: fee,
+      ...(pickup?.from ? { driverStart: { lat: pickup.from.lat, lng: pickup.from.lng } } : {}),
+    };
     const driverFields = {
       driverId: driver.id,
       driverName: driver.name,
@@ -1527,8 +1536,9 @@ export const apiService = {
       if (!local) return { ok: false, reason: 'GONE' };
       if (local.status !== 'SEARCHING_DRIVER' || local.driverId) return { ok: false, reason: 'TAKEN' };
       if (Number(local.price) !== Number(seenPrice)) return { ok: false, reason: 'PRICE_CHANGED', price: Number(local.price) };
-      realtimeSyncBus.saveRide({ id: rideId, ...driverFields, status: 'GOING_TO_PASSENGER', fareAgreed: true, acceptedAtMs: Date.now() });
-      return { ok: true, price: Number(seenPrice) };
+      const total = Number(seenPrice) + fee;
+      realtimeSyncBus.saveRide({ id: rideId, ...driverFields, ...pickupFields, price: total, baseFare: Number(seenPrice), status: 'GOING_TO_PASSENGER', fareAgreed: true, acceptedAtMs: Date.now() });
+      return { ok: true, price: total, pickupFee: fee };
     }
 
     try {
@@ -1542,26 +1552,33 @@ export const apiService = {
         if (livePrice !== Number(seenPrice)) {
           return { ok: false as const, reason: 'PRICE_CHANGED' as const, price: livePrice };
         }
+        // El recojo lejano se suma al precio: así todo lo demás (ingresos, historial, pago) ya lo trae sumado.
+        const total = livePrice + fee;
         tx.update(rideRef, {
           ...driverFields,
+          ...pickupFields,
+          price: total,
+          baseFare: livePrice,
           status: 'GOING_TO_PASSENGER',
           fareAgreed: true,
-          proposedPrice: livePrice,
+          proposedPrice: total,
           acceptedAtMs: Date.now(),
           acceptedAt: serverTimestamp(),
         });
-        return { ok: true as const, price: livePrice };
+        return { ok: true as const, price: total, pickupFee: fee };
       });
 
       if (outcome.ok) {
         const mirror = {
           ...driverFields,
+          ...pickupFields,
+          price: outcome.price,
           status: 'GOING_TO_PASSENGER',
           fareAgreed: true,
           proposedPrice: outcome.price,
           acceptedAt: serverTimestamp(),
         };
-        realtimeSyncBus.saveRide({ id: rideId, ...driverFields, status: 'GOING_TO_PASSENGER', fareAgreed: true, price: outcome.price, acceptedAtMs: Date.now() });
+        realtimeSyncBus.saveRide({ id: rideId, ...driverFields, ...pickupFields, status: 'GOING_TO_PASSENGER', fareAgreed: true, price: outcome.price, acceptedAtMs: Date.now() });
         await updateDoc(doc(db, 'active_requests', rideId), mirror).catch(() => {});
         pushEvent('ride_update', rideId);
       }
@@ -1851,6 +1868,8 @@ export const apiService = {
         }).catch(() => {});
         await updateDoc(doc(db, 'rides', rideId), {
           status,
+          // el servidor usa esta hora para saber que el viaje ya empezó (después de eso no hay multa por cancelar)
+          ...(status === 'TRIP_STARTED' ? { tripStartedAtMs: Date.now() } : {}),
           updatedAt: serverTimestamp(),
         }).catch(() => {});
         pushEvent('ride_update', rideId);

@@ -17,13 +17,15 @@ const key = (rideId: string) => `llamago_meter_${rideId}`;
  * Taxímetro del CONDUCTOR: suma los km reales con su GPS mientras el viaje está en curso,
  * los guarda en el teléfono (sobrevive a recargar la app) y los manda al viaje para que el pasajero los vea.
  */
-export function useTripMeter(rideId: string | undefined, meter: MeterTariff | undefined, active: boolean, serverKm = 0) {
+export function useTripMeter(rideId: string | undefined, meter: MeterTariff | undefined, active: boolean, serverKm = 0, extra = 0) {
   const [km, setKm] = useState(serverKm);
   const total = useRef(serverKm);
   const initialKm = useRef(serverKm);
   // La tarifa llega en cada foto del viaje como objeto nuevo: se compara por contenido para no reiniciar el GPS
   const mKey = meter ? `${meter.start}|${meter.perKm}|${meter.min}|${meter.surge}` : '';
   const meterRef = useRef(meter);
+  const extraRef = useRef(extra);
+  useEffect(() => { extraRef.current = extra; });
   useEffect(() => { meterRef.current = meter; });
   const last = useRef<{ lat: number; lng: number; t: number } | null>(null);
   const sent = useRef({ km: serverKm, at: 0 });
@@ -41,7 +43,7 @@ export function useTripMeter(rideId: string | undefined, meter: MeterTariff | un
       const now = Date.now();
       if (!force && total.current - sent.current.km < SEND_EVERY_KM && now - sent.current.at < SEND_EVERY_MS) return;
       sent.current = { km: total.current, at: now };
-      void apiService.updateRideMeter(rideId, total.current, meterPrice(m, total.current));
+      void apiService.updateRideMeter(rideId, total.current, meterPrice(m, total.current, extraRef.current));
     };
 
     const id = navigator.geolocation.watchPosition(
@@ -67,7 +69,7 @@ export function useTripMeter(rideId: string | undefined, meter: MeterTariff | un
     return () => { navigator.geolocation.clearWatch(id); clearInterval(tick); send(true); };
   }, [active, rideId, mKey]);
 
-  return { km, price: meter ? meterPrice(meter, km) : null };
+  return { km, price: meter ? meterPrice(meter, km, extra) : null };
 }
 
 /** Al terminar: borra lo guardado en el teléfono. */
