@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, Polyline, Circle } from 'react-leaflet';
 import L from 'leaflet';
+import { regionOf } from '@/lib/regions';
 import { useAppStore } from '@/store/useAppStore';
 import { DriverData, VehicleType } from '@/services/mockData';
 import { apiService } from '@/services/apiService';
@@ -171,8 +172,8 @@ function MapUpdater({
   useEffect(() => {
     const handleRecenter = (e?: any) => {
       const state = useAppStore.getState();
-      const targetLat = e?.detail?.lat ?? state.currentLocation?.lat ?? -11.0061;
-      const targetLng = e?.detail?.lng ?? state.currentLocation?.lng ?? -66.0747;
+      const targetLat = e?.detail?.lat ?? state.currentLocation?.lat ?? regionOf(state.regionId).center.lat;
+      const targetLng = e?.detail?.lng ?? state.currentLocation?.lng ?? regionOf(state.regionId).center.lng;
       
       map.stop();
       map.invalidateSize();
@@ -192,8 +193,8 @@ function MapUpdater({
     if (recenterTrigger > 0 && recenterTrigger !== prevTriggerRef.current) {
       prevTriggerRef.current = recenterTrigger;
       const state = useAppStore.getState();
-      const targetLat = state.currentLocation?.lat ?? -11.0061;
-      const targetLng = state.currentLocation?.lng ?? -66.0747;
+      const targetLat = state.currentLocation?.lat ?? regionOf(state.regionId).center.lat;
+      const targetLng = state.currentLocation?.lng ?? regionOf(state.regionId).center.lng;
       map.stop();
       map.invalidateSize();
       try {
@@ -342,10 +343,14 @@ export default function MapComponent() {
   const [currentZoom, setCurrentZoom] = useState<number>(15);
 
   // Initial center on mount (never recalculated)
-  const [mapCenter] = useState<[number, number]>(() => [
-    currentLocation?.lat ?? -11.0061,
-    currentLocation?.lng ?? -66.0747,
-  ]);
+  // (sin GPS todavía: el centro de la región donde se usó la app la última vez, p. ej. Santa Cruz)
+  const [mapCenter] = useState<[number, number]>(() => {
+    const st = useAppStore.getState();
+    const c = st.currentLocation;
+    if (c && c.name !== 'Plaza Principal (Riberalta)') return [c.lat, c.lng];
+    const r = regionOf(st.regionId).center;
+    return [r.lat, r.lng];
+  });
 
   // Service type: MOTOTAXI, MOTOCAR, TAXI_AUTO, REMOLCADA
   const serviceType = activeTrip?.serviceType || pendingRequest?.serviceType || urbanServiceType || 'MOTOTAXI';

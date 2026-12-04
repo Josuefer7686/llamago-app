@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Check, Crosshair, MapPin } from 'lucide-react';
-import { inServiceArea } from '@/lib/places';
+import { regionAt } from '@/lib/regions';
 import type { DestinationOption } from '@/services/mockData';
 import { haptics } from '@/utils/haptics';
 
@@ -18,7 +18,7 @@ async function reverse(p: Point, signal: AbortSignal): Promise<Addr> {
   const street = [a.road, a.house_number].filter(Boolean).join(' ');
   const area = a.neighbourhood || a.suburb || a.quarter || a.hamlet || '';
   const title = (j?.name && j.name !== a.road ? j.name : '') || street || area || 'Punto en el mapa';
-  const sub = [title !== area ? area : '', a.city || a.town || a.village || 'Riberalta'].filter(Boolean).join(', ');
+  const sub = [title !== area ? area : '', a.city || a.town || a.village || ''].filter(Boolean).join(', ');
   return { title, sub };
 }
 
@@ -57,14 +57,14 @@ export function MapPicker({ onConfirm, onCancel }: { onConfirm: (d: DestinationO
       ctrl.current = c;
       reverse(point, c.signal)
         .then((a) => { setAddr(a); setLoading(false); })
-        .catch((e) => { if ((e as Error).name !== 'AbortError') { setAddr({ title: 'Punto en el mapa', sub: 'Riberalta' }); setLoading(false); } });
+        .catch((e) => { if ((e as Error).name !== 'AbortError') { setAddr({ title: 'Punto en el mapa', sub: '' }); setLoading(false); } });
     }, 900);
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [point]);
 
   useEffect(() => () => ctrl.current?.abort(), []);
 
-  const outside = point ? !inServiceArea(point.lat, point.lng) : false;
+  const outside = point ? regionAt(point.lat, point.lng) === null : false;
   const ready = !!point && !moving && !outside;
 
   const confirm = () => {

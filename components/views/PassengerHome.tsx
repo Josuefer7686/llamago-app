@@ -26,6 +26,7 @@ import { useSurge } from '@/hooks/useSurge';
 import { surgeAmount } from '@/lib/surge';
 import { fmtBs, getFares, maxPickupFee, meterRule, meterTariff, rideFare, tripKm } from '@/lib/fares';
 import { useFares } from '@/hooks/useFares';
+import { useRegion } from '@/hooks/useRegion';
 import { TaxiMeter } from '@/components/shared/TaxiMeter';
 import { fmtKm } from '@/lib/delivery';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
@@ -91,6 +92,7 @@ export const PassengerHome = () => {
   // TAXI_AUTO: 35 BOB (Auto taxi cómodo)
   // REMOLCADA: 15 BOB (Auxilio mecánico / remolque con pie a taller)
   const surge = useSurge();
+  const region = useRegion();
   useFares(); // tarifas que el dueño dejó en el panel
   // Multa pendiente por haber cancelado tarde: se suma al precio de este viaje (la decide y la cobra el servidor)
   // Tarifa por distancia (km de calle): precio fijo calculado hasta el destino.
@@ -974,7 +976,7 @@ export const PassengerHome = () => {
 
               <div>
                 <h3 className="text-xl font-black text-white">¡Llegaste!</h3>
-                <p className="text-xs text-text-secondary mt-1">Has llegado seguro a tu destino en Riberalta.</p>
+                <p className="text-xs text-text-secondary mt-1">Has llegado seguro a tu destino.</p>
               </div>
 
               {/* Payment Section (CASH vs QR) */}
@@ -992,7 +994,7 @@ export const PassengerHome = () => {
                         Pago mediante QR Simple
                       </span>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-gold-primary/20 text-gold-primary font-bold">
-                        Riberalta
+                        {region.name}
                       </span>
                     </div>
 
@@ -1237,7 +1239,7 @@ export const PassengerHome = () => {
                   <span className="font-black text-gold-primary text-[11px]">
                     {currentLocation 
                       ? formatDistance(calculateDistanceMeters(currentLocation.lat, currentLocation.lng, selectedDriver.currentLocation.lat, selectedDriver.currentLocation.lng))
-                      : 'En Riberalta'}
+                      : `En ${region.name}`}
                   </span>
                 </div>
               </div>

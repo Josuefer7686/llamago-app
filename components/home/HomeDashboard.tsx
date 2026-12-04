@@ -11,6 +11,8 @@ import { UniversalSearch } from './UniversalSearch';
 import { roadKm, type MenuItem, type Restaurant } from '@/lib/delivery';
 import type { DestinationOption } from '@/services/mockData';
 import { useSurge } from '@/hooks/useSurge';
+import { useRegion } from '@/hooks/useRegion';
+import { regionAt } from '@/lib/regions';
 import { haptics } from '@/utils/haptics';
 
 interface Props {
@@ -24,7 +26,10 @@ const press = 'touch-manipulation transition-transform duration-150 ease-out act
 export function HomeDashboard({ onTaxi, onTerminal, onPickOnMap }: Props) {
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const here = useAppStore((s) => s.currentLocation);
-  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const region = useRegion();
+  const [allRestaurants, setRestaurants] = useState<Restaurant[]>([]);
+  // Solo los negocios de la región donde estás (en Santa Cruz todavía no hay ninguno)
+  const restaurants = useMemo(() => allRestaurants.filter((r) => regionAt(r.lat, r.lng) === region.id), [allRestaurants, region.id]);
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [slide, setSlide] = useState(0);
   const surge = useSurge();
@@ -64,7 +69,8 @@ export function HomeDashboard({ onTaxi, onTerminal, onPickOnMap }: Props) {
   const services = [
     { label: 'Taxi', sub: surge.raining ? 'Lluvia: tarifa con recargo' : surge.night ? 'Tarifa nocturna activa' : 'Muévete por la ciudad', icon: Bike, go: () => { haptics.impact(); onTaxi(null); } },
     { label: 'Delivery', sub: 'Comida de tus restaurantes favoritos', icon: UtensilsCrossed, go: () => { haptics.impact(); setActiveTab('DELIVERY'); } },
-    { label: 'Viajes', sub: 'Riberalta – Guayaramerín', icon: Bus, go: () => { haptics.impact(); onTerminal(); } },
+    // La terminal Riberalta ↔ Guayaramerín solo existe en el Beni
+    ...(region.id === 'RIBERALTA' ? [{ label: 'Viajes', sub: 'Riberalta – Guayaramerín', icon: Bus, go: () => { haptics.impact(); onTerminal(); } }] : []),
   ];
 
   return (
@@ -80,7 +86,7 @@ export function HomeDashboard({ onTaxi, onTerminal, onPickOnMap }: Props) {
               <Bell className="h-5 w-5" />
             </button>
             <span className="flex h-11 items-center gap-1.5 rounded-full border border-white/10 bg-surface px-3.5 text-sm font-semibold">
-              <MapPin className="h-4 w-4 text-gold-primary" aria-hidden />Riberalta
+              <MapPin className="h-4 w-4 text-gold-primary" aria-hidden />{region.name}
             </span>
           </div>
         </header>
@@ -93,7 +99,7 @@ export function HomeDashboard({ onTaxi, onTerminal, onPickOnMap }: Props) {
           onPickOnMap={onPickOnMap}
         />
 
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${services.length}, minmax(0, 1fr))` }}>
           {services.map(({ label, sub, icon: Icon, go }) => (
             <button key={label} type="button" onClick={go} className={`flex min-h-[132px] flex-col rounded-2xl border border-white/10 bg-surface p-3 text-left ${press}`}>
               <Icon className="h-8 w-8 text-gold-primary" aria-hidden />

@@ -1,5 +1,7 @@
 'use client';
 
+import { useRegion } from '@/hooks/useRegion';
+import { regionAt } from '@/lib/regions';
 import { useMemo, useState } from 'react';
 import { Clock, MapPin, Receipt, Search, Star, Bike, ChevronRight, X, UtensilsCrossed, Store } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
@@ -26,6 +28,7 @@ const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 
 export function RestaurantList({ restaurants, failed, activeOrder, onOpen, onTrack, onOrders }: Props) {
   const here = useAppStore((s) => s.currentLocation);
+  const region = useRegion();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<string>('Todos');
   const [stores, setStores] = useState(false);
@@ -36,12 +39,13 @@ export function RestaurantList({ restaurants, failed, activeOrder, onOpen, onTra
     if (!restaurants) return [];
     const term = norm(q.trim());
     return restaurants
+      .filter((r) => regionAt(r.lat, r.lng) === region.id)
       .map((r) => ({ r, km: here ? roadKm(here, { lat: r.lat, lng: r.lng }) : null }))
       .filter(({ r }) => isStore(r) === stores && (stores || cat === 'Todos' || r.category === cat) && (!term || norm(`${r.name} ${r.category} ${r.description}`).includes(term)))
       // Los patrocinados primero (Premium, luego Destacado), después abiertos y por último los más cercanos
       .sort((a, b) => Number(!!activePlan(b.r)) + Number(activePlan(b.r) === 'PREMIUM') - (Number(!!activePlan(a.r)) + Number(activePlan(a.r) === 'PREMIUM'))
         || Number(b.r.open) - Number(a.r.open) || (a.km ?? 0) - (b.km ?? 0));
-  }, [restaurants, q, cat, here, stores]);
+  }, [restaurants, q, cat, here, stores, region.id]);
 
   return (
     <div className="h-full overflow-y-auto overscroll-contain pb-8">
@@ -49,7 +53,7 @@ export function RestaurantList({ restaurants, failed, activeOrder, onOpen, onTra
         <div className="mx-auto flex max-w-[430px] items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-text-secondary">
-              <MapPin className="h-3.5 w-3.5 text-gold-primary" aria-hidden /> Riberalta
+              <MapPin className="h-3.5 w-3.5 text-gold-primary" aria-hidden /> {region.name}
             </p>
             <h1 className="mt-1 font-display text-[28px] font-extrabold italic leading-[1.05] tracking-tight">
               {stores ? <>¿Qué <span className="text-gold-primary">necesitas</span> hoy?</> : <>¿Qué se te <span className="text-gold-primary">antoja</span> hoy?</>}

@@ -1,5 +1,7 @@
 'use client';
 
+import { useRegion } from '@/hooks/useRegion';
+import { regionAt } from '@/lib/regions';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
@@ -7,7 +9,7 @@ import {
   Send, ShoppingBasket, Stethoscope, Trees, Trophy, Wrench, X, Handshake, MapPinned,
 } from 'lucide-react';
 import {
-  DESTINATION_IN_PERSON, RIBERALTA_CENTER,
+  DESTINATION_IN_PERSON,
   type DestinationCategory, type DestinationOption,
 } from '@/services/mockData';
 import { haptics } from '@/utils/haptics';
@@ -73,6 +75,7 @@ interface Props {
 
 export function DestinationSearch({ selected, onSelect, onClear, onGo, onPickOnMap }: Props) {
   const extra = usePlaces();
+  const region = useRegion();
   const reduce = useReducedMotion();
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -87,7 +90,7 @@ export function DestinationSearch({ selected, onSelect, onClear, onGo, onPickOnM
   const query = selected?.name ? '' : fold(text.trim());
 
   const results = useMemo<DestinationOption[]>(() => {
-    const places = extra.filter((d) => d.id !== DESTINATION_IN_PERSON.id);
+    const places = extra.filter((d) => d.id !== DESTINATION_IN_PERSON.id && regionAt(d.lat, d.lng) === region.id);
     if (!query) {
       return POPULAR_IDS.map((id) => places.find((p) => p.id === id)).filter(Boolean) as DestinationOption[];
     }
@@ -98,7 +101,7 @@ export function DestinationSearch({ selected, onSelect, onClear, onGo, onPickOnM
       .sort((a, b) => Number(a.s > 2) - Number(b.s > 2) || (a.d.rank ?? 1) - (b.d.rank ?? 1) || a.s - b.s || a.d.name.localeCompare(b.d.name, 'es'))
       .slice(0, 8)
       .map((r) => r.d);
-  }, [query, extra]);
+  }, [query, extra, region.id]);
 
   // Lo escrito a mano (si no coincide exacto con un lugar) se ofrece como destino personalizado:
   // el conductor que acepte lo recibe automáticamente en el chat.
@@ -110,8 +113,8 @@ export function DestinationSearch({ selected, onSelect, onClear, onGo, onPickOnM
       id: 'custom-text',
       name: typed,
       address: 'Taxímetro: pagas por km recorrido',
-      lat: RIBERALTA_CENTER.lat,
-      lng: RIBERALTA_CENTER.lng,
+      lat: region.center.lat,
+      lng: region.center.lng,
       custom: true,
     };
   }, [text, selected?.name, results]);

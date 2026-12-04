@@ -1,10 +1,12 @@
 'use client';
 
+import { useRegion } from '@/hooks/useRegion';
+import { regionAt } from '@/lib/regions';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Bike, MapPin, MapPinned, Search, Send, Store, UtensilsCrossed, X } from 'lucide-react';
 import { refreshPlaces, usePlaces } from '@/hooks/usePlaces';
-import { RIBERALTA_CENTER, DESTINATION_IN_PERSON, type DestinationOption } from '@/services/mockData';
+import { DESTINATION_IN_PERSON, type DestinationOption } from '@/services/mockData';
 import { bs, type MenuItem, type Restaurant } from '@/lib/delivery';
 import { haptics } from '@/utils/haptics';
 
@@ -30,6 +32,7 @@ interface Props {
 /** Un solo buscador: lugares para viajar, restaurantes, tiendas y productos. */
 export function UniversalSearch({ restaurants, menu, onTaxi, onPlace, onPickOnMap }: Props) {
   const extra = usePlaces();
+  const region = useRegion();
   const reduce = useReducedMotion();
   const listId = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -42,7 +45,7 @@ export function UniversalSearch({ restaurants, menu, onTaxi, onPlace, onPickOnMa
     if (q.length < 2) return [];
     const out: Row[] = [];
     const wantsTaxi = TAXI_WORDS.some((w) => q.startsWith(w) || w.startsWith(q));
-    const places = extra.filter((d) => d.id !== DESTINATION_IN_PERSON.id);
+    const places = extra.filter((d) => d.id !== DESTINATION_IN_PERSON.id && regionAt(d.lat, d.lng) === region.id);
     // "mototaxi al mercado" → busca "mercado"
     const destQ = q.replace(/^(mototaxi|taxi|moto|motocar|viaje|ir)\s+(al|a la|a|hasta)?\s*/, '').trim() || q;
     const dests = places
@@ -59,13 +62,13 @@ export function UniversalSearch({ restaurants, menu, onTaxi, onPlace, onPickOnMa
     menu.filter((m) => byId.has(m.restaurantId) && fold(`${m.name} ${m.category}`).includes(q)).slice(0, 6)
       .forEach((it) => out.push({ k: 'item', id: `i-${it.id}`, it, r: byId.get(it.restaurantId)! }));
     return out;
-  }, [q, restaurants, menu, extra]);
+  }, [q, restaurants, menu, extra, region.id]);
 
   const custom = useMemo<DestinationOption | null>(() => {
     const typed = text.replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
     if (typed.length < 2) return null;
-    return { id: 'custom-text', name: typed, address: 'Taxímetro: pagas por km recorrido', lat: RIBERALTA_CENTER.lat, lng: RIBERALTA_CENTER.lng, custom: true };
-  }, [text]);
+    return { id: 'custom-text', name: typed, address: 'Taxímetro: pagas por km recorrido', lat: region.center.lat, lng: region.center.lng, custom: true };
+  }, [text, region]);
 
   useEffect(() => {
     if (!open) return;

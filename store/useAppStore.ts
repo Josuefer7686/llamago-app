@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { DATA_EPOCH } from '@/lib/appVersion';
+import { regionAt, DEFAULT_REGION, type RegionId } from '@/lib/regions';
 import { DriverData, ChatMessage, TripHistoryItem, INITIAL_TRIPS, RIBERALTA_CENTER, VehicleType } from '@/services/mockData';
 
 export type { VehicleType };
@@ -228,6 +229,8 @@ interface AppState {
   // Location
   currentLocation: LocationPoint | null;
   setCurrentLocation: (loc: LocationPoint | null) => void;
+  /** Región detectada por GPS (se guarda en el teléfono) */
+  regionId: RegionId;
   destination: LocationPoint | null;
   setDestination: (loc: LocationPoint | null) => void;
   gpsPermission: 'prompt' | 'granted' | 'denied';
@@ -391,7 +394,12 @@ export const useAppStore = create<AppState>()(
         name: 'Plaza Principal (Riberalta)',
         address: 'Centro, Riberalta, Bolivia',
       },
-      setCurrentLocation: (loc) => set({ currentLocation: loc }),
+      regionId: DEFAULT_REGION,
+      // Si el GPS cae dentro de una región conocida, la app cambia de región sola (mapa, nombre arriba, lugares)
+      setCurrentLocation: (loc) => {
+        const r = loc && loc.name !== 'Plaza Principal (Riberalta)' ? regionAt(loc.lat, loc.lng) : null;
+        set(r ? { currentLocation: loc, regionId: r } : { currentLocation: loc });
+      },
       destination: null,
       setDestination: (loc) => set({ destination: loc }),
       gpsPermission: 'prompt',
@@ -501,6 +509,7 @@ export const useAppStore = create<AppState>()(
         user: state.user,
         role: state.role,
         currentView: state.user ? (state.currentView === 'SPLASH' ? 'MAIN_APP' : state.currentView) : state.currentView,
+        regionId: state.regionId,
         preferences: state.preferences,
         tripsHistory: state.tripsHistory,
         hiddenChatIds: state.hiddenChatIds,
