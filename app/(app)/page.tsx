@@ -13,6 +13,7 @@ import { MainAppView } from '@/components/views/MainAppView';
 import dynamic from 'next/dynamic';
 import { SmartPwaInstallModal } from '@/components/modals/SmartPwaInstallModal';
 import { captureRefFromUrl } from '@/services/rewardsClient';
+import { MAINTENANCE } from '@/lib/appVersion';
 
 export default function App() {
   const { currentView, setCurrentView, user, loginUser } = useAppStore();
@@ -126,6 +127,16 @@ export default function App() {
       {currentView === 'MAIN_APP' && <MainAppView />}
 
       <SmartPwaInstallModal />
+
+      {MAINTENANCE && (
+        <div role="alert" className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-5 bg-background px-8 text-center pt-safe pb-safe">
+          <div className="text-6xl" aria-hidden>🛠️</div>
+          <h1 className="font-display text-3xl font-bold text-white">Estamos en mantenimiento</h1>
+          <p className="max-w-sm text-[17px] leading-relaxed text-white/75">
+            Nuestros servidores están en mantenimiento para dejar LlamaGO mejor. Volveremos muy pronto. ¡Gracias por tu paciencia! 💛
+          </p>
+        </div>
+      )}
     </main>
   );
 }
