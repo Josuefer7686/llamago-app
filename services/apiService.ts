@@ -752,7 +752,8 @@ export const apiService = {
     speed: number = 0,
     trips: number = 0,
     avatar: string = '',
-    vehicleType: VehicleType = 'MOTOTAXI'
+    vehicleType: VehicleType = 'MOTOTAXI',
+    autoClass: 'STANDARD' | 'COMFORT' | 'PREMIUM' = 'STANDARD'
   ) {
     let realName = driverName;
     let realPhone = phone;
@@ -804,6 +805,7 @@ export const apiService = {
       trips: realTrips,
       avatar: realAvatar,
       vehicleType: realVehicleType,
+      autoClass,
       motorcycle: realMotorcycle,
       plate: realPlate,
       currentLocation: location,
@@ -908,6 +910,7 @@ export const apiService = {
                 trips: typeof data.trips === 'number' ? data.trips : 0,
                 avatar: data.avatar || '',
                 vehicleType: (data.vehicleType as VehicleType) || 'MOTOTAXI',
+                autoClass: data.autoClass,
                 motorcycle: data.motorcycle || '',
                 plate: data.plate || '',
                 currentLocation: data.currentLocation || { lat: -11.0061, lng: -66.0747 },

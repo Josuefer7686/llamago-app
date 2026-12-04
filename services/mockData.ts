@@ -29,6 +29,8 @@ export interface DriverData {
   ratingsCount?: number;
   trips: number;
   vehicleType?: VehicleType;
+  /** Categoría del auto (Santa Cruz): STANDARD / COMFORT / PREMIUM */
+  autoClass?: 'STANDARD' | 'COMFORT' | 'PREMIUM';
   motorcycle: string;
   plate: string;
   phone: string;

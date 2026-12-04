@@ -12,6 +12,16 @@ export interface Tariff { start: number; perKm: number; min: number; perMin?: nu
 export type FareVehicle = 'MOTOTAXI' | 'TAXI_AUTO' | 'MOTOCAR';
 
 /**
+ * Categorías del auto (solo ciudades que las activan, hoy Santa Cruz; como Uber / Yango / inDrive):
+ * ECO "Ahorro" = más barato y tarda más en llegar; STANDARD = el precio base; FAST "Rápido" = más caro, el viaje le llega
+ * antes a los conductores; COMFORT = auto más nuevo con aire acondicionado; PREMIUM = el mejor auto.
+ * El precio de cada una es el del viaje normal × `mult`, siempre a Bs entero hacia arriba.
+ */
+export type TierId = 'ECO' | 'STANDARD' | 'FAST' | 'COMFORT' | 'PREMIUM';
+export const TIER_ORDER: TierId[] = ['ECO', 'STANDARD', 'FAST', 'COMFORT', 'PREMIUM'];
+export interface TierDef { label: string; desc: string; mult: number; enabled: boolean }
+
+/**
  * Todo lo que el dueño puede cambiar desde /admin → Tarifas (se guarda en `system_config/fares`).
  * - tariffs: bandera + Bs por km + mínimo de cada vehículo.
  * - pickup: recojo lejano. Desde `freeKm` km de distancia conductor→pasajero se suma `perKm` Bs por km, hasta `maxFee`.
@@ -24,6 +34,8 @@ export interface FaresConfig {
   speedKmh: number;
   /** Vehículos que existen en esta ciudad */
   vehicles: FareVehicle[];
+  /** Categorías del auto (null = esta ciudad no las usa) */
+  tiers: Record<TierId, TierDef> | null;
   tariffs: Record<FareVehicle, Tariff>;
   remolcada: number;
   pickup: { enabled: boolean; freeKm: number; perKm: number; maxFee: number };
@@ -37,6 +49,7 @@ export const DEFAULT_FARES: FaresConfig = {
   mode: 'KM',
   speedKmh: 20,
   vehicles: ['MOTOTAXI', 'TAXI_AUTO', 'MOTOCAR'],
+  tiers: null,
   tariffs: {
     MOTOTAXI: { start: 3, perKm: 1, min: 5 },
     TAXI_AUTO: { start: 5, perKm: 3, min: 10 },
@@ -55,6 +68,15 @@ export const SANTA_CRUZ_FARES: FaresConfig = {
   mode: 'MIN',
   speedKmh: 20,
   vehicles: ['MOTOTAXI', 'TAXI_AUTO'],
+  // Calibrado con los videos de Yango / Uber / inDrive (mismo viaje de ~17 min): Económico 21, Confort 25 (×1,19), Business 27 (×1,29),
+  // UberX 31 → Ahorra 29 (×0,94), Comfort 35 (×1,13), Black 47 (×1,5). Nosotros quedamos por debajo de todos.
+  tiers: {
+    ECO: { label: 'Ahorro', desc: 'Más barato · puede tardar más en llegar', mult: 0.9, enabled: true },
+    STANDARD: { label: 'Normal', desc: 'Viaje económico', mult: 1, enabled: true },
+    FAST: { label: 'Rápido', desc: 'Prioridad: el conductor más cercano', mult: 1.15, enabled: true },
+    COMFORT: { label: 'Confort', desc: 'Auto más nuevo con aire acondicionado', mult: 1.2, enabled: true },
+    PREMIUM: { label: 'Premium', desc: 'El mejor auto, conductores seleccionados', mult: 1.4, enabled: true },
+  },
   tariffs: {
     MOTOTAXI: { start: 4, perKm: 0, perMin: 0.5, min: 6 },
     TAXI_AUTO: { start: 5, perKm: 0, perMin: 0.65, min: 8 },
@@ -85,6 +107,13 @@ export function mergeFares(raw: any, region: RegionId = 'RIBERALTA'): FaresConfi
     mode: raw?.mode === 'MIN' || raw?.mode === 'KM' ? raw.mode : d.mode,
     speedKmh: num(raw?.speedKmh, d.speedKmh, 5, 80),
     vehicles: d.vehicles,
+    tiers: d.tiers
+      ? (Object.fromEntries(TIER_ORDER.map((id) => [id, {
+          label: d.tiers![id].label, desc: d.tiers![id].desc,
+          mult: num(raw?.tiers?.[id]?.mult, d.tiers![id].mult, 0.5, 3),
+          enabled: id === 'STANDARD' ? true : typeof raw?.tiers?.[id]?.enabled === 'boolean' ? raw.tiers[id].enabled : d.tiers![id].enabled,
+        }])) as Record<TierId, TierDef>)
+      : null,
     tariffs: {
       MOTOTAXI: tariff(raw?.tariffs?.MOTOTAXI, d.tariffs.MOTOTAXI),
       TAXI_AUTO: tariff(raw?.tariffs?.TAXI_AUTO, d.tariffs.TAXI_AUTO),
@@ -116,8 +145,14 @@ const upBs = (v: number) => Math.ceil(v - 1e-9);
 /** Minutos estimados de un viaje de `km` km de calle, a la velocidad media de la ciudad. */
 export const estMinutes = (km: number, speedKmh = getFares().speedKmh) => (km / Math.max(5, speedKmh)) * 60;
 
-export const priceFor = (t: Tariff, km: number | null, cfg: FaresConfig = getFares()) =>
-  km == null ? t.min : Math.max(t.min, upBs(t.start + (cfg.mode === 'MIN' ? (t.perMin ?? 0) * estMinutes(km, cfg.speedKmh) : t.perKm * km)));
+export const priceFor = (t: Tariff, km: number | null, cfg: FaresConfig = getFares(), mult = 1) =>
+  km == null
+    ? upBs(t.min * mult)
+    : Math.max(upBs(t.min * mult), upBs((t.start + (cfg.mode === 'MIN' ? (t.perMin ?? 0) * estMinutes(km, cfg.speedKmh) : t.perKm * km)) * mult));
+
+/** Multiplicador de la categoría (solo autos y solo en ciudades con categorías) */
+export const tierMult = (service: string, tier?: string | null, cfg: FaresConfig = getFares()) =>
+  service === 'TAXI_AUTO' && cfg.tiers && tier && cfg.tiers[tier as TierId]?.enabled ? cfg.tiers[tier as TierId].mult : 1;
 
 /**
  * Recojo lejano: lo que se le suma al viaje cuando el conductor viene de lejos a buscar al pasajero.
@@ -142,9 +177,9 @@ export const tripKm = (
 ) => (a && b ? roadKm(a, b) : null);
 
 /** Precio fijo del viaje urbano (sin recargos). Sin destino conocido: el mínimo. */
-export function rideFare(service: string, km: number | null): number {
+export function rideFare(service: string, km: number | null, tier?: string | null): number {
   if (service === 'REMOLCADA') return getFares().remolcada;
-  return priceFor(tariffOf(service), km);
+  return priceFor(tariffOf(service), km, getFares(), tierMult(service, tier));
 }
 
 /**
@@ -155,13 +190,15 @@ export function rideFare(service: string, km: number | null): number {
  */
 export interface MeterTariff { start: number; perKm: number; min: number; surge: number }
 
-export function meterTariff(service: string, surge: number): MeterTariff | null {
+export function meterTariff(service: string, surge: number, tier?: string | null): MeterTariff | null {
   if (service === 'REMOLCADA') return null;
   const t = tariffOf(service), cfg = getFares();
   // En ciudades por minuto el taxímetro cobra por km con el valor equivalente (Bs/min × 60 ÷ velocidad media):
   // el que espera en un semáforo no infla el precio y sale parecido al precio fijo.
   const perKm = cfg.mode === 'MIN' ? Math.round(((t.perMin ?? 0) * 60 / cfg.speedKmh) * 100) / 100 : t.perKm;
-  return { start: t.start, perKm, min: t.min, surge };
+  const m = tierMult(service, tier);
+  const r2 = (n: number) => Math.round(n * m * 100) / 100;
+  return { start: r2(t.start), perKm: r2(perKm), min: Math.ceil(t.min * m - 1e-9), surge };
 }
 
 /** `extra` = lo que se suma aparte del taxímetro (recojo lejano y multa pendiente del pasajero). */

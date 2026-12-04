@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Tag } from 'lucide-react';
-import { fmtBs, mergeFares, pickupFee, priceFor, type FareVehicle, type FaresConfig } from '@/lib/fares';
+import { fmtBs, mergeFares, pickupFee, priceFor, TIER_ORDER, type TierId, type FareVehicle, type FaresConfig } from '@/lib/fares';
 import { REGIONS, type RegionId } from '@/lib/regions';
 
 const input = 'h-11 w-full rounded-xl border border-white/10 bg-surface-2 px-3 text-[15px] outline-none focus:border-gold-primary/60';
@@ -79,6 +79,8 @@ export function FaresManager({ onUnauthorized }: { onUnauthorized: () => void })
   const byMin = cfg.mode === 'MIN';
   const setTariff = (v: FareVehicle, k: 'start' | 'perKm' | 'perMin' | 'min', val: number) =>
     setCfg({ ...cfg, tariffs: { ...cfg.tariffs, [v]: { ...cfg.tariffs[v], [k]: val } } });
+  const setTier = (id: TierId, k: 'mult' | 'enabled', val: number | boolean) =>
+    setCfg({ ...cfg, tiers: cfg.tiers && { ...cfg.tiers, [id]: { ...cfg.tiers[id], [k]: val } } });
   const setPickup = (k: keyof FaresConfig['pickup'], val: number | boolean) => setCfg({ ...cfg, pickup: { ...cfg.pickup, [k]: val } });
 
   return (
@@ -126,6 +128,28 @@ export function FaresManager({ onUnauthorized }: { onUnauthorized: () => void })
             </div>
           </div>
         </section>
+
+        {cfg.tiers && (
+          <section className="rounded-2xl border border-white/10 bg-surface p-5">
+            <h2 className="font-display text-lg font-extrabold">Categorías del taxi auto</h2>
+            <p className="text-sm text-text-secondary">El pasajero elige entre Ahorro, Estándar, Rápido, Confort y Premium. El precio es el del taxi auto × este multiplicador (1 = igual). Confort y Premium solo los ven los conductores que declararon un auto de esa categoría.</p>
+            <div className="mt-4 space-y-3">
+              {TIER_ORDER.map((id) => {
+                const t = cfg.tiers![id];
+                const base = cfg.tariffs.TAXI_AUTO;
+                return (
+                  <div key={id} className="grid items-end gap-3 rounded-xl border border-white/10 p-3 sm:grid-cols-[1fr_140px_auto]">
+                    <div><b>{t.label}</b><p className="text-xs text-text-secondary">{t.desc}</p>
+                      <p className="mt-1 text-xs tabular-nums text-text-secondary">Viaje de 15 min = <b className="text-white">{fmtBs(priceFor(base, 15 * cfg.speedKmh / 60, cfg, t.mult))}</b></p></div>
+                    <Field label="Multiplicador"><input type="number" min={0.5} max={3} step="0.05" inputMode="decimal" className={input} value={t.mult} onChange={(e) => setTier(id, 'mult', n(e.target.value))} /></Field>
+                    {id === 'STANDARD' ? <span className="pb-3 text-xs text-text-secondary">Siempre activa</span>
+                      : <Toggle on={t.enabled} onClick={() => setTier(id, 'enabled', !t.enabled)} labels={['Activa ✓', 'Apagada']} />}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         <section className="rounded-2xl border border-gold-primary/30 bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">

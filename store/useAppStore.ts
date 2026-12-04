@@ -93,6 +93,8 @@ export interface ActiveTripInfo {
   proposedPrice?: number;
   priceOfferedBy?: 'PASSENGER' | 'DRIVER';
   fareAgreed?: boolean;
+  /** Categoría del auto pedida (Santa Cruz): ECO / STANDARD / FAST / COMFORT / PREMIUM */
+  tier?: string;
   distanceKm: number;
   durationMin: number;
   driver?: DriverData;
@@ -231,6 +233,9 @@ interface AppState {
   setCurrentLocation: (loc: LocationPoint | null) => void;
   /** Región detectada por GPS (se guarda en el teléfono) */
   regionId: RegionId;
+  /** Categoría del auto del conductor (Santa Cruz): normal, confort o premium. Se guarda en el teléfono y se copia al conectarse. */
+  autoClass: 'STANDARD' | 'COMFORT' | 'PREMIUM';
+  setAutoClass: (c: 'STANDARD' | 'COMFORT' | 'PREMIUM') => void;
   destination: LocationPoint | null;
   setDestination: (loc: LocationPoint | null) => void;
   gpsPermission: 'prompt' | 'granted' | 'denied';
@@ -283,6 +288,9 @@ interface AppState {
   activeTransportMode: 'URBAN_MOTOTAXI' | 'TERMINAL_INTERPROVINCIAL';
   setActiveTransportMode: (mode: 'URBAN_MOTOTAXI' | 'TERMINAL_INTERPROVINCIAL') => void;
   urbanServiceType: ServiceType;
+  /** Categoría elegida para autos (Santa Cruz); null = sin categoría */
+  rideTier: 'ECO' | 'STANDARD' | 'FAST' | 'COMFORT' | 'PREMIUM' | null;
+  setRideTier: (t: 'ECO' | 'STANDARD' | 'FAST' | 'COMFORT' | 'PREMIUM' | null) => void;
   setUrbanServiceType: (type: ServiceType) => void;
 
   // Wallet Management
@@ -395,6 +403,8 @@ export const useAppStore = create<AppState>()(
         address: 'Centro, Riberalta, Bolivia',
       },
       regionId: DEFAULT_REGION,
+      autoClass: 'STANDARD',
+      setAutoClass: (c) => set({ autoClass: c }),
       // Si el GPS cae dentro de una región conocida, la app cambia de región sola (mapa, nombre arriba, lugares)
       setCurrentLocation: (loc) => {
         const r = loc && loc.name !== 'Plaza Principal (Riberalta)' ? regionAt(loc.lat, loc.lng) : null;
@@ -447,6 +457,8 @@ export const useAppStore = create<AppState>()(
       activeTransportMode: 'URBAN_MOTOTAXI',
       setActiveTransportMode: (mode) => set({ activeTransportMode: mode }),
       urbanServiceType: 'MOTOTAXI',
+      rideTier: null,
+      setRideTier: (t) => set({ rideTier: t }),
       setUrbanServiceType: (type) => set({ urbanServiceType: type }),
 
       topUpWallet: (amount) => set((state) => {
@@ -510,6 +522,7 @@ export const useAppStore = create<AppState>()(
         role: state.role,
         currentView: state.user ? (state.currentView === 'SPLASH' ? 'MAIN_APP' : state.currentView) : state.currentView,
         regionId: state.regionId,
+        autoClass: state.autoClass,
         preferences: state.preferences,
         tripsHistory: state.tripsHistory,
         hiddenChatIds: state.hiddenChatIds,

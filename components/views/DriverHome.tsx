@@ -183,7 +183,7 @@ export const DriverHome = () => {
       const loc = await getAccurateLocation();
       const currentVehicleType: VehicleType = user?.vehicleType || 'MOTOTAXI';
       await apiService.setDriverOnlineStatus(
-        driverId, driverName, driverPhone, motorcycle, plate, rating, loc, true, 0, 0, trips, avatar, currentVehicleType
+        driverId, driverName, driverPhone, motorcycle, plate, rating, loc, true, 0, 0, trips, avatar, currentVehicleType, useAppStore.getState().autoClass
       );
     } else {
       setDriverState('OFFLINE');
@@ -328,7 +328,7 @@ export const DriverHome = () => {
         .filter((r) => !allRejected.includes(r.id))
         // cada ciudad es su propio cajón: solo viajes de la región donde está el conductor
         .filter((r) => !me || !r.pickup || regionAt(r.pickup.lat, r.pickup.lng) === regionAt(me.lat, me.lng))
-        .map((r) => ({ r, v: rideVisibility(me, r.pickup, createdMs(r), nowMs) }))
+        .map((r) => ({ r, v: rideVisibility(me, r.pickup, createdMs(r), nowMs, r.tier, useAppStore.getState().autoClass) }))
         .filter((x) => x.v.visible)
         // el más cercano primero
         .sort((a, b) => (a.v.km ?? 99) - (b.v.km ?? 99))
@@ -398,6 +398,7 @@ export const DriverHome = () => {
           paymentMethod: req.paymentMethod || 'CASH',
           paymentStatus: req.paymentStatus || 'PENDING',
           ...(req.meter ? { meter: req.meter, meterKm: 0 } : {}),
+          ...(req.tier ? { tier: req.tier } : {}),
           dispatch: req.dispatch,
         });
         haptics.driverIncoming();
@@ -849,6 +850,11 @@ export const DriverHome = () => {
               {pickupFee(pickupKmOf(pendingRequest)) > 0 && (
                 <p className="rounded-xl bg-emerald-500/15 px-3 py-2 text-[13px] font-semibold text-emerald-200">
                   🛵 Recojo lejano ({pickupKmOf(pendingRequest)?.toString().replace('.', ',')} km): <b>+{fmtBs(pickupFee(pickupKmOf(pendingRequest)))}</b> para ti, completo.
+                </p>
+              )}
+              {pendingRequest.tier && pendingRequest.tier !== 'STANDARD' && (
+                <p className="rounded-xl bg-gold-primary/15 px-3 py-2 text-[13px] font-bold text-gold-light">
+                  {{ ECO: '🐢 Viaje Ahorro: el pasajero prefiere pagar menos', FAST: '⚡ Viaje Rápido: el pasajero quiere que llegues ya', COMFORT: '❄️ Viaje Confort: auto nuevo con aire acondicionado', PREMIUM: '⭐ Viaje Premium: el mejor auto' }[pendingRequest.tier as 'ECO'] ?? ''}
                 </p>
               )}
               {pendingRequest.dispatch?.km != null && (

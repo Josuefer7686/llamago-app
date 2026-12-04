@@ -17,9 +17,13 @@ import { APP_VERSION } from '@/lib/appVersion';
 import { DriverVehicleModal } from '@/components/modals/DriverVehicleModal';
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { apiService } from '@/services/apiService';
+import { useRegion } from '@/hooks/useRegion';
 
 export const ProfileView = () => {
   const { user, role, setCurrentView, logout, preferences, setPaymentMethod, toggleNotification, toggleSetting, setShowPwaModal } = useAppStore();
+  const regionNow = useRegion();
+  const autoClass = useAppStore((st) => st.autoClass);
+  const setAutoClass = useAppStore((st) => st.setAutoClass);
   const [notifPermission, setNotifPermission] = useState<string>(() => notifications.getPermission());
   const [promosOn, setPromosOn] = useState<boolean>(() => (typeof window === 'undefined' ? true : getPromoPref()));
   const [showVehicleModal, setShowVehicleModal] = useState(false);
@@ -250,6 +254,20 @@ export const ProfileView = () => {
 
         {/* Functional Menu Items */}
         <div className="p-2 rounded-3xl bg-surface border border-border-custom space-y-1">
+
+          {/* CATEGORÍA DEL AUTO (Santa Cruz): decide si le llegan viajes Confort / Premium */}
+          {role === 'DRIVER' && user?.vehicleType === 'TAXI_AUTO' && regionNow.id === 'SANTA_CRUZ' && (
+            <div className="rounded-2xl border border-white/10 bg-surface-2 p-3.5">
+              <p className="text-xs font-bold text-white">Categoría de mi auto</p>
+              <p className="mt-0.5 text-[11px] leading-snug text-text-secondary">Confort: auto nuevo con aire acondicionado. Premium: el mejor auto. Elige la verdadera: el pasajero paga más por esa categoría. Se aplica la próxima vez que te conectes.</p>
+              <div role="radiogroup" aria-label="Categoría de mi auto" className="mt-2.5 grid grid-cols-3 gap-2">
+                {([['STANDARD', 'Normal'], ['COMFORT', 'Confort'], ['PREMIUM', 'Premium']] as const).map(([id, label]) => (
+                  <button key={id} type="button" role="radio" aria-checked={autoClass === id} onClick={() => { haptics.selection(); setAutoClass(id); }}
+                    className={`min-h-11 rounded-xl border text-xs font-bold transition active:scale-95 ${autoClass === id ? 'border-gold-primary bg-gold-primary/15 text-gold-light' : 'border-white/10 text-text-secondary'}`}>{label}</button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* CAMBIAR TIPO DE VEHÍCULO (EXCLUSIVO CONDUCTOR) */}
           {user?.role === 'DRIVER' && (

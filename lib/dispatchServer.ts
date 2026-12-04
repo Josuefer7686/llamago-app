@@ -1,6 +1,6 @@
 import 'server-only';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
-import { canServe, etaMin, fmtDist, tierFor, waveAt } from './dispatch';
+import { canServe, classAllows, effectiveAgeMs, etaMin, fmtDist, tierFor, waveAt } from './dispatch';
 import { distanceKm } from './delivery';
 import { regionAt } from './regions';
 import { driverUids, sendPush } from './push';
@@ -15,7 +15,10 @@ const snippet = (t: unknown) => String(t || '').replace(/\s+/g, ' ').slice(0, 80
  */
 export async function pushRideWave(db: Firestore, rideId: string, ride: Record<string, any>) {
   const now = Date.now();
-  const { index, radiusKm } = waveAt(now - (Number(ride.createdAtMs) || now));
+  const age = effectiveAgeMs(now - (Number(ride.createdAtMs) || now), ride.tier);
+  // "Ahorro": todavía no toca avisar
+  if (age < 0) return { skipped: true };
+  const { index, radiusKm } = waveAt(age);
   const pickup = ride.pickup;
   const already = new Set<string>(ride.pushedTo || []);
   const dest = ride.destination?.name ? ` → ${snippet(ride.destination.name)}` : '';
@@ -29,7 +32,7 @@ export async function pushRideWave(db: Firestore, rideId: string, ride: Record<s
     const last = typeof x.lastActive?.toMillis === 'function' ? x.lastActive.toMillis() : 0;
     if (!last || now - last > PRESENCE_MS) continue;
     onlineIds.add(d.id);
-    if (d.id === ride.passengerId || already.has(d.id) || !canServe(x.vehicleType, ride.serviceType)) continue;
+    if (d.id === ride.passengerId || already.has(d.id) || !canServe(x.vehicleType, ride.serviceType) || !classAllows(x.autoClass, ride.tier)) continue;
     const loc = x.currentLocation;
     if (!loc || !pickup || !Number.isFinite(loc.lat)) { if (!Number.isFinite(radiusKm)) near.push({ uid: d.id, km: NaN }); continue; }
     // otra ciudad = otro cajón (aunque sea la última oleada, "todos")
@@ -50,7 +53,8 @@ export async function pushRideWave(db: Firestore, rideId: string, ride: Record<s
   const notified = near.map((n) => n.uid);
 
   // Última oleada: nadie cercano lo tomó → también a los que tienen la app cerrada (con avisos activados)
-  if (!Number.isFinite(radiusKm) && !ride.pushOffline) {
+  // (sin ubicación de los que tienen la app cerrada: solo se hace en Riberalta; otras ciudades, solo conectados)
+  if (!Number.isFinite(radiusKm) && !ride.pushOffline && (!pickup || regionAt(pickup.lat, pickup.lng) === 'RIBERALTA') && !['COMFORT', 'PREMIUM'].includes(ride.tier)) {
     const vehicle = ride.serviceType === 'REMOLCADA' ? 'MOTOTAXI' : ride.serviceType;
     const offline = (await driverUids(vehicle)).filter((u) => u !== ride.passengerId && !already.has(u) && !onlineIds.has(u));
     if (offline.length) {

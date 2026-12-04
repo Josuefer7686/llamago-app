@@ -8,6 +8,7 @@ import { audio } from '@/utils/audio';
 import { MapView } from '@/components/map/MapView';
 import { DESTINATION_IN_PERSON, DestinationOption } from '@/services/mockData';
 import { DestinationSearch } from '@/components/passenger/DestinationSearch';
+import { TierPicker } from '@/components/passenger/TierPicker';
 import { ServicePicker } from '@/components/passenger/ServicePicker';
 import { BottomSheet } from '@/components/passenger/BottomSheet';
 import { SosButton } from '@/components/passenger/SosButton';
@@ -24,14 +25,15 @@ import { Wrench, Bus, AlertTriangle, Info, Siren, ChevronLeft, Gauge } from 'luc
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { useSurge } from '@/hooks/useSurge';
 import { surgeAmount } from '@/lib/surge';
-import { estMinutes, fmtBs, getFares, maxPickupFee, meterRule, meterTariff, rideFare, tripKm } from '@/lib/fares';
+import { type TierId, estMinutes, fmtBs, getFares, maxPickupFee, meterRule, meterTariff, rideFare, tripKm } from '@/lib/fares';
 import { useFares } from '@/hooks/useFares';
 import { useRegion } from '@/hooks/useRegion';
+import { regionAt } from '@/lib/regions';
 import { TaxiMeter } from '@/components/shared/TaxiMeter';
-import { fmtKm } from '@/lib/delivery';
+import { fmtKm, distanceKm } from '@/lib/delivery';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
 import { MapPicker } from '@/components/passenger/MapPicker';
-import { WAVES } from '@/lib/dispatch';
+import { WAVES, classAllows, etaMin } from '@/lib/dispatch';
 import { WaveStatus } from '@/components/passenger/WaveStatus';
 import { pushEvent } from '@/services/pushClient';
 import { HomeDashboard } from '@/components/home/HomeDashboard';
@@ -61,7 +63,7 @@ export const PassengerHome = () => {
     setActiveTab, addTripToHistory, resetRide,
     preferences,
     activeTransportMode, setActiveTransportMode,
-    urbanServiceType, setUrbanServiceType,
+    urbanServiceType, setUrbanServiceType, rideTier, setRideTier,
     onlineDrivers, selectedDriverId, setSelectedDriverId,
     triggerMapRecenter
   } = useAppStore();
@@ -100,7 +102,23 @@ export const PassengerHome = () => {
   const knownDest = destination && !destination.isCustom && destination.name !== DESTINATION_IN_PERSON.name ? destination : null;
   const estKm = tripKm(currentLocation, knownDest);
   // Precio = tarifa por km + recargo por lluvia / noche (11 pm a 6 am)
-  const getBaseFare = (st: ServiceType) => rideFare(st, estKm) + surgeAmount(st, surge);
+  // Santa Cruz: los autos tienen categorías (Ahorro, Normal, Rápido, Confort, Premium)
+  const hasTiers = !!getFares().tiers;
+  const activeTier = hasTiers && urbanServiceType === 'TAXI_AUTO' ? (rideTier && getFares().tiers![rideTier]?.enabled ? rideTier : 'STANDARD') : null;
+  const getBaseFare = (st: ServiceType, t: TierId | null = st === urbanServiceType ? activeTier : null) => rideFare(st, estKm, st === 'TAXI_AUTO' ? t ?? (hasTiers ? 'STANDARD' : null) : null) + surgeAmount(st, surge);
+  // Minutos hasta que llega el conductor conectado más cercano de ese tipo (y categoría)
+  const etaFor = (st: ServiceType, t: TierId | null) => {
+    if (!currentLocation) return null;
+    let best = Infinity;
+    for (const d of onlineDrivers) {
+      if ((d.vehicleType || 'MOTOTAXI') !== st) continue;
+      if (st === 'TAXI_AUTO' && !classAllows(d.autoClass, t)) continue;
+      const dl = d.currentLocation;
+      if (!dl || regionAt(dl.lat, dl.lng) !== region.id) continue;
+      best = Math.min(best, distanceKm(currentLocation, dl));
+    }
+    return Number.isFinite(best) ? etaMin(best) : null;
+  };
   const surgeExtra = surgeAmount(urbanServiceType, surge);
   // Cada ciudad tiene sus vehículos: si quedó elegido uno que aquí no existe (p. ej. motocar en Santa Cruz), vuelve a mototaxi
   useEffect(() => {
@@ -110,7 +128,7 @@ export const PassengerHome = () => {
   const baseFare = getBaseFare(urbanServiceType);
   const currentOfferFare = baseFare;
   // Sin punto en el mapa → taxímetro: se cobra por los km reales del viaje (la remolcada sigue con precio fijo)
-  const meterNow = !knownDest ? meterTariff(urbanServiceType, surgeExtra) : null;
+  const meterNow = !knownDest ? meterTariff(urbanServiceType, surgeExtra, activeTier) : null;
 
   // Oferta en vivo mientras se busca conductor: se ve al instante y los conductores
   // la reciben con un pequeño retraso (1 sola escritura tras terminar de pulsar).
@@ -185,8 +203,8 @@ export const PassengerHome = () => {
         user?.phone || '+591 70000000',
         urbanServiceType,
         (() => {
-          const m = meterTariff(urbanServiceType, surgeExtra);
-          return m ? { meter: m, meterKm: 0, distanceKm: 0 } : { distanceKm: 0 };
+          const m = meterTariff(urbanServiceType, surgeExtra, activeTier);
+          return { ...(activeTier ? { tier: activeTier } : {}), ...(m ? { meter: m, meterKm: 0, distanceKm: 0 } : { distanceKm: 0 }) };
         })()
       );
       setActiveTrip(trip);
@@ -333,7 +351,7 @@ export const PassengerHome = () => {
         selectedPaymentMethod,
         user?.phone || '+591 70000000',
         urbanServiceType,
-        meterNow ? { meter: meterNow, meterKm: 0, distanceKm: 0 } : { distanceKm: estKm ?? 0 }
+        { ...(activeTier ? { tier: activeTier } : {}), ...(meterNow ? { meter: meterNow, meterKm: 0, distanceKm: 0 } : { distanceKm: estKm ?? 0 }) }
       );
       setActiveTrip(trip);
     } catch (err) {
@@ -662,11 +680,20 @@ export const PassengerHome = () => {
                 </p>
               )}
 
-              <ServicePicker
-                value={urbanServiceType}
-                onChange={(s) => { setUrbanServiceType(s); }}
-                getFare={getBaseFare}
-              />
+              {hasTiers ? (
+                <TierPicker
+                  value={{ service: urbanServiceType, tier: activeTier }}
+                  onChange={(c) => { setUrbanServiceType(c.service); setRideTier(c.tier); }}
+                  getFare={(sv, t) => getBaseFare(sv, t)}
+                  eta={etaFor}
+                />
+              ) : (
+                <ServicePicker
+                  value={urbanServiceType}
+                  onChange={(s) => { setUrbanServiceType(s); }}
+                  getFare={getBaseFare}
+                />
+              )}
 
               <SurgeBanner surge={surge} extra={surgeExtra} />
 

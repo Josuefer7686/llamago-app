@@ -40,6 +40,22 @@ export const tierFor = (km: number | null): Tier => (km == null ? 'normal' : km 
 /** Minutos aproximados en llegar al pasajero (calle ≈ línea recta × 1,3). */
 export const etaMin = (km: number) => Math.max(1, Math.round(((km * 1.3) / CITY_KMH) * 60));
 
+/**
+ * Categorías del auto (Santa Cruz). "Ahorro" se ofrece a los conductores 40 s después (primero los que cobran normal),
+ * "Rápido" corre las oleadas 1,8 veces más rápido (le llega a más conductores antes). Confort y Premium solo las ven
+ * los autos de esa categoría (el conductor la elige en su perfil).
+ */
+export type AutoClass = 'STANDARD' | 'COMFORT' | 'PREMIUM';
+export const ECO_DELAY_SEC = 40;
+export const FAST_SPEEDUP = 1.8;
+export const effectiveAgeMs = (ageMs: number, tier?: string | null) =>
+  tier === 'ECO' ? ageMs - ECO_DELAY_SEC * 1000 : tier === 'FAST' ? ageMs * FAST_SPEEDUP : ageMs;
+export const classAllows = (driverClass: string | undefined | null, tier?: string | null) => {
+  if (tier === 'PREMIUM') return driverClass === 'PREMIUM';
+  if (tier === 'COMFORT') return driverClass === 'COMFORT' || driverClass === 'PREMIUM';
+  return true;
+};
+
 export interface Visibility { visible: boolean; km: number | null; tier: Tier; eta: number | null }
 
 /**
@@ -51,10 +67,13 @@ export function rideVisibility(
   pickup: { lat: number; lng: number } | null | undefined,
   createdAtMs: number,
   now = Date.now(),
+  tier?: string | null,
+  driverClass?: string | null,
 ): Visibility {
   const km = driver && pickup && Number.isFinite(pickup.lat) ? distanceKm(driver, pickup) : null;
-  const { radiusKm } = waveAt(now - (createdAtMs || now));
-  const visible = km == null ? !Number.isFinite(radiusKm) : km <= radiusKm;
+  const age = effectiveAgeMs(now - (createdAtMs || now), tier);
+  const { radiusKm } = waveAt(age);
+  const visible = age >= 0 && classAllows(driverClass, tier) && (km == null ? !Number.isFinite(radiusKm) : km <= radiusKm);
   return { visible, km, tier: tierFor(km), eta: km == null ? null : etaMin(km) };
 }
 
