@@ -5,6 +5,7 @@ import { type AdminDoc, ACTIVE_RIDE_STATUSES, isOnlineFresh, fmtAgo, fmtDate, mo
 import { type Names, Person, StatusChip } from './ui';
 import { useLiveCollection } from './useLiveCollection';
 import { WeatherControl } from './WeatherControl';
+import { LiveBalance } from './LiveBalance';
 
 function Row({ n, title, hint, onOpen }: { n: number | string; title: string; hint: string; onOpen: () => void }) {
   return (
@@ -54,6 +55,8 @@ export function Overview({ names, onOpen, onUnauthorized }: { names: Names; onOp
           {loading ? 'Cargando lo que está pasando…' : 'Lo que está pasando en LlamaGO ahora mismo. Se actualiza solo.'}
         </p>
       </header>
+
+      <LiveBalance onUnauthorized={onUnauthorized} />
 
       <WeatherControl onUnauthorized={onUnauthorized} />
 

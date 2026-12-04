@@ -24,10 +24,21 @@ import { NavigationScreen } from '@/components/nav/NavigationScreen';
 import { RewardsHost } from '@/components/rewards/RewardsHost';
 import { RewardsCenter } from '@/components/rewards/RewardsCenter';
 import { claimPendingRef } from '@/services/rewardsClient';
+import { sendPresence } from '@/services/presenceClient';
 
 function MainAppInner() {
   useEffect(() => { void syncPush(); }, []);
   const { role, activeTab, setActiveTab, activeTrip, assignedDriver, passengerState, driverState } = useAppStore();
+  // Latido de presencia (el panel muestra cuántos hay en línea y a qué horas)
+  const regionId = useAppStore((st) => st.regionId);
+  useEffect(() => {
+    if (!role) return;
+    const beat = () => { if (!document.hidden) void sendPresence(role === 'DRIVER' ? 'DRIVER' : 'PASSENGER', regionId); };
+    beat();
+    const t = setInterval(beat, 60_000);
+    document.addEventListener('visibilitychange', beat);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', beat); };
+  }, [role, regionId]);
   // Pasajero que entró por el link de un conductor: queda como su invitado (si aún no viajó)
   useEffect(() => { if (role === 'PASSENGER') void claimPendingRef(); }, [role]);
   // Un aviso al celular de un restaurante abre directo Delivery

@@ -1,5 +1,6 @@
 'use client';
 
+import { tripOrdinal } from '@/lib/tripCount';
 import { useState, useEffect, useMemo } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { 
@@ -184,7 +185,8 @@ export const IncomeView = () => {
               <Bike className="w-4 h-4 text-gold-primary" />
               <div>
                 <p className="text-[10px] text-text-secondary uppercase">Viajes hoy</p>
-                <p className="font-bold text-white">{todayTripsCount} viajes</p>
+                <p className="font-bold text-white">{todayTripsCount} {todayTripsCount === 1 ? 'viaje' : 'viajes'}</p>
+                {todayTripsCount > 0 && <p className="text-[10px] text-gold-light">{tripOrdinal(todayTripsCount)} hecho 🎉</p>}
               </div>
             </div>
             <div className="flex items-center gap-2">

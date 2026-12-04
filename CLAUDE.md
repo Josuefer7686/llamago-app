@@ -110,6 +110,8 @@
 - [`TerminalView.tsx`](components/terminal/TerminalView.tsx): Interfaz de la Terminal Interprovincial Riberalta ↔ Guayaramerín (Salidas, Expresos y Encomiendas).
 - [`SeatPickerModal.tsx`](components/terminal/SeatPickerModal.tsx): Selector interactivo de asientos en vagonetas Noah / Ipsum.
 
+- **Pulso de pasajeros/conductores en línea** (panel `/admin` → Resumen, `LiveBalance.tsx`): cada teléfono manda un latido cada 60 s con la pantalla visible (`services/presenceClient.ts` → `POST /api/presence`, desde `MainAppView`) a `presence/{uid}` y marca la hora en `presence_hours/{día-hora Bolivia}` (solo servidor, sin reglas para clientes). `GET /api/admin/pulse?region=` da en línea (últimos 3 min), pedidos esperando, promedio por hora de los últimos 7 días y viajes de hoy con «Primer/Segundo… viaje». Botones: WhatsApp (`wa.me/?text=` con el mensaje armado; el dueño elige el grupo) y `POST /api/admin/alert-drivers` (push a conductores de esa ciudad con avisos activados, máx. 1 cada 5 min; doc `system_config/driver_alert`). Al conductor, al terminar un viaje, le sale la felicitación del día (`lib/tripCount.ts`) y en Ingresos «Primer viaje hecho 🎉». El push solo llega a quien activó avisos (en iPhone la app debe estar instalada en inicio).
+
 ### 3.6b. Panel de administración (`/admin`)
 Visor en vivo de Firestore en español, solo para el dueño. **Lee por el servidor** (Admin SDK) porque las reglas cierran la base a los clientes.
 - [`app/admin/`](app/admin): página y layout (noindex, pantalla completa). La app móvil vive en el grupo `app/(app)/`.
@@ -414,6 +416,6 @@ curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
 - **Riesgos que quedan (aceptados por ahora):** la comisión por viaje y las calificaciones se escriben desde el cliente (un conductor tramposo podría no descontarse la comisión o un pasajero manipular una calificación). Para blindarlo hay que moverlos a rutas de servidor.
 - Nunca subas tokens, claves ni `.env*` al repositorio. Si se filtra un token, revócalo en @BotFather (`/revoke`).
 
-- **Versión actual: 3.0** (`lib/appVersion.ts`: `APP_VERSION`, `DATA_EPOCH = 3`; SW `llamago-v4.34`). Al abrir la app, si la cuenta guardada ya no existe en Firebase se cierra la sesión con el aviso de reinicio.
+- **Versión actual: 3.0** (`lib/appVersion.ts`: `APP_VERSION`, `DATA_EPOCH = 3`; SW `llamago-v4.35`). Al abrir la app, si la cuenta guardada ya no existe en Firebase se cierra la sesión con el aviso de reinicio.
 
 - **Marca LlamaGO:** proyecto de Firebase `llamago-bo` (Firestore en São Paulo, Auth con Google y correo/contraseña), correo interno del login por teléfono `@llamago.bo`, clave local de sesión `llamago-session-v1`, dominio `llamago.vercel.app`. El logo de `public/` es provisional (texto + pin) hasta tener el definitivo.

@@ -29,6 +29,7 @@ import { HuntCard } from '@/components/driver/HuntCard';
 import { startNav } from '@/lib/nav/store';
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { VehicleType } from '@/services/mockData';
+import { tripCongrats } from '@/lib/tripCount';
 
 export const DriverHome = () => {
   const { 
@@ -47,6 +48,13 @@ export const DriverHome = () => {
   });
   const [showQrModal, setShowQrModal] = useState(false);
   const [lowBalanceBanner, setLowBalanceBanner] = useState(false);
+  // Felicitación al terminar un viaje: "Primer viaje del día…" con lo ganado hoy
+  const [congrats, setCongrats] = useState<{ text: string; income: number } | null>(null);
+  useEffect(() => {
+    if (!congrats) return;
+    const t = setTimeout(() => setCongrats(null), 6000);
+    return () => clearTimeout(t);
+  }, [congrats]);
   const [accepting, setAccepting] = useState(false);
   const [priceTrend, setPriceTrend] = useState<'up' | 'down' | null>(null);
   const [requestNotice, setRequestNotice] = useState<string | null>(null);
@@ -600,6 +608,18 @@ export const DriverHome = () => {
       });
     }
 
+    // Contador del día (viajes + ganancias) con felicitación
+    if (activeTrip?.id && driverId) {
+      try {
+        const box = await apiService.getDriverBox(driverId);
+        const today = box.trips.filter((t) => t.date === 'Hoy' || t.isoDate === new Date().toISOString().slice(0, 10));
+        if (today.length > 0) {
+          haptics.success();
+          setCongrats({ text: tripCongrats(today.length), income: today.reduce((a, t) => a + (Number(t.price) || 0), 0) });
+        }
+      } catch { /* sin felicitación */ }
+    }
+
     // Commission logic: Check if driver has gift free trips remaining
     if (freeTrips > 0) {
       decrementFreeTrips();
@@ -635,6 +655,15 @@ export const DriverHome = () => {
       <div className="absolute inset-0 z-0">
         <MapView />
       </div>
+
+      {congrats && (
+        <div role="status" className="pointer-events-none absolute inset-x-0 top-0 z-50 flex justify-center px-4 pt-safe">
+          <div className="mt-3 w-full max-w-sm rounded-2xl border border-gold-primary/50 bg-surface/95 px-4 py-3 text-center shadow-2xl backdrop-blur">
+            <p className="text-sm font-extrabold text-gold-light">{congrats.text}</p>
+            <p className="mt-0.5 text-xs text-text-secondary">Hoy llevas Bs {congrats.income.toFixed(2)}</p>
+          </div>
+        </div>
+      )}
 
       {/* Top Header Toggle Status */}
       <div className="relative z-10 pt-safe px-4 pt-4 pointer-events-none space-y-2">
