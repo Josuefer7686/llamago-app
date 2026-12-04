@@ -15,6 +15,8 @@ const photo = (v: unknown) => {
   const s = String(v ?? '');
   if (!s) return '';
   if (s.startsWith('https://') && s.length < 600) return s;
+  if (/^\/api\/img\/[A-Za-z0-9_-]{3,140}(\?v=\d+)?$/.test(s)) return s; // foto guardada por el portal de negocios
+  if (/^\/api\/img\/[A-Za-z0-9_-]{3,140}(\?v=\d+)?$/.test(s)) return s; // foto guardada por el portal de negocios
   if (/^data:image\/(jpeg|png|webp);base64,/.test(s) && s.length < 340_000) return s;
   return null;
 };
@@ -113,8 +115,11 @@ export async function POST(req: NextRequest) {
       const id = text(b.id, 60);
       if (!id) return bad('Falta el restaurante.');
       const items = await db.collection('menu_items').where('restaurantId', '==', id).get();
+      const owner = (await db.collection('restaurants').doc(id).get()).data()?.ownerId;
       const batch = db.batch();
-      items.docs.forEach((d) => batch.delete(d.ref));
+      items.docs.forEach((d) => { batch.delete(d.ref); batch.delete(db.collection('restaurant_images').doc(`i_${d.id}`)); });
+      ['cover', 'logo'].forEach((f) => batch.delete(db.collection('restaurant_images').doc(`r_${id}_${f}`)));
+      if (owner) batch.delete(db.collection('restaurant_accounts').doc(String(owner)));
       batch.delete(db.collection('restaurants').doc(id));
       await batch.commit();
       return NextResponse.json({ ok: true });

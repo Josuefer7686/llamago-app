@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, Eraser, Flame, LayoutDashboard, LogOut, MapPin, Bug, Radio, Tag, Trophy, UserX, UtensilsCrossed } from 'lucide-react';
+import { BellRing, Eraser, Flame, LayoutDashboard, LogOut, MapPin, Bug, Radio, Store, Tag, Trophy, UserX, UtensilsCrossed } from 'lucide-react';
 import { ADMIN_COLLECTIONS, GROUP_LABELS, type CollectionGroupId, findCollection } from '@/lib/adminCollections';
 import { AdminLogin } from './AdminLogin';
 import { CollectionView } from './CollectionView';
 import { Overview } from './Overview';
 import { DeliveryManager } from './DeliveryManager';
+import { RestaurantRequests } from './RestaurantRequests';
 import { PlacesManager } from './PlacesManager';
 import { DemandManager } from './DemandManager';
 import { RewardsManager } from './RewardsManager';
@@ -45,7 +46,7 @@ export function AdminApp() {
   useEffect(() => {
     const read = () => {
       const h = window.location.hash.replace('#', '');
-      setView(h && (h === 'delivery' || h === 'places' || h === 'demand' || h === 'rewards' || h === 'fares' || h === 'unfinished' || h === 'messages' || h === 'livemap' || h === 'errors' || findCollection(h)) ? h : 'overview');
+      setView(h && (h === 'delivery' || h === 'places' || h === 'demand' || h === 'rewards' || h === 'fares' || h === 'unfinished' || h === 'messages' || h === 'livemap' || h === 'errors' || h === 'requests' || findCollection(h)) ? h : 'overview');
     };
     read();
     window.addEventListener('hashchange', read);
@@ -125,7 +126,7 @@ export function AdminApp() {
     return <AdminLogin configured={configured} onSuccess={() => setSession('in')} />;
   }
 
-  const current = view === 'overview' || view === 'delivery' || view === 'places' || view === 'demand' || view === 'rewards' || view === 'fares' || view === 'unfinished' || view === 'messages' || view === 'errors' || view === 'livemap' ? null : findCollection(view) ?? null;
+  const current = view === 'overview' || view === 'delivery' || view === 'places' || view === 'demand' || view === 'rewards' || view === 'fares' || view === 'unfinished' || view === 'messages' || view === 'errors' || view === 'livemap' || view === 'requests' ? null : findCollection(view) ?? null;
   const groups = (Object.keys(GROUP_LABELS) as CollectionGroupId[]).map((g) => ({
     id: g,
     items: ADMIN_COLLECTIONS.filter((c) => c.group === g),
@@ -192,7 +193,7 @@ export function AdminApp() {
 
       {/* Navegación en teléfono: tira horizontal */}
       <nav aria-label="Secciones" className="no-scrollbar flex gap-2 overflow-x-auto border-b border-white/10 px-4 py-2.5 md:hidden">
-        {[{ id: 'overview', label: 'Resumen' }, { id: 'delivery', label: 'Restaurantes, tiendas y menú' }, { id: 'places', label: 'Lugares' }, { id: 'demand', label: 'Demanda' }, { id: 'rewards', label: 'Recompensas' }, { id: 'fares', label: 'Tarifas' }, { id: 'livemap', label: 'Mapa en vivo' }, { id: 'errors', label: 'Errores de la app' }, { id: 'messages', label: 'Mensajes y pedidos' }, { id: 'unfinished', label: 'Sin terminar verificación' }, ...ADMIN_COLLECTIONS].map((c) => (
+        {[{ id: 'overview', label: 'Resumen' }, { id: 'delivery', label: 'Restaurantes, tiendas y menú' }, { id: 'requests', label: 'Negocios nuevos' }, { id: 'places', label: 'Lugares' }, { id: 'demand', label: 'Demanda' }, { id: 'rewards', label: 'Recompensas' }, { id: 'fares', label: 'Tarifas' }, { id: 'livemap', label: 'Mapa en vivo' }, { id: 'errors', label: 'Errores de la app' }, { id: 'messages', label: 'Mensajes y pedidos' }, { id: 'unfinished', label: 'Sin terminar verificación' }, ...ADMIN_COLLECTIONS].map((c) => (
           <button
             key={c.id}
             onClick={() => go(c.id)}
@@ -241,6 +242,12 @@ export function AdminApp() {
                 </button>
               )}
               {g.id === 'delivery' && (
+                <button onClick={() => go('requests')} aria-current={view === 'requests' ? 'page' : undefined}
+                  className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-[15px] transition-colors ${view === 'requests' ? 'bg-gold-primary/15 font-bold text-gold-light' : 'text-white/80 hover:bg-white/[0.05]'}`}>
+                  <Store className="h-4 w-4" aria-hidden /> Negocios nuevos
+                </button>
+              )}
+              {g.id === 'delivery' && (
                 <button onClick={() => go('places')} aria-current={view === 'places' ? 'page' : undefined}
                   className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-[15px] transition-colors ${view === 'places' ? 'bg-gold-primary/15 font-bold text-gold-light' : 'text-white/80 hover:bg-white/[0.05]'}`}>
                   <MapPin className="h-4 w-4" aria-hidden /> Lugares del buscador
@@ -260,6 +267,8 @@ export function AdminApp() {
         <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8">
           {view === 'delivery' ? (
             <DeliveryManager onUnauthorized={loggedOut} />
+          ) : view === 'requests' ? (
+            <RestaurantRequests onUnauthorized={loggedOut} />
           ) : view === 'places' ? (
             <PlacesManager onUnauthorized={loggedOut} />
           ) : view === 'demand' ? (

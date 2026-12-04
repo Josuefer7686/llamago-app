@@ -205,6 +205,17 @@ export function RestaurantList({ restaurants, failed, activeOrder, onOpen, onTra
             </motion.button>
           );
         })}
+
+        {restaurants && !failed && (
+          <a href="/restaurante" className="flex items-center gap-3 rounded-3xl border border-gold-primary/25 bg-gold-primary/[0.07] p-4 touch-manipulation transition-transform duration-150 ease-out active:scale-[0.985]">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold-primary/15 text-xl" aria-hidden>🏪</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-[15px] font-extrabold">¿Tienes un negocio?</span>
+              <span className="block text-xs text-text-secondary">Véndelo en LlamaGO. Es gratis.</span>
+            </span>
+            <ChevronRight className="h-5 w-5 shrink-0 text-gold-primary" aria-hidden />
+          </a>
+        )}
       </div>
     </div>
   );
