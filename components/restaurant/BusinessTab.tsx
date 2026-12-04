@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Check, LocateFixed, LogOut } from 'lucide-react';
 import { DELIVERY_CATEGORIES } from '@/lib/delivery';
 import { businessType } from '@/lib/business';
-import { BigButton, ErrorNote, Field, PhotoPicker, inputCls, portalApi, type PortalRestaurant } from './ui';
+import { BigButton, ErrorNote, Field, PasswordInput, PhotoPicker, inputCls, portalApi, type PortalRestaurant } from './ui';
 
 const PickerMap = dynamic(() => import('@/components/admin/PlacePickerMap'), { ssr: false, loading: () => <div className="grid h-full place-items-center text-sm text-text-secondary">Cargando mapa…</div> });
 
@@ -85,8 +85,8 @@ export function BusinessTab({ restaurant: r, ownerPhone, onChanged, onLogout }: 
       <section className="space-y-4 rounded-2xl bg-surface-2 p-4">
         <h3 className="text-[17px] font-bold text-white">Cambiar contraseña</h3>
         <p className="text-sm text-text-secondary">Entras con tu celular +591 {ownerPhone}.</p>
-        <input className={inputCls} type="password" autoComplete="current-password" placeholder="Contraseña actual" value={pw.old} onChange={(e) => setPw((p) => ({ ...p, old: e.target.value }))} />
-        <input className={inputCls} type="password" autoComplete="new-password" placeholder="Contraseña nueva (mín. 6)" value={pw.next} onChange={(e) => setPw((p) => ({ ...p, next: e.target.value }))} />
+        <PasswordInput autoComplete="current-password" placeholder="Contraseña actual" value={pw.old} onChange={(v) => setPw((p) => ({ ...p, old: v }))} />
+        <PasswordInput autoComplete="new-password" placeholder="Contraseña nueva (mín. 6)" value={pw.next} onChange={(v) => setPw((p) => ({ ...p, next: v }))} />
         {pwMsg && <p className="text-[15px] text-white">{pwMsg}</p>}
         <BigButton tone="ghost" onClick={changePw} disabled={!pw.old || pw.next.length < 6}>Cambiar contraseña</BigButton>
       </section>

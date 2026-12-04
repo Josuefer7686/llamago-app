@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ArrowLeft, BarChart3, Gift, Megaphone, Smartphone, Store } from 'lucide-react';
-import { BigButton, ErrorNote, Field, inputCls, portalApi } from './ui';
+import { BigButton, ErrorNote, Field, PasswordInput, inputCls, portalApi } from './ui';
 
 const BENEFITS = [
   { icon: Gift, title: '100 % gratis', text: 'Registrarte y vender no cuesta nada. Sin comisión por tus ventas.' },
@@ -64,7 +64,7 @@ export function AuthScreens({ onDone }: { onDone: () => void }) {
         <input className={inputCls} value={f.phone} onChange={(e) => set('phone', e.target.value)} inputMode="tel" autoComplete="tel" placeholder="7XXXXXXX" />
       </Field>
       <Field label="Contraseña" hint={register ? 'Mínimo 6 caracteres. Anótala para no olvidarla.' : undefined}>
-        <input className={inputCls} type="password" value={f.password} onChange={(e) => set('password', e.target.value)} autoComplete={register ? 'new-password' : 'current-password'} />
+        <PasswordInput value={f.password} onChange={(v) => set('password', v)} autoComplete={register ? 'new-password' : 'current-password'} />
       </Field>
       <ErrorNote text={err} />
       <BigButton type="submit" busy={busy}>{register ? 'Crear cuenta y continuar' : 'Entrar'}</BigButton>

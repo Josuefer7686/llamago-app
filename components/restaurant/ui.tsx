@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ImagePlus, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, ImagePlus, Loader2 } from 'lucide-react';
 import { compressToLimit } from '@/lib/imageUtils';
 import type { Restaurant, MenuItem } from '@/lib/delivery';
 
@@ -63,6 +63,22 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boo
       className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${on ? 'bg-emerald-500' : 'bg-white/20'}`}>
       <span className={`absolute top-1 h-6 w-6 rounded-full bg-white transition-all ${on ? 'left-[30px]' : 'left-1'}`} />
     </button>
+  );
+}
+
+/** Campo de contraseña con botón para mostrarla u ocultarla. */
+export function PasswordInput({ value, onChange, autoComplete, placeholder }: { value: string; onChange: (v: string) => void; autoComplete?: string; placeholder?: string }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input className={`${inputCls} pr-28`} type={show ? 'text' : 'password'} value={value} placeholder={placeholder} autoComplete={autoComplete}
+        autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => onChange(e.target.value)} />
+      <button type="button" onClick={() => setShow((s) => !s)} aria-pressed={show}
+        className="absolute right-2 top-1/2 flex h-10 -translate-y-1/2 items-center gap-1.5 rounded-xl px-3 text-[15px] font-bold text-gold-light active:scale-95">
+        {show ? <EyeOff className="h-5 w-5" aria-hidden /> : <Eye className="h-5 w-5" aria-hidden />}
+        {show ? 'Ocultar' : 'Mostrar'}
+      </button>
+    </div>
   );
 }
 
