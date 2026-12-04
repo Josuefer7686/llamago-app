@@ -1,5 +1,8 @@
 'use client';
 
+import { useSczIndex } from '@/hooks/useSczIndex';
+import { searchScz } from '@/lib/sczPlaces';
+import { useAppStore } from '@/store/useAppStore';
 import { useRegion } from '@/hooks/useRegion';
 import { regionAt } from '@/lib/regions';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -33,6 +36,8 @@ interface Props {
 export function UniversalSearch({ restaurants, menu, onTaxi, onPlace, onPickOnMap }: Props) {
   const extra = usePlaces();
   const region = useRegion();
+  const scz = region.id === 'SANTA_CRUZ';
+  const sczIdx = useSczIndex(scz);
   const reduce = useReducedMotion();
   const listId = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -48,12 +53,14 @@ export function UniversalSearch({ restaurants, menu, onTaxi, onPlace, onPickOnMa
     const places = extra.filter((d) => d.id !== DESTINATION_IN_PERSON.id && regionAt(d.lat, d.lng) === region.id);
     // "mototaxi al mercado" → busca "mercado"
     const destQ = q.replace(/^(mototaxi|taxi|moto|motocar|viaje|ir)\s+(al|a la|a|hasta)?\s*/, '').trim() || q;
-    const dests = places
-      .map((d) => ({ d, byName: fold(d.name).includes(destQ) }))
-      .filter((x) => x.byName || [...(x.d.aliases ?? []), x.d.address].some((t) => fold(t).includes(destQ)))
-      .sort((a, b) => Number(b.byName) - Number(a.byName) || (a.d.rank ?? 1) - (b.d.rank ?? 1))
-      .slice(0, wantsTaxi ? 5 : 3)
-      .map((x) => x.d);
+    const dests = scz
+      ? searchScz(sczIdx, destQ, useAppStore.getState().currentLocation, region.center, wantsTaxi ? 6 : 5)
+      : places
+          .map((d) => ({ d, byName: fold(d.name).includes(destQ) }))
+          .filter((x) => x.byName || [...(x.d.aliases ?? []), x.d.address].some((t) => fold(t).includes(destQ)))
+          .sort((a, b) => Number(b.byName) - Number(a.byName) || (a.d.rank ?? 1) - (b.d.rank ?? 1))
+          .slice(0, wantsTaxi ? 5 : 3)
+          .map((x) => x.d);
     dests.forEach((dest) => out.push({ k: 'taxi', id: `t-${dest.id}`, dest }));
     const open = restaurants.filter((r) => r.active !== false);
     open.filter((r) => fold(`${r.name} ${r.category} ${r.description}`).includes(q)).slice(0, 4)
@@ -62,7 +69,7 @@ export function UniversalSearch({ restaurants, menu, onTaxi, onPlace, onPickOnMa
     menu.filter((m) => byId.has(m.restaurantId) && fold(`${m.name} ${m.category}`).includes(q)).slice(0, 6)
       .forEach((it) => out.push({ k: 'item', id: `i-${it.id}`, it, r: byId.get(it.restaurantId)! }));
     return out;
-  }, [q, restaurants, menu, extra, region.id]);
+  }, [q, restaurants, menu, extra, region.id, region.center, scz, sczIdx]);
 
   const custom = useMemo<DestinationOption | null>(() => {
     const typed = text.replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);

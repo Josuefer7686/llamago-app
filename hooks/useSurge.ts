@@ -1,7 +1,8 @@
 'use client';
 
+import { useRegion } from '@/hooks/useRegion';
 import { useEffect, useState } from 'react';
-import { RAIN_URL, boliviaHour, isNightHour, rainFromWeather, type SurgeInfo } from '@/lib/surge';
+import { rainUrl, boliviaHour, isNightHour, rainFromWeather, type SurgeInfo } from '@/lib/surge';
 
 const REFRESH_MS = 2 * 60 * 1000;
 
@@ -11,6 +12,7 @@ const REFRESH_MS = 2 * 60 * 1000;
  * Si todo falla, se asume que no llueve.
  */
 export function useSurge(): SurgeInfo {
+  const region = useRegion();
   const [night, setNight] = useState(false);
   const [raining, setRaining] = useState(false);
 
@@ -25,16 +27,17 @@ export function useSurge(): SurgeInfo {
     let dead = false;
     const check = async () => {
       try {
-        const o = await fetch('/api/weather', { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+        // el botón "Está lloviendo" del panel es de Riberalta; cada ciudad mira su propio clima
+        const o = region.id === 'RIBERALTA' ? await fetch('/api/weather', { cache: 'no-store' }).then((r) => r.json()).catch(() => null) : null;
         if (o?.mode === 'rain' || o?.mode === 'dry') { if (!dead) setRaining(o.mode === 'rain'); return; }
-        const j = await fetch(RAIN_URL, { cache: 'no-store' }).then((r) => r.json());
+        const j = await fetch(rainUrl(region.center.lat, region.center.lng), { cache: 'no-store' }).then((r) => r.json());
         if (!dead) setRaining(rainFromWeather(j?.current));
       } catch { /* sin internet o sin clima: sin recargo por lluvia */ }
     };
     void check();
     const t = setInterval(check, REFRESH_MS);
     return () => { dead = true; clearInterval(t); };
-  }, []);
+  }, [region]);
 
   return { raining, night };
 }

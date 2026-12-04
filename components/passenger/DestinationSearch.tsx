@@ -1,5 +1,8 @@
 'use client';
 
+import { useSczIndex } from '@/hooks/useSczIndex';
+import { searchScz } from '@/lib/sczPlaces';
+import { useAppStore } from '@/store/useAppStore';
 import { useRegion } from '@/hooks/useRegion';
 import { regionAt } from '@/lib/regions';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -76,6 +79,8 @@ interface Props {
 export function DestinationSearch({ selected, onSelect, onClear, onGo, onPickOnMap }: Props) {
   const extra = usePlaces();
   const region = useRegion();
+  const scz = region.id === 'SANTA_CRUZ';
+  const sczIdx = useSczIndex(scz);
   const reduce = useReducedMotion();
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -90,6 +95,8 @@ export function DestinationSearch({ selected, onSelect, onClear, onGo, onPickOnM
   const query = selected?.name ? '' : fold(text.trim());
 
   const results = useMemo<DestinationOption[]>(() => {
+    // Santa Cruz: miles de lugares de OpenStreetMap, ordenados por coincidencia y cercanía
+    if (scz) return query ? searchScz(sczIdx, query, useAppStore.getState().currentLocation, region.center, 8) : [];
     const places = extra.filter((d) => d.id !== DESTINATION_IN_PERSON.id && regionAt(d.lat, d.lng) === region.id);
     if (!query) {
       return POPULAR_IDS.map((id) => places.find((p) => p.id === id)).filter(Boolean) as DestinationOption[];
@@ -101,7 +108,7 @@ export function DestinationSearch({ selected, onSelect, onClear, onGo, onPickOnM
       .sort((a, b) => Number(a.s > 2) - Number(b.s > 2) || (a.d.rank ?? 1) - (b.d.rank ?? 1) || a.s - b.s || a.d.name.localeCompare(b.d.name, 'es'))
       .slice(0, 8)
       .map((r) => r.d);
-  }, [query, extra, region.id]);
+  }, [query, extra, region.id, region.center, scz, sczIdx]);
 
   // Lo escrito a mano (si no coincide exacto con un lugar) se ofrece como destino personalizado:
   // el conductor que acepte lo recibe automáticamente en el chat.

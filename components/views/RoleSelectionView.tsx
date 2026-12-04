@@ -126,7 +126,7 @@ export const RoleSelectionView = () => {
       </div>
 
       <div className="pb-safe pt-4 text-center">
-        <span className="text-xs text-text-secondary">Riberalta, Bolivia • Conectividad local</span>
+        <span className="text-xs text-text-secondary">Riberalta · Santa Cruz • Bolivia</span>
       </div>
     </div>
   );

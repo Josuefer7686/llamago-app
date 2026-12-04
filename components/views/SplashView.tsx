@@ -33,7 +33,7 @@ export const SplashView = () => {
             transition={{ delay: 0.3, duration: 0.6 }}
             className="text-text-secondary text-xs font-bold tracking-[0.2em] uppercase"
           >
-            Tu transporte, más cerca • Riberalta
+            Tu transporte, más cerca • Bolivia
           </motion.p>
         </motion.div>
       </div>
@@ -46,7 +46,7 @@ export const SplashView = () => {
         className="flex flex-col items-center gap-3 z-10 pb-6"
       >
         <div className="w-6 h-6 border-2 border-gold-primary border-t-transparent rounded-full animate-spin" />
-        <span className="text-xs text-text-secondary tracking-widest uppercase font-semibold">Riberalta, Bolivia</span>
+        <span className="text-xs text-text-secondary tracking-widest uppercase font-semibold">Riberalta · Santa Cruz • Bolivia</span>
       </motion.div>
     </div>
   );

@@ -24,6 +24,7 @@ export const isRainCode = (c: number) => (c >= 51 && c <= 67) || (c >= 80 && c <
 export type WeatherMode = 'auto' | 'rain' | 'dry';
 export const FORCE_HOURS = 6;
 export const WEATHER_DOC = 'system_config/weather';
-export const RAIN_URL = 'https://api.open-meteo.com/v1/forecast?latitude=-11.0&longitude=-66.06&current=precipitation,weather_code';
+export const rainUrl = (lat: number, lng: number) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=precipitation,weather_code`;
+export const RAIN_URL = rainUrl(-11.0, -66.06);
 export const rainFromWeather = (c: { precipitation?: number; weather_code?: number } | undefined) =>
   !!c && (Number(c.precipitation) > 0.1 || isRainCode(Number(c.weather_code)));

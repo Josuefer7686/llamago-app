@@ -2,6 +2,7 @@ import 'server-only';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { canServe, etaMin, fmtDist, tierFor, waveAt } from './dispatch';
 import { distanceKm } from './delivery';
+import { regionAt } from './regions';
 import { driverUids, sendPush } from './push';
 
 const PRESENCE_MS = 2 * 60 * 1000;
@@ -31,6 +32,8 @@ export async function pushRideWave(db: Firestore, rideId: string, ride: Record<s
     if (d.id === ride.passengerId || already.has(d.id) || !canServe(x.vehicleType, ride.serviceType)) continue;
     const loc = x.currentLocation;
     if (!loc || !pickup || !Number.isFinite(loc.lat)) { if (!Number.isFinite(radiusKm)) near.push({ uid: d.id, km: NaN }); continue; }
+    // otra ciudad = otro cajón (aunque sea la última oleada, "todos")
+    if (regionAt(loc.lat, loc.lng) !== regionAt(pickup.lat, pickup.lng)) continue;
     const km = distanceKm(loc, pickup);
     if (km <= radiusKm) near.push({ uid: d.id, km });
   }

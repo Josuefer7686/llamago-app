@@ -1,3 +1,4 @@
+import { regionAt, type RegionId } from './regions';
 import 'server-only';
 import type { Firestore } from 'firebase-admin/firestore';
 import { computeHotspots, demandByHour, type DemandPoint, type Hotspot } from './hotspots';
@@ -48,19 +49,19 @@ const cache = new Map<string, { at: number; data: unknown }>();
 const TTL = 10 * 60_000;
 
 /** Para el conductor: las zonas más calientes AHORA (según su tipo de trabajo). */
-export async function hotspotsNow(db: Firestore, kind: 'ride' | 'delivery') {
-  const key = `now:${kind}:${new Date().getUTCHours()}`;
+export async function hotspotsNow(db: Firestore, kind: 'ride' | 'delivery', region: RegionId = 'RIBERALTA') {
+  const key = `now:${region}:${kind}:${new Date().getUTCHours()}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.data as { hotspots: Hotspot[]; learned: boolean; points: number };
   const all = await loadDemand(db, 45);
-  const pts = all.filter((p) => p.kind === kind);
+  const pts = all.filter((p) => p.kind === kind && regionAt(p.lat, p.lng) === region);
   let hotspots: Hotspot[];
   let learned = pts.length >= MIN_POINTS;
   if (learned) {
-    const marks = await landmarks(db);
+    const marks = region === 'RIBERALTA' ? await landmarks(db) : [];
     hotspots = computeHotspots(pts, Date.now(), { limit: 6 }).map((h) => ({ ...h, name: nameFor(h, marks) }));
   } else {
-    hotspots = kind === 'ride' ? suggested() : [];
+    hotspots = kind === 'ride' && region === 'RIBERALTA' ? suggested() : [];
     learned = false;
   }
   const data = { hotspots, learned, points: pts.length };

@@ -1,17 +1,19 @@
 import 'server-only';
 import { getAdminDb } from './firebaseAdmin';
-import { DEFAULT_FARES, FARES_DOC, mergeFares, type FaresConfig } from './fares';
+import { DEFAULT_FARES_BY_REGION, faresDoc, mergeFares, type FaresConfig } from './fares';
+import type { RegionId } from './regions';
 
-let cache: { at: number; v: FaresConfig } | null = null;
-export const clearFaresCache = () => { cache = null; };
+const cache: Partial<Record<RegionId, { at: number; v: FaresConfig }>> = {};
+export const clearFaresCache = () => { delete cache.RIBERALTA; delete cache.SANTA_CRUZ; };
 
 /** Tarifas vigentes (lo guardado en el panel mezclado con los valores por defecto). Caché de 30 s. */
-export async function readFares(force = false): Promise<FaresConfig> {
-  if (!force && cache && Date.now() - cache.at < 30_000) return cache.v;
+export async function readFares(force = false, region: RegionId = 'RIBERALTA'): Promise<FaresConfig> {
+  const hit = cache[region];
+  if (!force && hit && Date.now() - hit.at < 30_000) return hit.v;
   const db = getAdminDb();
-  if (!db) return DEFAULT_FARES;
-  const raw = (await db.doc(FARES_DOC).get()).data();
-  const v = mergeFares(raw);
-  cache = { at: Date.now(), v };
+  if (!db) return DEFAULT_FARES_BY_REGION[region];
+  const raw = (await db.doc(faresDoc(region)).get()).data();
+  const v = mergeFares(raw, region);
+  cache[region] = { at: Date.now(), v };
   return v;
 }

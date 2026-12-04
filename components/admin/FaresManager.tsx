@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Tag } from 'lucide-react';
 import { fmtBs, mergeFares, pickupFee, priceFor, type FareVehicle, type FaresConfig } from '@/lib/fares';
+import { REGIONS, type RegionId } from '@/lib/regions';
 
 const input = 'h-11 w-full rounded-xl border border-white/10 bg-surface-2 px-3 text-[15px] outline-none focus:border-gold-primary/60';
 const btn = 'inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold disabled:opacity-50';
@@ -38,40 +39,51 @@ export function FaresManager({ onUnauthorized }: { onUnauthorized: () => void })
   const [defaults, setDefaults] = useState<FaresConfig | null>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [region, setRegion] = useState<RegionId>('RIBERALTA');
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch('/api/admin/fares', { cache: 'no-store' });
+      const r = await fetch(`/api/admin/fares?region=${region}`, { cache: 'no-store' });
       if (r.status === 401) return onUnauthorized();
       const j = await r.json();
       if (!j.ok) throw new Error(j.error);
-      setCfg(mergeFares(j.config)); setDefaults(mergeFares(j.defaults));
+      setCfg(mergeFares(j.config, region)); setDefaults(mergeFares(j.defaults, region));
     } catch (e: any) { setMsg(`Error: ${e?.message || 'No se pudo cargar.'}`); }
-  }, [onUnauthorized]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial
-  useEffect(() => { void load(); }, [load]);
+  }, [onUnauthorized, region]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial y al cambiar de ciudad
+  useEffect(() => { setCfg(null); void load(); }, [load]);
 
   const save = async (body: Record<string, unknown>, ok: string) => {
     setBusy(true); setMsg('');
     try {
-      const r = await fetch('/api/admin/fares', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await fetch('/api/admin/fares', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, region }) });
       if (r.status === 401) return onUnauthorized();
       const j = await r.json();
       if (!j.ok) throw new Error(j.error);
-      setCfg(mergeFares(j.config)); setMsg(ok);
+      setCfg(mergeFares(j.config, region)); setMsg(ok);
     } catch (e: any) { setMsg(`Error: ${e?.message || 'No se pudo guardar.'}`); }
     finally { setBusy(false); }
   };
 
-  if (!cfg) return <p className="text-text-secondary">{msg || 'Cargando…'}</p>;
+  const tabs = (
+    <div role="tablist" aria-label="Ciudad" className="mb-5 flex gap-2">
+      {Object.values(REGIONS).map((r) => (
+        <button key={r.id} role="tab" aria-selected={region === r.id} onClick={() => { setMsg(''); setRegion(r.id); }}
+          className={`${btn} ${region === r.id ? 'bg-gold-primary text-background' : 'border border-white/15 text-white/80'}`}>{r.name}</button>
+      ))}
+    </div>
+  );
+  if (!cfg) return <div>{tabs}<p className="text-text-secondary">{msg || 'Cargando…'}</p></div>;
 
   const n = (v: string) => (v === '' ? 0 : Number(v.replace(',', '.')));
-  const setTariff = (v: FareVehicle, k: 'start' | 'perKm' | 'min', val: number) =>
+  const byMin = cfg.mode === 'MIN';
+  const setTariff = (v: FareVehicle, k: 'start' | 'perKm' | 'perMin' | 'min', val: number) =>
     setCfg({ ...cfg, tariffs: { ...cfg.tariffs, [v]: { ...cfg.tariffs[v], [k]: val } } });
   const setPickup = (k: keyof FaresConfig['pickup'], val: number | boolean) => setCfg({ ...cfg, pickup: { ...cfg.pickup, [k]: val } });
 
   return (
     <div className="min-w-0 max-w-5xl">
+      {tabs}
       <header className="mb-5">
         <h1 className="flex items-center gap-2 font-display text-2xl font-extrabold"><Tag className="h-6 w-6 text-gold-primary" /> Tarifas</h1>
         <p className="mt-1 text-[15px] text-text-secondary">
@@ -84,20 +96,27 @@ export function FaresManager({ onUnauthorized }: { onUnauthorized: () => void })
       <div className="space-y-6">
         <section className="rounded-2xl border border-white/10 bg-surface p-5">
           <h2 className="font-display text-lg font-extrabold">Precio del viaje</h2>
-          <p className="text-sm text-text-secondary">Precio = entrada + Bs por km de calle, redondeado a Bs entero, y nunca menos que el mínimo. Lluvia y noche se suman aparte.</p>
+          <p className="text-sm text-text-secondary">{byMin ? 'Esta ciudad cobra por MINUTOS: precio = entrada + Bs por minuto estimado del viaje (según los km de calle y la velocidad media), a Bs entero hacia arriba, y nunca menos que el mínimo.' : 'Precio = entrada + Bs por km de calle, redondeado a Bs entero hacia arriba, y nunca menos que el mínimo.'} Lluvia y noche se suman aparte.</p>
+          {byMin && <div className="mt-3 max-w-xs"><Field label="Velocidad media de la ciudad (km/h)" hint="Sirve para estimar los minutos. Más bajo = viajes más caros."><input type="number" min={5} max={80} step="1" inputMode="numeric" className={input} value={cfg.speedKmh} onChange={(e) => setCfg({ ...cfg, speedKmh: n(e.target.value) })} /></Field></div>}
           <div className="mt-4 space-y-5">
-            {VEHICLES.map((v) => {
+            {VEHICLES.filter((v) => cfg.vehicles.includes(v.id)).map((v) => {
               const t = cfg.tariffs[v.id];
               return (
                 <div key={v.id} className="rounded-xl border border-white/10 p-4">
                   <h3 className="font-bold">{v.label}</h3>
                   <div className="mt-3 grid gap-4 sm:grid-cols-3">
                     <Field label="Entrada (Bs)"><input type="number" min={0} step="0.5" inputMode="decimal" className={input} value={t.start} onChange={(e) => setTariff(v.id, 'start', n(e.target.value))} /></Field>
-                    <Field label="Por cada km (Bs)"><input type="number" min={0} step="0.5" inputMode="decimal" className={input} value={t.perKm} onChange={(e) => setTariff(v.id, 'perKm', n(e.target.value))} /></Field>
+                    {byMin
+                      ? <Field label="Por cada minuto (Bs)"><input type="number" min={0} step="0.05" inputMode="decimal" className={input} value={t.perMin ?? 0} onChange={(e) => setTariff(v.id, 'perMin', n(e.target.value))} /></Field>
+                      : <Field label="Por cada km (Bs)"><input type="number" min={0} step="0.5" inputMode="decimal" className={input} value={t.perKm} onChange={(e) => setTariff(v.id, 'perKm', n(e.target.value))} /></Field>}
                     <Field label="Mínimo (Bs)"><input type="number" min={1} step="1" inputMode="decimal" className={input} value={t.min} onChange={(e) => setTariff(v.id, 'min', n(e.target.value))} /></Field>
                   </div>
                   <p className="mt-3 text-sm tabular-nums text-text-secondary">
-                    Ejemplos: 1 km = <b className="text-white">{fmtBs(priceFor(t, 1))}</b> · 2 km = <b className="text-white">{fmtBs(priceFor(t, 2))}</b> · 3 km = <b className="text-white">{fmtBs(priceFor(t, 3))}</b> · 5 km = <b className="text-white">{fmtBs(priceFor(t, 5))}</b>
+                    {byMin ? (
+                      <>Ejemplos: 5 min = <b className="text-white">{fmtBs(priceFor(t, 5 * cfg.speedKmh / 60, cfg))}</b> · 10 min = <b className="text-white">{fmtBs(priceFor(t, 10 * cfg.speedKmh / 60, cfg))}</b> · 15 min = <b className="text-white">{fmtBs(priceFor(t, 15 * cfg.speedKmh / 60, cfg))}</b> · 25 min = <b className="text-white">{fmtBs(priceFor(t, 25 * cfg.speedKmh / 60, cfg))}</b></>
+                    ) : (
+                      <>Ejemplos: 1 km = <b className="text-white">{fmtBs(priceFor(t, 1, cfg))}</b> · 2 km = <b className="text-white">{fmtBs(priceFor(t, 2, cfg))}</b> · 3 km = <b className="text-white">{fmtBs(priceFor(t, 3, cfg))}</b> · 5 km = <b className="text-white">{fmtBs(priceFor(t, 5, cfg))}</b></>
+                    )}
                   </p>
                 </div>
               );

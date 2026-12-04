@@ -4,8 +4,10 @@
  * Precio = bandera + Bs por km, redondeado a Bs entero, con mínimo. Lluvia/noche se suman aparte (lib/surge.ts).
  */
 import { roadKm } from './delivery';
+import type { RegionId } from './regions';
 
-export interface Tariff { start: number; perKm: number; min: number }
+/** perMin solo se usa en las ciudades que cobran por MINUTOS (Santa Cruz); perKm en las de por kilómetro. */
+export interface Tariff { start: number; perKm: number; min: number; perMin?: number }
 
 export type FareVehicle = 'MOTOTAXI' | 'TAXI_AUTO' | 'MOTOCAR';
 
@@ -16,14 +18,25 @@ export type FareVehicle = 'MOTOTAXI' | 'TAXI_AUTO' | 'MOTOCAR';
  *   Va ENTERO al conductor (la comisión de LlamaGO sigue siendo la misma de siempre).
  */
 export interface FaresConfig {
+  /** 'KM' = bandera + Bs por km (Riberalta). 'MIN' = bandera + Bs por minuto estimado (Santa Cruz). */
+  mode: 'KM' | 'MIN';
+  /** Velocidad media de la ciudad en km/h: sirve para estimar los minutos de un viaje a partir de los km de calle */
+  speedKmh: number;
+  /** Vehículos que existen en esta ciudad */
+  vehicles: FareVehicle[];
   tariffs: Record<FareVehicle, Tariff>;
   remolcada: number;
   pickup: { enabled: boolean; freeKm: number; perKm: number; maxFee: number };
 }
 
-export const FARES_DOC = 'system_config/fares';
+/** Riberalta conserva su documento de siempre; cada ciudad nueva tiene el suyo (cajones separados). */
+export const faresDoc = (region: RegionId = 'RIBERALTA') => (region === 'RIBERALTA' ? 'system_config/fares' : `system_config/fares_${region}`);
+export const FARES_DOC = faresDoc('RIBERALTA');
 
 export const DEFAULT_FARES: FaresConfig = {
+  mode: 'KM',
+  speedKmh: 20,
+  vehicles: ['MOTOTAXI', 'TAXI_AUTO', 'MOTOCAR'],
   tariffs: {
     MOTOTAXI: { start: 3, perKm: 1, min: 5 },
     TAXI_AUTO: { start: 5, perKm: 3, min: 10 },
@@ -33,21 +46,45 @@ export const DEFAULT_FARES: FaresConfig = {
   pickup: { enabled: true, freeKm: 1, perKm: 0.5, maxFee: 3 },
 };
 
+/**
+ * SANTA CRUZ: por MINUTOS (como Yango/Uber). Referencia (tarifas públicas de Yango, dic-2026): Moto Bs 5 + 0,52/km + 0,35/min;
+ * Económico Bs 6 + 0,94/km + 0,50/min. Aquí: Moto Bs 4 + 0,50/min (mín. 6) y Auto Bs 5 + 0,65/min (mín. 8) ≈ lo mismo que ellos,
+ * pero el conductor se queda con todo menos Bs 1 (ellos le cobran 20–30 %). No hay motocar. Todo editable en /admin.
+ */
+export const SANTA_CRUZ_FARES: FaresConfig = {
+  mode: 'MIN',
+  speedKmh: 20,
+  vehicles: ['MOTOTAXI', 'TAXI_AUTO'],
+  tariffs: {
+    MOTOTAXI: { start: 4, perKm: 0, perMin: 0.5, min: 6 },
+    TAXI_AUTO: { start: 5, perKm: 0, perMin: 0.65, min: 8 },
+    MOTOCAR: { start: 15, perKm: 0, perMin: 1, min: 25 },
+  },
+  remolcada: 15,
+  pickup: { enabled: true, freeKm: 1, perKm: 0.5, maxFee: 3 },
+};
+
+export const DEFAULT_FARES_BY_REGION: Record<RegionId, FaresConfig> = { RIBERALTA: DEFAULT_FARES, SANTA_CRUZ: SANTA_CRUZ_FARES };
+
 const num = (v: unknown, def: number, min: number, max: number) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
 };
 
 /** Junta lo guardado con los valores por defecto y corrige lo absurdo (nunca confía en el documento tal cual). */
-export function mergeFares(raw: any): FaresConfig {
-  const d = DEFAULT_FARES;
+export function mergeFares(raw: any, region: RegionId = 'RIBERALTA'): FaresConfig {
+  const d = DEFAULT_FARES_BY_REGION[region] ?? DEFAULT_FARES;
   const tariff = (r: any, def: Tariff): Tariff => ({
     start: num(r?.start, def.start, 0, 200),
     perKm: num(r?.perKm, def.perKm, 0, 100),
     min: num(r?.min, def.min, 1, 500),
+    ...(def.perMin != null || r?.perMin != null ? { perMin: num(r?.perMin, def.perMin ?? 0, 0, 50) } : {}),
   });
   const p = raw?.pickup || {}, c = raw?.cancel || {};
   return {
+    mode: raw?.mode === 'MIN' || raw?.mode === 'KM' ? raw.mode : d.mode,
+    speedKmh: num(raw?.speedKmh, d.speedKmh, 5, 80),
+    vehicles: d.vehicles,
     tariffs: {
       MOTOTAXI: tariff(raw?.tariffs?.MOTOTAXI, d.tariffs.MOTOTAXI),
       TAXI_AUTO: tariff(raw?.tariffs?.TAXI_AUTO, d.tariffs.TAXI_AUTO),
@@ -64,17 +101,23 @@ export function mergeFares(raw: any): FaresConfig {
 }
 
 /** Tarifas vigentes en este teléfono (las renueva `hooks/useFares.ts`). Si falla la carga, valen las de por defecto. */
-let active: FaresConfig = DEFAULT_FARES;
-export const getFares = () => active;
-export const setFares = (c: FaresConfig) => { active = c; };
+const loaded: Partial<Record<RegionId, FaresConfig>> = {};
+let curRegion: RegionId = 'RIBERALTA';
+/** La región cambia los precios (lo marca `hooks/useFares.ts` según el GPS). Sin tarifas cargadas valen las de fábrica de esa ciudad. */
+export const setFareRegion = (r: RegionId) => { curRegion = r; };
+export const getFares = (): FaresConfig => loaded[curRegion] ?? DEFAULT_FARES_BY_REGION[curRegion];
+export const setFares = (c: FaresConfig, region: RegionId = curRegion) => { loaded[region] = c; };
 
 const tariffOf = (service: string): Tariff => getFares().tariffs[service as FareVehicle] ?? getFares().tariffs.MOTOTAXI;
 
 /** Bs enteros, siempre hacia ARRIBA: 4,1 km cuesta más que 4,0 km (los metros sueltos cuentan). El 1e-9 evita que 4,0000001 salte. */
 const upBs = (v: number) => Math.ceil(v - 1e-9);
 
-export const priceFor = (t: Tariff, km: number | null) =>
-  km == null ? t.min : Math.max(t.min, upBs(t.start + t.perKm * km));
+/** Minutos estimados de un viaje de `km` km de calle, a la velocidad media de la ciudad. */
+export const estMinutes = (km: number, speedKmh = getFares().speedKmh) => (km / Math.max(5, speedKmh)) * 60;
+
+export const priceFor = (t: Tariff, km: number | null, cfg: FaresConfig = getFares()) =>
+  km == null ? t.min : Math.max(t.min, upBs(t.start + (cfg.mode === 'MIN' ? (t.perMin ?? 0) * estMinutes(km, cfg.speedKmh) : t.perKm * km)));
 
 /**
  * Recojo lejano: lo que se le suma al viaje cuando el conductor viene de lejos a buscar al pasajero.
@@ -114,8 +157,11 @@ export interface MeterTariff { start: number; perKm: number; min: number; surge:
 
 export function meterTariff(service: string, surge: number): MeterTariff | null {
   if (service === 'REMOLCADA') return null;
-  const t = tariffOf(service);
-  return { start: t.start, perKm: t.perKm, min: t.min, surge };
+  const t = tariffOf(service), cfg = getFares();
+  // En ciudades por minuto el taxímetro cobra por km con el valor equivalente (Bs/min × 60 ÷ velocidad media):
+  // el que espera en un semáforo no infla el precio y sale parecido al precio fijo.
+  const perKm = cfg.mode === 'MIN' ? Math.round(((t.perMin ?? 0) * 60 / cfg.speedKmh) * 100) / 100 : t.perKm;
+  return { start: t.start, perKm, min: t.min, surge };
 }
 
 /** `extra` = lo que se suma aparte del taxímetro (recojo lejano y multa pendiente del pasajero). */

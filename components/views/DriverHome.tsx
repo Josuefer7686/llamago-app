@@ -1,5 +1,6 @@
 'use client';
 
+import { regionAt } from '@/lib/regions';
 import { enablePush } from '@/services/pushClient';
 import { useState, useEffect, useRef } from 'react';
 import { useAppStore, LocationPoint } from '@/store/useAppStore';
@@ -325,6 +326,8 @@ export const DriverHome = () => {
       const nowMs = Date.now();
       const availableRides = pendingRides
         .filter((r) => !allRejected.includes(r.id))
+        // cada ciudad es su propio cajón: solo viajes de la región donde está el conductor
+        .filter((r) => !me || !r.pickup || regionAt(r.pickup.lat, r.pickup.lng) === regionAt(me.lat, me.lng))
         .map((r) => ({ r, v: rideVisibility(me, r.pickup, createdMs(r), nowMs) }))
         .filter((x) => x.v.visible)
         // el más cercano primero

@@ -39,3 +39,4 @@ Thumbs.db
 backups/
 .antigravity/
 .env.local.bak-*
+.cache-scz/

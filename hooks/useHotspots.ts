@@ -1,5 +1,6 @@
 'use client';
 
+import { useAppStore } from '@/store/useAppStore';
 import { useEffect, useState } from 'react';
 import { auth } from '@/lib/firebase';
 import type { Hotspot } from '@/lib/hotspots';
@@ -13,13 +14,14 @@ const store: Record<string, { at: number; data: HotspotData; inflight?: Promise<
 const subs = new Set<() => void>();
 
 function load(kind: string) {
-  const s = (store[kind] ??= { at: 0, data: EMPTY });
+  const region = useAppStore.getState().regionId;
+  const s = (store[`${region}:${kind}`] ??= { at: 0, data: EMPTY });
   if (s.inflight || Date.now() - s.at < REFRESH_MS) return;
   s.inflight = (async () => {
     try {
       const t = await auth.currentUser?.getIdToken();
       if (!t) return;
-      const j = await fetch(`/api/driver/hotspots?kind=${kind}`, { headers: { Authorization: `Bearer ${t}` } }).then((r) => r.json());
+      const j = await fetch(`/api/driver/hotspots?kind=${kind}&region=${region}`, { headers: { Authorization: `Bearer ${t}` } }).then((r) => r.json());
       if (j?.ok) { s.data = { hotspots: j.hotspots || [], learned: !!j.learned }; s.at = Date.now(); subs.forEach((f) => f()); }
     } catch { /* sin red: se queda con lo último */ } finally { s.inflight = undefined; }
   })();
@@ -36,5 +38,5 @@ export function useHotspots(enabled: boolean, kind: 'ride' | 'delivery' = 'ride'
     const timer = setInterval(() => load(kind), 60_000);
     return () => { subs.delete(f); clearInterval(timer); };
   }, [enabled, kind]);
-  return enabled ? store[kind]?.data ?? EMPTY : EMPTY;
+  return enabled ? store[`${useAppStore.getState().regionId}:${kind}`]?.data ?? EMPTY : EMPTY;
 }

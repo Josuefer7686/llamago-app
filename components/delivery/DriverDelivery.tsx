@@ -1,5 +1,6 @@
 'use client';
 
+import { regionAt } from '@/lib/regions';
 import { useEffect, useRef, useState } from 'react';
 import { Banknote, Bike, MapPin, MessageCircle, Navigation, PackageCheck, Phone, Store, Wallet } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
@@ -156,7 +157,7 @@ export function DriverDelivery() {
     haptics.success();
   };
 
-  const sorted = [...(open || [])].sort((a, b) => (here ? distanceKm(here, a.restaurantLoc) - distanceKm(here, b.restaurantLoc) : a.createdAtMs - b.createdAtMs));
+  const sorted = [...(open || [])].filter((o) => !here || regionAt(o.restaurantLoc.lat, o.restaurantLoc.lng) === regionAt(here.lat, here.lng)).sort((a, b) => (here ? distanceKm(here, a.restaurantLoc) - distanceKm(here, b.restaurantLoc) : a.createdAtMs - b.createdAtMs));
 
   return (
     <div className="h-full overflow-y-auto overscroll-contain pb-8">

@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, Polyline, Circle } from 'react-leaflet';
 import L from 'leaflet';
-import { regionOf } from '@/lib/regions';
+import { regionOf, regionAt } from '@/lib/regions';
 import { useAppStore } from '@/store/useAppStore';
 import { DriverData, VehicleType } from '@/services/mockData';
 import { apiService } from '@/services/apiService';
@@ -366,6 +366,9 @@ export default function MapComponent() {
 
   // Strict map filtering: If mode is MOTOCAR show only motocars; if TAXI_AUTO show only taxi autos; etc.
   const activeDriversList: DriverData[] = onlineDrivers.filter((driver) => {
+    // solo conductores de esta ciudad
+    const dl = driver.currentLocation;
+    if (dl && regionAt(dl.lat, dl.lng) !== useAppStore.getState().regionId) return false;
     const vType = driver.vehicleType || 'MOTOTAXI';
     if (urbanServiceType === 'MOTOCAR') {
       return vType === 'MOTOCAR';

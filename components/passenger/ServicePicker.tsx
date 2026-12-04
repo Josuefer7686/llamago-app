@@ -3,6 +3,7 @@
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import type { ServiceType } from '@/store/useAppStore';
 import { haptics } from '@/utils/haptics';
+import { getFares } from '@/lib/fares';
 
 const SERVICES = [
   { id: 'MOTOTAXI', label: 'Mototaxi', hint: 'Rápido y económico' },
@@ -17,9 +18,11 @@ interface Props {
 }
 
 export function ServicePicker({ value, onChange, getFare }: Props) {
+  // cada ciudad tiene sus vehículos (en Santa Cruz no hay motocar)
+  const list = SERVICES.filter((s) => getFares().vehicles.includes(s.id));
   return (
-    <div role="radiogroup" aria-label="Servicios disponibles" className="grid grid-cols-3 gap-2.5">
-      {SERVICES.map((s) => {
+    <div role="radiogroup" aria-label="Servicios disponibles" className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}>
+      {list.map((s) => {
         const selected = value === s.id;
         return (
           <button

@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegion } from '@/hooks/useRegion';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -227,6 +228,7 @@ function Wizard({
   onCancel?: () => void;
 }) {
   const uid = useAppStore((st) => st.user?.id);
+  const region = useRegion();
   const draftKey = `llamago-driver-draft:${uid ?? 'anon'}:${mode}`;
   const [saved] = useState<Draft | null>(() => (typeof window === 'undefined' ? null : loadDraft(draftKey)));
   const [selected, setSelected] = useState<DriverVehicleType[]>(saved?.selected ?? []);
@@ -384,7 +386,7 @@ function Wizard({
                 : 'Elige los vehículos que quieres registrar. Solo pedimos foto y modelo de cada uno.'} />
               {notes && <p className="text-xs text-rose-200 bg-rose-500/10 border border-rose-500/40 rounded-xl p-3">Se rechazó antes: {notes}</p>}
               <div className="space-y-3" role="group" aria-label="Vehículos">
-                {VEHICLE_OPTIONS.map((o) => {
+                {VEHICLE_OPTIONS.filter((o) => o.type !== 'MOTOCAR' || region.id !== 'SANTA_CRUZ').map((o) => {
                   const taken = takenTypes.includes(o.type);
                   const on = selected.includes(o.type);
                   return (

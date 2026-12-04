@@ -96,7 +96,7 @@ function RoadStrip() {
         <div className="absolute inset-x-0 top-0 flex justify-center"><DeliveryBike /></div>
         <div className="lobby-road absolute left-0 top-[98px] h-[3px] w-[200%] [background-image:repeating-linear-gradient(90deg,#FCEA0D_0_26px,transparent_26px_52px)]" />
       </div>
-      <p className="mt-2 text-center text-[11px] font-semibold tracking-[0.18em] text-text-secondary/80">RIBERALTA · BENI · BOLIVIA</p>
+      <p className="mt-2 text-center text-[11px] font-semibold tracking-[0.18em] text-text-secondary/80">RIBERALTA · SANTA CRUZ · BOLIVIA</p>
     </div>
   );
 }

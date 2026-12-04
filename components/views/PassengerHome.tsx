@@ -24,7 +24,7 @@ import { Wrench, Bus, AlertTriangle, Info, Siren, ChevronLeft, Gauge } from 'luc
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { useSurge } from '@/hooks/useSurge';
 import { surgeAmount } from '@/lib/surge';
-import { fmtBs, getFares, maxPickupFee, meterRule, meterTariff, rideFare, tripKm } from '@/lib/fares';
+import { estMinutes, fmtBs, getFares, maxPickupFee, meterRule, meterTariff, rideFare, tripKm } from '@/lib/fares';
 import { useFares } from '@/hooks/useFares';
 import { useRegion } from '@/hooks/useRegion';
 import { TaxiMeter } from '@/components/shared/TaxiMeter';
@@ -102,6 +102,11 @@ export const PassengerHome = () => {
   // Precio = tarifa por km + recargo por lluvia / noche (11 pm a 6 am)
   const getBaseFare = (st: ServiceType) => rideFare(st, estKm) + surgeAmount(st, surge);
   const surgeExtra = surgeAmount(urbanServiceType, surge);
+  // Cada ciudad tiene sus vehículos: si quedó elegido uno que aquí no existe (p. ej. motocar en Santa Cruz), vuelve a mototaxi
+  useEffect(() => {
+    if (urbanServiceType !== 'REMOLCADA' && !getFares().vehicles.includes(urbanServiceType as any)) setUrbanServiceType('MOTOTAXI');
+    if (urbanServiceType === 'REMOLCADA' && region.id !== 'RIBERALTA') setUrbanServiceType('MOTOTAXI');
+  }, [region.id, urbanServiceType, setUrbanServiceType]);
   const baseFare = getBaseFare(urbanServiceType);
   const currentOfferFare = baseFare;
   // Sin punto en el mapa → taxímetro: se cobra por los km reales del viaje (la remolcada sigue con precio fijo)
@@ -687,7 +692,7 @@ export const PassengerHome = () => {
                   <span className="min-w-0">
                     <span className="block text-sm font-bold text-white">Precio fijo</span>
                     <span className="block text-xs text-text-secondary">
-                      {urbanServiceType === 'REMOLCADA' ? 'Auxilio mecánico' : estKm != null ? `Viaje de ${fmtKm(estKm)} · no cambia` : 'Precio del servicio'}
+                      {urbanServiceType === 'REMOLCADA' ? 'Auxilio mecánico' : estKm != null ? `Viaje de ${fmtKm(estKm)}${getFares().mode === 'MIN' ? ` · ~${Math.max(1, Math.round(estMinutes(estKm)))} min` : ''} · no cambia` : 'Precio del servicio'}
                     </span>
                   </span>
                   <span className="shrink-0 font-display text-2xl font-extrabold tabular-nums text-gold-primary">Bs {currentOfferFare}</span>
@@ -710,7 +715,7 @@ export const PassengerHome = () => {
                 </div>
               )}
 
-              {(urbanServiceType === 'MOTOTAXI' || urbanServiceType === 'REMOLCADA') && (
+              {region.id === 'RIBERALTA' && (urbanServiceType === 'MOTOTAXI' || urbanServiceType === 'REMOLCADA') && (
                 <button
                   onClick={() => {
                     haptics.selection();
