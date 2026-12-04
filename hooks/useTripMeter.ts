@@ -69,7 +69,14 @@ export function useTripMeter(rideId: string | undefined, meter: MeterTariff | un
     return () => { navigator.geolocation.clearWatch(id); clearInterval(tick); send(true); };
   }, [active, rideId, mKey]);
 
-  return { km, price: meter ? meterPrice(meter, km, extra) : null };
+  /** Deshacer "Iniciar viaje": vuelve el contador a 0 (lo ya medido se descarta). */
+  const reset = () => {
+    total.current = 0; initialKm.current = 0; sent.current = { km: 0, at: 0 }; last.current = null;
+    setKm(0);
+    if (rideId) clearTripMeter(rideId);
+  };
+
+  return { km, price: meter ? meterPrice(meter, km, extra) : null, reset };
 }
 
 /** Al terminar: borra lo guardado en el teléfono. */

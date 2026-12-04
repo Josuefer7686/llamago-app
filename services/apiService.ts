@@ -7,7 +7,7 @@ import { pickupFee } from '@/lib/fares';
 import { db, auth, isFirebaseConfigured } from '@/lib/firebase';
 import { enablePush, pushEvent } from '@/services/pushClient';
 import { 
-  collection, doc, setDoc, getDoc, getDocs, addDoc, updateDoc, onSnapshot, query, where, orderBy, serverTimestamp, runTransaction 
+  collection, doc, setDoc, getDoc, getDocs, addDoc, updateDoc, onSnapshot, query, where, orderBy, serverTimestamp, runTransaction, deleteField
 } from 'firebase/firestore';
 import { 
   createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup, UserCredential,
@@ -1851,6 +1851,17 @@ export const apiService = {
     const existing = realtimeSyncBus.getRide(rideId);
     if (existing) realtimeSyncBus.saveRide({ ...existing, meterKm, price });
     await updateDoc(doc(db, 'rides', rideId), { meterKm, price, meterUpdatedAtMs: Date.now() }).catch(() => {});
+  },
+
+  /** El conductor apretó "Iniciar viaje" sin querer: el viaje vuelve a "yendo por el pasajero". */
+  async undoTripStart(rideId: string) {
+    const current = realtimeSyncBus.getRide(rideId) || {};
+    realtimeSyncBus.saveRide({ ...current, id: rideId, status: 'GOING_TO_PASSENGER', updatedAtMs: Date.now() });
+    if (!isFirebaseConfigured()) return;
+    const patch = { status: 'GOING_TO_PASSENGER', updatedAt: serverTimestamp() };
+    await updateDoc(doc(db, 'active_requests', rideId), patch).catch(() => {});
+    await updateDoc(doc(db, 'rides', rideId), { ...patch, tripStartedAtMs: deleteField() }).catch(() => {});
+    pushEvent('ride_update', rideId);
   },
 
   async updateRideStatus(rideId: string, status: string) {

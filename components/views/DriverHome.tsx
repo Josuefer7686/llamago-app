@@ -552,6 +552,16 @@ export const DriverHome = () => {
     setDriverState('ONLINE');
   };
 
+  const [confirmUndo, setConfirmUndo] = useState(false);
+  const handleUndoStart = async () => {
+    if (!activeTrip?.id) return;
+    haptics.impact();
+    setConfirmUndo(false);
+    tripMeter.reset();
+    setDriverState('GOING_TO_PASSENGER');
+    await apiService.undoTripStart(activeTrip.id);
+  };
+
   const handleStartPassengerTrip = async () => {
     haptics.impact();
     setDriverState('TRIP_STARTED');
@@ -1119,6 +1129,22 @@ export const DriverHome = () => {
                   className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 text-sm font-black text-background touch-manipulation active:scale-[0.98]"
                 >
                   <Navigation className="h-[18px] w-[18px]" aria-hidden /> Navegar al destino
+                </button>
+              )}
+
+              {/* ¿Apretó "Iniciar viaje" sin querer? */}
+              {confirmUndo ? (
+                <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3 text-xs">
+                  <p className="font-bold text-amber-200">¿Deshacer el inicio del viaje?</p>
+                  <p className="mt-0.5 text-text-secondary">Vuelves a «Yendo por el pasajero»{activeTrip.meter ? ' y el taxímetro vuelve a cero' : ''}.</p>
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" onClick={() => void handleUndoStart()} className="min-h-10 flex-1 rounded-xl bg-amber-400 font-black text-background touch-manipulation active:scale-[0.98]">Sí, deshacer</button>
+                    <button type="button" onClick={() => setConfirmUndo(false)} className="min-h-10 flex-1 rounded-xl bg-white/10 font-bold touch-manipulation active:scale-[0.98]">No</button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setConfirmUndo(true)} className="min-h-10 w-full rounded-xl border border-white/15 text-xs font-bold text-text-secondary touch-manipulation active:scale-[0.98]">
+                  ↩ Lo apreté sin querer: deshacer «Iniciar viaje»
                 </button>
               )}
 

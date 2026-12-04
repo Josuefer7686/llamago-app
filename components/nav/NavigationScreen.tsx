@@ -7,7 +7,7 @@ import {
   ArrowUp, ArrowUpLeft, ArrowUpRight, CornerUpLeft, CornerUpRight, Flag, LocateFixed, Map as MapIcon,
   Undo2, Volume2, VolumeX, X, Loader2, AlertTriangle,
 } from 'lucide-react';
-import { useNav } from '@/lib/nav/store';
+import { useNav, type NavTarget } from '@/lib/nav/store';
 import { bearing, distM, locateOnRoute, remainingSeconds, routeOnRoads, stepText, type NavRoute, type NavStep } from '@/lib/nav/router';
 import { useAppStore } from '@/store/useAppStore';
 import { haptics } from '@/utils/haptics';
@@ -60,11 +60,11 @@ function speak(text: string) {
 export function NavigationScreen() {
   const target = useNav((s) => s.target);
   const stop = useNav((s) => s.stop);
-  return <AnimatePresence>{target && <NavInner key={`${target.lat},${target.lng}`} onClose={stop} />}</AnimatePresence>;
+  // El objetivo se pasa como prop: al salir el store queda en null y la pantalla que se despide (animación) aún se dibuja
+  return <AnimatePresence>{target && <NavInner key={`${target.lat},${target.lng}`} target={target} onClose={stop} />}</AnimatePresence>;
 }
 
-function NavInner({ onClose }: { onClose: () => void }) {
-  const target = useNav((s) => s.target)!;
+function NavInner({ target, onClose }: { target: NavTarget; onClose: () => void }) {
   const reduce = useReducedMotion();
   const storeLoc = useAppStore((s) => s.currentLocation);
   const [pos, setPos] = useState<Pos | null>(storeLoc ? { lat: storeLoc.lat, lng: storeLoc.lng, acc: 50, heading: null, speed: null } : null);
