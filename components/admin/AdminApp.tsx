@@ -41,6 +41,23 @@ export function AdminApp() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- comprobar la sesión al abrir
   useEffect(() => { checkSession(); }, [checkSession]);
 
+  // Si el servidor responde vacío o con error (p. ej. Firestore sin cuota del día), en vez del críptico
+  // «Unexpected end of JSON input» devolvemos un JSON con el motivo para que cada pantalla lo muestre.
+  useEffect(() => {
+    const orig = window.fetch;
+    window.fetch = async (...args) => {
+      const url = String(args[0] instanceof Request ? args[0].url : args[0]);
+      const res = await orig(...args);
+      if (!url.includes('/api/admin') || res.status === 401 || res.headers.get('content-type')?.includes('text/event-stream')) return res;
+      if (res.ok && res.headers.get('content-type')?.includes('json')) return res;
+      const text = await res.clone().text().catch(() => '');
+      try { JSON.parse(text); return res; } catch { /* no es JSON */ }
+      const quota = res.status >= 500;
+      return new Response(JSON.stringify({ ok: false, error: quota ? 'El servidor no pudo leer la base de datos (probablemente se acabó la cuota gratis de Firestore de hoy). Se renueva a las 04:00 hora de Bolivia.' : `Error ${res.status}` }), { status: res.status, headers: { 'Content-Type': 'application/json' } });
+    };
+    return () => { window.fetch = orig; };
+  }, []);
+
   // La vista actual vive en la URL (#users) para poder recargar o compartir el enlace.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza con la URL al abrir
   useEffect(() => {
