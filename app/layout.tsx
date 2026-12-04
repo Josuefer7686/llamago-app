@@ -1,6 +1,7 @@
 import type {Metadata, Viewport} from 'next';
 import { Bricolage_Grotesque, Figtree } from 'next/font/google';
 import './globals.css';
+import { ErrorReporterInit } from '@/components/shared/ErrorReporterInit';
 
 const display = Bricolage_Grotesque({ subsets: ['latin'], variable: '--nf-display', display: 'swap' });
 const sans = Figtree({ subsets: ['latin'], variable: '--nf-sans', display: 'swap' });
@@ -67,6 +68,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
         />
       </head>
       <body className={`font-sans antialiased bg-background text-white select-none overflow-hidden h-screen h-[100dvh]`} suppressHydrationWarning>
+        <ErrorReporterInit />
         {children}
       </body>
     </html>
