@@ -33,7 +33,7 @@ function MainAppInner() {
   const regionId = useAppStore((st) => st.regionId);
   useEffect(() => {
     if (!role) return;
-    const beat = () => { if (!document.hidden) void sendPresence(role === 'DRIVER' ? 'DRIVER' : 'PASSENGER', regionId); };
+    const beat = () => { if (!document.hidden) void sendPresence(role === 'DRIVER' ? 'DRIVER' : 'PASSENGER', regionId, useAppStore.getState().currentLocation); };
     beat();
     const t = setInterval(beat, 60_000);
     document.addEventListener('visibilitychange', beat);

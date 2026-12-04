@@ -22,7 +22,10 @@ export async function POST(req: NextRequest) {
   const now = Date.now();
   const ref = db.collection('presence').doc(uid);
   const prev = (await ref.get()).data();
-  await ref.set({ role, region, at: now });
+  // Ubicación (solo la ve el dueño en /admin → Mapa en vivo); sin GPS se guarda sin ella
+  const lat = Number(body?.lat), lng = Number(body?.lng);
+  const hasLoc = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  await ref.set(hasLoc ? { role, region, at: now, lat, lng } : { role, region, at: now });
   // Una marca por persona y por hora (solo cuando cambia la hora: pocas escrituras)
   if (!prev || hourKey(Number(prev.at) || 0) !== hourKey(now)) {
     await db.collection('presence_hours').doc(hourKey(now)).set(
