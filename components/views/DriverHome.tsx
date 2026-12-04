@@ -26,6 +26,7 @@ import { fmtBs, meterRule, pickupFee } from '@/lib/fares';
 import { useFares } from '@/hooks/useFares';
 import { fmtDist, rideVisibility } from '@/lib/dispatch';
 import { HuntCard } from '@/components/driver/HuntCard';
+import { usePassengersOnline } from '@/hooks/usePassengersOnline';
 import { startNav } from '@/lib/nav/store';
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { VehicleType } from '@/services/mockData';
@@ -102,6 +103,8 @@ export const DriverHome = () => {
   };
 
   const isOnline = driverState !== 'OFFLINE';
+  const waiting = driverState === 'ONLINE' || driverState === 'OFFLINE';
+  const passengersOnline = usePassengersOnline(waiting);
   const surge = useSurge();
   // Taxímetro: si el destino no tiene punto en el mapa, el precio se mide con el GPS desde "Iniciar viaje"
   useFares(); // trae las tarifas del panel (recojo lejano, etc.)
@@ -716,6 +719,12 @@ export const DriverHome = () => {
             </button>
           </div>
         </div>
+        {waiting && (
+          <div role="status" className="pointer-events-none inline-flex items-center gap-2 rounded-2xl border border-blue-400/40 bg-surface/90 px-3 py-1.5 text-xs font-bold shadow-lg backdrop-blur-md">
+            <span className="h-2.5 w-2.5 rounded-full bg-blue-500" aria-hidden />
+            {passengersOnline.count === 0 ? 'Ningún pasajero en línea ahora' : passengersOnline.count === 1 ? '1 pasajero en línea' : `${passengersOnline.count} pasajeros en línea`}
+          </div>
+        )}
         {(surge.raining || surge.night) && (
           <div className="pointer-events-auto"><SurgeBanner surge={surge} extra={0} driver /></div>
         )}

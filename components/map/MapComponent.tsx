@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, Polyline, Circle } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, Polyline, Circle, CircleMarker } from 'react-leaflet';
 import L from 'leaflet';
 import { regionOf, regionAt } from '@/lib/regions';
 import { useAppStore } from '@/store/useAppStore';
@@ -14,6 +14,7 @@ import { audio } from '@/utils/audio';
 import { fetchLiveRoute } from '@/utils/routing';
 import { usePlaces } from '@/hooks/usePlaces';
 import { useHotspots } from '@/hooks/useHotspots';
+import { usePassengersOnline } from '@/hooks/usePassengersOnline';
 import { placeIconHtml } from '@/lib/placeIcons';
 import type { DestinationOption } from '@/services/mockData';
 
@@ -222,6 +223,19 @@ function flameIcon(heat: number) {
     flameIconCache.set(key, ic);
   }
   return ic;
+}
+
+/** Pasajeros con la app abierta, para el conductor que espera: puntos azules en su zona (sin nombre). */
+function PassengersLayer() {
+  const { points } = usePassengersOnline(true);
+  return (
+    <>
+      {points.map((p, i) => (
+        <CircleMarker key={i} center={[p.lat, p.lng]} radius={8} interactive={false}
+          pathOptions={{ color: '#fff', weight: 2, fillColor: '#3B82F6', fillOpacity: 0.9 }} />
+      ))}
+    </>
+  );
 }
 
 /** Zonas calientes (de "caza") en el mapa del conductor: círculos de calor + llama con explicación. */
@@ -485,6 +499,7 @@ export default function MapComponent() {
         />
         <MapCenterReporter />
         {role === 'DRIVER' && driverState === 'ONLINE' && <HotspotLayer />}
+        {role === 'DRIVER' && (driverState === 'ONLINE' || driverState === 'OFFLINE') && <PassengersLayer />}
         <PlaceMarkers canGo={role === 'PASSENGER' && ['IDLE', 'LOCATION_READY', 'LOCATION_LOADING', 'CONFIRMING'].includes(passengerState)} />
         <MapInteractionTracker 
           onMapClick={() => setSelectedDriverId(null)} 
