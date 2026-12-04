@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Eraser, Flame, LayoutDashboard, LogOut, MapPin, Tag, Trophy, UtensilsCrossed } from 'lucide-react';
+import { Eraser, Flame, LayoutDashboard, LogOut, MapPin, Tag, Trophy, UserX, UtensilsCrossed } from 'lucide-react';
 import { ADMIN_COLLECTIONS, GROUP_LABELS, type CollectionGroupId, findCollection } from '@/lib/adminCollections';
 import { AdminLogin } from './AdminLogin';
 import { CollectionView } from './CollectionView';
@@ -11,6 +11,7 @@ import { PlacesManager } from './PlacesManager';
 import { DemandManager } from './DemandManager';
 import { RewardsManager } from './RewardsManager';
 import { FaresManager } from './FaresManager';
+import { UnfinishedDrivers } from './UnfinishedDrivers';
 import type { Names } from './ui';
 
 type Session = 'checking' | 'out' | 'in';
@@ -41,7 +42,7 @@ export function AdminApp() {
   useEffect(() => {
     const read = () => {
       const h = window.location.hash.replace('#', '');
-      setView(h && (h === 'delivery' || h === 'places' || h === 'demand' || h === 'rewards' || h === 'fares' || findCollection(h)) ? h : 'overview');
+      setView(h && (h === 'delivery' || h === 'places' || h === 'demand' || h === 'rewards' || h === 'fares' || h === 'unfinished' || findCollection(h)) ? h : 'overview');
     };
     read();
     window.addEventListener('hashchange', read);
@@ -121,7 +122,7 @@ export function AdminApp() {
     return <AdminLogin configured={configured} onSuccess={() => setSession('in')} />;
   }
 
-  const current = view === 'overview' || view === 'delivery' || view === 'places' || view === 'demand' || view === 'rewards' || view === 'fares' ? null : findCollection(view) ?? null;
+  const current = view === 'overview' || view === 'delivery' || view === 'places' || view === 'demand' || view === 'rewards' || view === 'fares' || view === 'unfinished' ? null : findCollection(view) ?? null;
   const groups = (Object.keys(GROUP_LABELS) as CollectionGroupId[]).map((g) => ({
     id: g,
     items: ADMIN_COLLECTIONS.filter((c) => c.group === g),
@@ -188,7 +189,7 @@ export function AdminApp() {
 
       {/* Navegación en teléfono: tira horizontal */}
       <nav aria-label="Secciones" className="no-scrollbar flex gap-2 overflow-x-auto border-b border-white/10 px-4 py-2.5 md:hidden">
-        {[{ id: 'overview', label: 'Resumen' }, { id: 'delivery', label: 'Restaurantes, tiendas y menú' }, { id: 'places', label: 'Lugares' }, { id: 'demand', label: 'Demanda' }, { id: 'rewards', label: 'Recompensas' }, { id: 'fares', label: 'Tarifas' }, ...ADMIN_COLLECTIONS].map((c) => (
+        {[{ id: 'overview', label: 'Resumen' }, { id: 'delivery', label: 'Restaurantes, tiendas y menú' }, { id: 'places', label: 'Lugares' }, { id: 'demand', label: 'Demanda' }, { id: 'rewards', label: 'Recompensas' }, { id: 'fares', label: 'Tarifas' }, { id: 'unfinished', label: 'Sin terminar verificación' }, ...ADMIN_COLLECTIONS].map((c) => (
           <button
             key={c.id}
             onClick={() => go(c.id)}
@@ -210,6 +211,10 @@ export function AdminApp() {
           <button onClick={() => go('fares')} aria-current={view === 'fares' ? 'page' : undefined}
             className={`mt-1 flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-[15px] transition-colors ${view === 'fares' ? 'bg-gold-primary/15 font-bold text-gold-light' : 'text-white/80 hover:bg-white/[0.05]'}`}>
             <Tag className="h-4 w-4" aria-hidden /> Tarifas
+          </button>
+          <button onClick={() => go('unfinished')} aria-current={view === 'unfinished' ? 'page' : undefined}
+            className={`mt-1 flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-[15px] transition-colors ${view === 'unfinished' ? 'bg-gold-primary/15 font-bold text-gold-light' : 'text-white/80 hover:bg-white/[0.05]'}`}>
+            <UserX className="h-4 w-4" aria-hidden /> Sin terminar verificación
           </button>
           {groups.map((g) => (
             <div key={g.id} className="mt-6">
@@ -248,6 +253,8 @@ export function AdminApp() {
             <RewardsManager onUnauthorized={loggedOut} />
           ) : view === 'fares' ? (
             <FaresManager onUnauthorized={loggedOut} />
+          ) : view === 'unfinished' ? (
+            <UnfinishedDrivers onUnauthorized={loggedOut} />
           ) : current ? (
             <CollectionView key={current.id} cfg={current} names={names} onUnauthorized={loggedOut} />
           ) : (
