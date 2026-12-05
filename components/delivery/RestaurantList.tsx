@@ -2,7 +2,7 @@
 
 import { useRegion } from '@/hooks/useRegion';
 import { regionAt } from '@/lib/regions';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, MapPin, Receipt, Search, Star, Bike, ChevronRight, X, UtensilsCrossed, Store } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import {
@@ -32,6 +32,19 @@ export function RestaurantList({ restaurants, failed, activeOrder, onOpen, onTra
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<string>('Todos');
   const [stores, setStores] = useState(false);
+  // Cuántos negocios hay de cada tipo en tu ciudad (para el numerito de cada pestaña)
+  const counts = useMemo(() => {
+    const here2 = (restaurants || []).filter((r) => r.active !== false && regionAt(r.lat, r.lng) === region.id);
+    return { food: here2.filter((r) => !isStore(r)).length, stores: here2.filter((r) => isStore(r)).length };
+  }, [restaurants, region.id]);
+  // Si todavía no hay restaurantes pero sí tiendas, se abre directo en Tiendas (una sola vez)
+  const autoSwitched = useRef(false);
+  useEffect(() => {
+    if (!restaurants || autoSwitched.current) return;
+    autoSwitched.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- decide la pestaña al llegar los datos
+    if (counts.food === 0 && counts.stores > 0) setStores(true);
+  }, [restaurants, counts]);
   const stagger = useStagger();
   const promo = useDeliveryPromo();
 
@@ -91,6 +104,7 @@ export function RestaurantList({ restaurants, failed, activeOrder, onOpen, onTra
             <button key={t} role="tab" aria-selected={stores === v} type="button" onClick={() => { haptics.selection(); setStores(v); setQ(''); }}
               className={`flex min-h-12 items-center justify-center gap-2 rounded-xl font-display text-base font-extrabold touch-manipulation transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] ${stores === v ? 'bg-gold-primary text-background' : 'text-white'}`}>
               <Icon className="h-5 w-5" aria-hidden /> {t}
+              {(v ? counts.stores : counts.food) > 0 && <span className={`grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-extrabold ${stores === v ? 'bg-background/20 text-background' : 'bg-gold-primary text-background'}`}>{v ? counts.stores : counts.food}</span>}
             </button>
           ))}
         </div>
@@ -162,6 +176,11 @@ export function RestaurantList({ restaurants, failed, activeOrder, onOpen, onTra
             <p className="mt-1.5 text-sm text-text-secondary">
               {restaurants.length ? 'Prueba con otra palabra o cambia de categoría.' : 'Estamos sumando los mejores sabores de Riberalta.'}
             </p>
+            {!restaurants.length ? null : !stores && counts.food === 0 && counts.stores > 0 && (
+              <button type="button" onClick={() => { haptics.selection(); setStores(true); setQ(''); }} className="mt-4 min-h-12 rounded-full bg-gold-primary px-6 font-display text-sm font-extrabold text-background touch-manipulation active:scale-95">
+                Ver {counts.stores} {counts.stores === 1 ? 'tienda' : 'tiendas'}
+              </button>
+            )}
           </div>
         )}
 

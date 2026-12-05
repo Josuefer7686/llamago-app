@@ -8,7 +8,7 @@ import { setPendingRestaurant, trackClick } from '@/services/adClient';
 import { SeenTracker, SponsoredTag, sponsored } from '@/components/delivery/Ads';
 import { Photo } from '@/components/delivery/ui';
 import { UniversalSearch } from './UniversalSearch';
-import { roadKm, type MenuItem, type Restaurant } from '@/lib/delivery';
+import { isStore, roadKm, type MenuItem, type Restaurant } from '@/lib/delivery';
 import type { DestinationOption } from '@/services/mockData';
 import { useSurge } from '@/hooks/useSurge';
 import { useRegion } from '@/hooks/useRegion';
@@ -60,10 +60,14 @@ export function HomeDashboard({ onTaxi, onTerminal, onPickOnMap }: Props) {
     return () => clearInterval(t);
   }, [slides]);
 
-  const nearby = useMemo(() => {
-    const list = restaurants.filter((r) => r.active !== false && r.open);
-    if (here) list.sort((a, b) => roadKm(here, a) - roadKm(here, b));
-    return list.slice(0, 6);
+  // Restaurantes y tiendas van en bloques separados, cada uno con su nombre
+  const nearbyBy = useMemo(() => {
+    const all = restaurants.filter((r) => r.active !== false && r.open);
+    if (here) all.sort((a, b) => roadKm(here, a) - roadKm(here, b));
+    return [
+      { key: 'food', title: 'Restaurantes cercanos', list: all.filter((r) => !isStore(r)).slice(0, 6) },
+      { key: 'stores', title: 'Tiendas cercanas', list: all.filter((r) => isStore(r)).slice(0, 6) },
+    ].filter((g) => g.list.length > 0);
   }, [restaurants, here]);
 
   const services = [
@@ -151,14 +155,14 @@ export function HomeDashboard({ onTaxi, onTerminal, onPickOnMap }: Props) {
           )}
         </section>
 
-        {nearby.length > 0 && (
-          <section aria-label="Restaurantes cercanos">
+        {nearbyBy.map((g) => (
+          <section key={g.key} aria-label={g.title}>
             <div className="mb-2.5 flex items-baseline justify-between">
-              <h2 className="font-display text-xl font-extrabold tracking-tight">Restaurantes cercanos</h2>
+              <h2 className="font-display text-xl font-extrabold tracking-tight">{g.title}</h2>
               <button type="button" onClick={() => { haptics.selection(); setActiveTab('DELIVERY'); }} className="flex min-h-10 items-center gap-1 text-sm font-bold text-gold-primary touch-manipulation">Ver todos <ArrowRight className="h-4 w-4" aria-hidden /></button>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              {nearby.map((r) => (
+              {g.list.map((r) => (
                 <button key={r.id} type="button" onClick={() => openPlace(r.id)} className={`overflow-hidden rounded-2xl border border-white/10 bg-surface text-left ${press}`}>
                   <Photo src={r.coverUrl} className="h-24 w-full" />
                   <div className="p-3">
@@ -173,7 +177,7 @@ export function HomeDashboard({ onTaxi, onTerminal, onPickOnMap }: Props) {
               ))}
             </div>
           </section>
-        )}
+        ))}
 
         <button type="button" onClick={() => { haptics.selection(); setActiveTab('DELIVERY'); }} className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border border-gold-primary/25 bg-gold-primary/[0.07] p-3 text-left ${press}`}>
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-primary/20 text-gold-primary"><Tag className="h-5 w-5" aria-hidden /></span>
