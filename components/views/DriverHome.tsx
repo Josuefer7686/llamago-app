@@ -562,7 +562,14 @@ export const DriverHome = () => {
     await apiService.undoTripStart(activeTrip.id);
   };
 
-  const handleStartPassengerTrip = async () => {
+  // Aviso si toca «Iniciar viaje» lejos del pasajero (error típico: iniciar al aceptar y la app pasa a mostrar el destino).
+  const [farStartM, setFarStartM] = useState<number | null>(null);
+  const handleStartPassengerTrip = async (confirmed = false) => {
+    if (!confirmed && activeTrip?.pickup && currentLocation && activeTrip.serviceType !== 'REMOLCADA') {
+      const d = calculateDistanceMeters(currentLocation.lat, currentLocation.lng, activeTrip.pickup.lat, activeTrip.pickup.lng);
+      if (Number.isFinite(d) && d > 300) { haptics.heavy(); setFarStartM(Math.round(d)); return; }
+    }
+    setFarStartM(null);
     haptics.impact();
     setDriverState('TRIP_STARTED');
     if (activeTrip?.id) {
@@ -1069,6 +1076,17 @@ export const DriverHome = () => {
                 <Navigation className="h-[18px] w-[18px]" aria-hidden /> Navegar al pasajero
               </button>
 
+              {farStartM !== null && (
+                <div role="alert" className="space-y-2 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-3">
+                  <p className="text-sm font-bold text-amber-200">⚠️ Todavía estás lejos del pasajero ({farStartM >= 1000 ? `${(farStartM / 1000).toFixed(1).replace('.', ',')} km` : `${farStartM} m`})</p>
+                  <p className="text-xs text-amber-100/80">Si inicias ahora, la app te mostrará el destino y no al pasajero. Inicia el viaje cuando ya lo tengas contigo.</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => setFarStartM(null)} className="min-h-11 rounded-xl bg-gold-primary text-sm font-black text-background active:scale-95">Aún no lo recojo</button>
+                    <button type="button" onClick={() => void handleStartPassengerTrip(true)} className="min-h-11 rounded-xl border border-white/20 text-sm font-bold text-white active:scale-95">Ya lo recogí</button>
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3">
                 <button
                   onClick={() => setActiveTab('MESSAGES')}
@@ -1079,7 +1097,7 @@ export const DriverHome = () => {
                 </button>
 
                 <button
-                  onClick={handleStartPassengerTrip}
+                  onClick={() => void handleStartPassengerTrip()}
                   className="py-3 bg-gold-primary hover:bg-gold-light text-background rounded-xl font-bold text-xs flex items-center justify-center gap-1 shadow-lg shadow-gold-primary/20 transition active:scale-95"
                 >
                   <span>{activeTrip.serviceType === 'REMOLCADA' ? 'Iniciar Auxilio' : 'Iniciar Viaje'}</span>
