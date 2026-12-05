@@ -36,17 +36,39 @@ async function register(): Promise<boolean> {
 
 export const pushPermission = (): NotificationPermission | 'unsupported' => (supported() ? Notification.permission : 'unsupported');
 
-/** Pide permiso (si falta) y registra este teléfono. Llamar desde un toque del usuario. */
-export async function enablePush(): Promise<boolean> {
+export type PushEnableResult = {
+  ok: boolean;
+  reason: 'granted' | 'denied' | 'ios_browser' | 'unsupported' | 'failed';
+};
+
+const isIosBrowser = () => {
+  if (typeof window === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = (navigator as any).standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
+  return ios && !standalone;
+};
+
+/** Pide permiso (si falta), registra este teléfono y devuelve el motivo exacto si no se pudo. */
+export async function enablePushDetailed(): Promise<PushEnableResult> {
   try {
-    if (!supported()) return false;
+    if (isIosBrowser()) return { ok: false, reason: 'ios_browser' };
+    if (!supported()) return { ok: false, reason: 'unsupported' };
+    if (Notification.permission === 'denied') return { ok: false, reason: 'denied' };
     if (Notification.permission === 'default') await Notification.requestPermission();
-    if (Notification.permission !== 'granted') return false;
-    return await register();
+    if (Notification.permission !== 'granted') return { ok: false, reason: 'denied' };
+    const ok = await register();
+    return ok ? { ok: true, reason: 'granted' } : { ok: false, reason: 'failed' };
   } catch (e) {
     console.warn('Push: no se pudo activar', e);
-    return false;
+    return { ok: false, reason: 'failed' };
   }
+}
+
+/** Pide permiso (si falta) y registra este teléfono. Llamar desde un toque del usuario. */
+export async function enablePush(): Promise<boolean> {
+  const res = await enablePushDetailed();
+  return res.ok;
 }
 
 /** Si ya hay permiso, vuelve a registrar el teléfono (por si cambió la llave o se renovó). */

@@ -24,6 +24,8 @@ import {
 export const MIN_RIDE_OFFER = 5;
 export const MAX_RIDE_OFFER = 200;
 export const DRIVER_PRESENCE_TTL_MS = 2 * 60 * 1000;
+/** Turno máximo de un conductor conectado en segundo plano (con avisos push activados). */
+export const DRIVER_SHIFT_TTL_MS = 8 * 60 * 60 * 1000;
 /** Cada cuánto un conductor en línea avisa que sigue ahí. */
 export const DRIVER_HEARTBEAT_MS = 30 * 1000;
 
@@ -753,7 +755,8 @@ export const apiService = {
     trips: number = 0,
     avatar: string = '',
     vehicleType: VehicleType = 'MOTOTAXI',
-    autoClass: 'STANDARD' | 'COMFORT' | 'PREMIUM' = 'STANDARD'
+    autoClass: 'STANDARD' | 'COMFORT' | 'PREMIUM' = 'STANDARD',
+    backgroundPush: boolean = false
   ) {
     let realName = driverName;
     let realPhone = phone;
@@ -825,6 +828,8 @@ export const apiService = {
         if (isOnline) {
           await setDoc(driverDocRef, {
             ...driverData,
+            backgroundPush: Boolean(backgroundPush),
+            connectedAtMs: Date.now(),
             lastActive: serverTimestamp(),
           });
         } else {
@@ -894,12 +899,14 @@ export const apiService = {
           (snapshot) => {
             const nowMs = Date.now();
             const firestoreDrivers = snapshot.docs.filter((docSnap) => {
-              // Un conductor "conectado" sin señal reciente (app cerrada, sin internet,
-              // celular apagado) NO debe aparecerle al pasajero.
+              // Un conductor sin señal reciente NO aparece, salvo que esté conectado
+              // en segundo plano con avisos push activados (turno de hasta 8 h).
               if (docSnap.metadata.hasPendingWrites) return true;
-              const last = docSnap.data().lastActive;
-              const lastMs = typeof last?.toMillis === 'function' ? last.toMillis() : 0;
-              return lastMs > 0 && nowMs - lastMs <= DRIVER_PRESENCE_TTL_MS;
+              const d = docSnap.data();
+              const last = d.lastActive;
+              const lastMs = typeof last?.toMillis === 'function' ? last.toMillis() : (Number(d.connectedAtMs) || 0);
+              const ttl = d.backgroundPush === true ? DRIVER_SHIFT_TTL_MS : DRIVER_PRESENCE_TTL_MS;
+              return lastMs > 0 && nowMs - lastMs <= ttl;
             }).map((docSnap) => {
               const data = docSnap.data();
               return {

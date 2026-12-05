@@ -6,6 +6,8 @@ import { regionAt } from './regions';
 import { driverUids, sendPush } from './push';
 
 const PRESENCE_MS = 2 * 60 * 1000;
+/** Turno máximo para un conductor conectado en segundo plano (con avisos push activados). */
+const SHIFT_MS = 8 * 60 * 60 * 1000;
 const snippet = (t: unknown) => String(t || '').replace(/\s+/g, ' ').slice(0, 80);
 
 /**
@@ -29,8 +31,9 @@ export async function pushRideWave(db: Firestore, rideId: string, ride: Record<s
   const onlineIds = new Set<string>();
   for (const d of online.docs) {
     const x = d.data();
-    const last = typeof x.lastActive?.toMillis === 'function' ? x.lastActive.toMillis() : 0;
-    if (!last || now - last > PRESENCE_MS) continue;
+    const last = typeof x.lastActive?.toMillis === 'function' ? x.lastActive.toMillis() : (Number(x.connectedAtMs) || 0);
+    const maxAge = x.backgroundPush === true ? SHIFT_MS : PRESENCE_MS;
+    if (!last || now - last > maxAge) continue;
     onlineIds.add(d.id);
     if (d.id === ride.passengerId || already.has(d.id) || !canServe(x.vehicleType, ride.serviceType) || !classAllows(x.autoClass, ride.tier)) continue;
     const loc = x.currentLocation;
@@ -47,7 +50,7 @@ export async function pushRideWave(db: Firestore, rideId: string, ride: Record<s
     const tier = Number.isFinite(km) ? tierFor(km) : 'normal';
     const title = tier === 'golden' ? `⚡ ¡Pasajero a ${fmtDist(km)}!` : Number.isFinite(km) ? `🛵 Viaje a ${fmtDist(km)} de ti` : '🛵 Nuevo viaje';
     const body = `${price}${dest}${Number.isFinite(km) ? ` · llegas en ~${etaMin(km)} min` : ''}`;
-    return sendPush([uid], { title, body, tag: `ride-${rideId}`, urgent: true }).catch(() => 0);
+    return sendPush([uid], { title, body, url: `/?openRide=${encodeURIComponent(rideId)}`, tag: `ride-${rideId}`, urgent: true }).catch(() => 0);
   }));
   let sent = counts.reduce((a, b) => a + b, 0);
   const notified = near.map((n) => n.uid);
@@ -58,7 +61,7 @@ export async function pushRideWave(db: Firestore, rideId: string, ride: Record<s
     const vehicle = ride.serviceType === 'REMOLCADA' ? 'MOTOTAXI' : ride.serviceType;
     const offline = (await driverUids(vehicle)).filter((u) => u !== ride.passengerId && !already.has(u) && !onlineIds.has(u));
     if (offline.length) {
-      sent += await sendPush(offline, { title: '🛵 Un pasajero espera viaje', body: `${price}${dest} · conéctate para tomarlo`, tag: `ride-${rideId}`, urgent: true });
+      sent += await sendPush(offline, { title: '🛵 Un pasajero espera viaje', body: `${price}${dest} · conéctate para tomarlo`, url: `/?openRide=${encodeURIComponent(rideId)}`, tag: `ride-${rideId}`, urgent: true });
       notified.push(...offline);
     }
   }

@@ -1,12 +1,12 @@
 'use client';
 
 import { regionAt } from '@/lib/regions';
-import { enablePush } from '@/services/pushClient';
+import { enablePushDetailed, pushPermission, syncPush, type PushEnableResult } from '@/services/pushClient';
 import { useState, useEffect, useRef } from 'react';
 import { useAppStore, LocationPoint } from '@/store/useAppStore';
 import { MapView } from '@/components/map/MapView';
 import { 
-  Power, Navigation, MapPin, MessageSquare, Check, X, Clock, DollarSign, User, Bike, ChevronRight, AlertCircle, QrCode, Sparkles, Wrench, AlertTriangle, TrendingUp, TrendingDown, Gift 
+  Power, Navigation, MapPin, MessageSquare, Check, X, Clock, DollarSign, User, Bike, ChevronRight, AlertCircle, QrCode, Sparkles, Wrench, AlertTriangle, TrendingUp, TrendingDown, Gift, Bell, BellOff 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { haptics } from '@/utils/haptics';
@@ -36,12 +36,20 @@ export const DriverHome = () => {
   const { 
     user, currentLocation, setCurrentLocation,
     driverState, setDriverState, 
+    driverOnlineWanted, driverOnlineSince, setDriverOnlineWanted,
     pendingRequest, setPendingRequest,
     activeTrip, setActiveTrip,
     setActiveTab, addTripToHistory, preferences,
     setHasCompletedDriverTutorial, topUpWallet, deductWalletCommission,
     decrementFreeTrips, triggerMapRecenter
   } = useAppStore();
+
+  const [bgPushState, setBgPushState] = useState<'unknown' | PushEnableResult['reason']>(() => {
+    const p = pushPermission();
+    return p === 'granted' ? 'granted' : p === 'denied' ? 'denied' : p === 'unsupported' ? 'unsupported' : 'unknown';
+  });
+  const [enablingBgPush, setEnablingBgPush] = useState(false);
+  const autoResumedRef = useRef(false);
 
   const [countdown, setCountdown] = useState(15);
   const [showTutorial, setShowTutorial] = useState<boolean>(() => {
@@ -173,7 +181,6 @@ export const DriverHome = () => {
   };
 
   const toggleOnline = async () => {
-    void enablePush(); // pide permiso de avisos la primera vez para recibir viajes con la app cerrada
     haptics.impact();
     const nextOnlineState = !isOnline;
 
@@ -189,23 +196,104 @@ export const DriverHome = () => {
       // Limpiar estados residuales previos para recibir solicitudes limpias
       setActiveTrip(null);
       setPendingRequest(null);
+      setDriverOnlineWanted(true);
       setDriverState('ONLINE');
 
-      const loc = await getAccurateLocation();
+      // Pedir permiso de avisos push para que siga conectado incluso al cerrar la app
+      const [pushRes, loc] = await Promise.all([
+        enablePushDetailed(),
+        getAccurateLocation(),
+      ]);
+      setBgPushState(pushRes.reason);
+
       const currentVehicleType: VehicleType = user?.vehicleType || 'MOTOTAXI';
       await apiService.setDriverOnlineStatus(
-        driverId, driverName, driverPhone, motorcycle, plate, rating, loc, true, 0, 0, trips, avatar, currentVehicleType, useAppStore.getState().autoClass
+        driverId, driverName, driverPhone, motorcycle, plate, rating, loc, true, 0, 0, trips, avatar, currentVehicleType, useAppStore.getState().autoClass, pushRes.ok
       );
     } else {
+      setDriverOnlineWanted(false);
       setDriverState('OFFLINE');
       setPendingRequest(null);
       const loc = currentLocation || { lat: -11.0061, lng: -66.0747, name: 'Riberalta Centro' };
       const currentVehicleType: VehicleType = user?.vehicleType || 'MOTOTAXI';
       await apiService.setDriverOnlineStatus(
-        driverId, driverName, driverPhone, motorcycle, plate, rating, loc, false, 0, 0, trips, avatar, currentVehicleType
+        driverId, driverName, driverPhone, motorcycle, plate, rating, loc, false, 0, 0, trips, avatar, currentVehicleType, useAppStore.getState().autoClass, false
       );
     }
   };
+
+  // Botón directo para activar notificaciones en segundo plano si el conductor no las aceptó antes
+  const handleEnableBgPush = async () => {
+    if (enablingBgPush) return;
+    setEnablingBgPush(true);
+    haptics.selection();
+    try {
+      const res = await enablePushDetailed();
+      setBgPushState(res.reason);
+      if (res.ok && isOnline) {
+        const loc = await getAccurateLocation();
+        const currentVehicleType: VehicleType = user?.vehicleType || 'MOTOTAXI';
+        await apiService.setDriverOnlineStatus(
+          driverId, driverName, driverPhone, motorcycle, plate, rating, loc, true, 0, 0, trips, avatar, currentVehicleType, useAppStore.getState().autoClass, true
+        );
+      }
+    } finally {
+      setEnablingBgPush(false);
+    }
+  };
+
+  // Reconexión automática al volver a abrir la app (o al tocar una notificación push con la app cerrada)
+  useEffect(() => {
+    if (autoResumedRef.current || !driverId || user?.role !== 'DRIVER') return;
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('openRide')) {
+        params.delete('openRide');
+        const rest = params.toString();
+        window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
+      }
+    }
+    const withinShift = !driverOnlineSince || (Date.now() - driverOnlineSince) < 12 * 60 * 60 * 1000;
+    if (!driverOnlineWanted || !withinShift) {
+      if (driverOnlineWanted && !withinShift) setDriverOnlineWanted(false);
+      return;
+    }
+    if (walletBalance <= 0 && freeTrips <= 0) {
+      setDriverOnlineWanted(false);
+      return;
+    }
+    autoResumedRef.current = true;
+    if (driverState === 'OFFLINE') setDriverState('ONLINE');
+    void (async () => {
+      await syncPush();
+      const pushOk = pushPermission() === 'granted';
+      setBgPushState(pushOk ? 'granted' : pushPermission() === 'denied' ? 'denied' : 'unknown');
+      const loc = await getAccurateLocation();
+      const currentVehicleType: VehicleType = user?.vehicleType || 'MOTOTAXI';
+      await apiService.setDriverOnlineStatus(
+        driverId, driverName, driverPhone, motorcycle, plate, rating, loc, true, 0, 0, trips, avatar, currentVehicleType, useAppStore.getState().autoClass, pushOk
+      );
+    })();
+  }, [driverId, user?.role, driverOnlineWanted, driverOnlineSince, walletBalance, freeTrips, driverState, setDriverState, setDriverOnlineWanted]);
+
+  // Mantener pantalla encendida (WakeLock) mientras el conductor está conectado con la app abierta
+  useEffect(() => {
+    if (!isOnline || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+    let lock: any = null;
+    let dead = false;
+    const acquire = async () => {
+      if (dead || document.hidden) return;
+      try { lock = await (navigator as any).wakeLock.request('screen'); } catch { /* navegador sin soporte o batería baja */ }
+    };
+    void acquire();
+    const onVis = () => { if (!document.hidden) void acquire(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      dead = true;
+      document.removeEventListener('visibilitychange', onVis);
+      try { lock?.release?.(); } catch { /* ok */ }
+    };
+  }, [isOnline]);
 
   // 1. Real GPS Location Tracker when ONLINE with Maximum Accuracy (100% Real GPS, No Simulation)
   useEffect(() => {
@@ -252,18 +340,27 @@ export const DriverHome = () => {
   }, [isOnline, driverId, setCurrentLocation]);
 
   // Latido de presencia: mientras está en línea avisa cada 30 s que sigue conectado,
-  // aunque no se mueva. Sin latido, el servidor y el mapa lo dan por desconectado.
+  // incluso mientras el navegador permita temporizadores en segundo plano; al volver al frente
+  // refresca de inmediato su ubicación y presencia.
   useEffect(() => {
     if (!isOnline || !driverId) return;
     const beat = () => {
-      if (!document.hidden) apiService.touchDriverPresence(driverId);
+      apiService.touchDriverPresence(driverId);
+    };
+    const onVisible = () => {
+      if (!document.hidden) {
+        apiService.touchDriverPresence(driverId);
+        void getAccurateLocation().then((loc) => {
+          apiService.updateDriverLocation(driverId, loc, 0, 0);
+        });
+      }
     };
     beat();
     const t = setInterval(beat, DRIVER_HEARTBEAT_MS);
-    document.addEventListener('visibilitychange', beat);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearInterval(t);
-      document.removeEventListener('visibilitychange', beat);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [isOnline, driverId]);
 
@@ -655,11 +752,17 @@ export const DriverHome = () => {
 
       // If new balance will be 0 or less, notify driver
       if (walletBalance - 1.0 <= 0) {
+        setDriverOnlineWanted(false);
         setDriverState('OFFLINE');
         setLowBalanceBanner(true);
         setShowQrModal(true);
         setActiveTrip(null);
         setPendingRequest(null);
+        const loc = currentLocation || { lat: -11.0061, lng: -66.0747, name: 'Riberalta Centro' };
+        const currentVehicleType: VehicleType = user?.vehicleType || 'MOTOTAXI';
+        void apiService.setDriverOnlineStatus(
+          driverId, driverName, driverPhone, motorcycle, plate, rating, loc, false, 0, 0, trips, avatar, currentVehicleType, useAppStore.getState().autoClass, false
+        );
         return;
       }
     }
@@ -836,6 +939,38 @@ export const DriverHome = () => {
                   <p className="text-xs text-text-secondary">Conectado y listo para recibir pasajeros.</p>
                 </div>
               </div>
+
+              {/* Estado de conexión en segundo plano (avisos push con la app cerrada) */}
+              {bgPushState === 'granted' ? (
+                <div className="flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] font-semibold text-emerald-300">
+                  <Bell className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                  <span>Activo en segundo plano · Puedes salir o cerrar la app, te avisaremos al instante si entra un viaje.</span>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-amber-400/35 bg-amber-500/10 p-3 space-y-2">
+                  <div className="flex items-start gap-2 text-[11px] text-amber-200 leading-snug">
+                    <BellOff className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+                    <span>
+                      {bgPushState === 'ios_browser'
+                        ? 'En iPhone, toca Compartir → «Agregar a inicio» y abre LlamaGO desde ahí para recibir viajes con la app cerrada.'
+                        : bgPushState === 'denied'
+                        ? 'Las notificaciones están bloqueadas. Actívalas en los ajustes de tu navegador para seguir conectado con la app cerrada.'
+                        : 'Activa los avisos para seguir conectado y recibir viajes aunque cierres la app o uses WhatsApp.'}
+                    </span>
+                  </div>
+                  {bgPushState !== 'ios_browser' && bgPushState !== 'denied' && bgPushState !== 'unsupported' && (
+                    <button
+                      type="button"
+                      onClick={handleEnableBgPush}
+                      disabled={enablingBgPush}
+                      className="w-full py-2 rounded-xl bg-gold-primary hover:bg-gold-light text-background text-xs font-black transition active:scale-95 disabled:opacity-60"
+                    >
+                      {enablingBgPush ? 'Activando…' : 'Activar avisos en segundo plano'}
+                    </button>
+                  )}
+                </div>
+              )}
+
               <HuntCard here={currentLocation ? { lat: currentLocation.lat, lng: currentLocation.lng } : null} />
             </motion.div>
           )}

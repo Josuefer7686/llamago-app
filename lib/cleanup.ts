@@ -11,6 +11,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 const ACTIVE_RIDE_STATUSES = ['SEARCHING_DRIVER', 'NEGOTIATING', 'GOING_TO_PASSENGER', 'TRIP_STARTED', 'IN_PROGRESS'];
 /** Conductor sin señal por más de esto: se desconecta (los pasajeros ya lo ocultan a los 2 min). */
 export const PRESENCE_TTL_MS = 5 * 60 * 1000;
+/** Conductor conectado en segundo plano (con push): se mantiene conectado hasta 8 h (un turno). */
+export const BACKGROUND_SHIFT_TTL_MS = 8 * 60 * 60 * 1000;
 /** Pedido activo sin movimiento por más de esto: se considera abandonado. */
 export const STALE_RIDE_MS = 3 * 60 * 60 * 1000;
 /** Pedido que sigue "buscando conductor" por más de esto: se cierra su copia rápida. */
@@ -52,8 +54,10 @@ export async function runCleanup(db: Firestore): Promise<CleanupResult> {
   let offlineDrivers = 0;
   const drivers = await db.collection('online_drivers').get();
   for (const d of drivers.docs) {
-    const last = toMs(d.data().lastActive);
-    if (!last || now - last > PRESENCE_TTL_MS) {
+    const data = d.data();
+    const last = toMs(data.lastActive) || toMs(data.connectedAtMs);
+    const ttl = data.backgroundPush === true ? BACKGROUND_SHIFT_TTL_MS : PRESENCE_TTL_MS;
+    if (!last || now - last > ttl) {
       batch.delete(d.ref);
       pending++;
       offlineDrivers++;

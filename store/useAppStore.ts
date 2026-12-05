@@ -252,6 +252,10 @@ interface AppState {
   // Driver Ride Flow
   driverState: DriverRideState;
   setDriverState: (state: DriverRideState) => void;
+  /** True cuando el conductor tocó "Conectarme" y no tocó "Desconectar" (sobrevive al cierre de la app) */
+  driverOnlineWanted: boolean;
+  driverOnlineSince: number | null;
+  setDriverOnlineWanted: (wanted: boolean) => void;
   pendingRequest: ActiveTripInfo | null;
   setPendingRequest: (req: ActiveTripInfo | null) => void;
 
@@ -341,6 +345,7 @@ export const useAppStore = create<AppState>()(
       resetNotice: false,
       forceReset: () => set({
         user: null, role: null, currentView: 'LOGIN', passengerState: 'IDLE', driverState: 'OFFLINE',
+        driverOnlineWanted: false, driverOnlineSince: null,
         activeTrip: null, assignedDriver: null, selectedDriverId: null, chatMessages: [],
         tripsHistory: [], hiddenChatIds: [], walletNotifications: [], pendingRecharge: null, resetNotice: true,
       }),
@@ -351,6 +356,8 @@ export const useAppStore = create<AppState>()(
         currentView: 'LOGIN', 
         passengerState: 'IDLE', 
         driverState: 'OFFLINE',
+        driverOnlineWanted: false,
+        driverOnlineSince: null,
         activeTrip: null,
         assignedDriver: null,
         selectedDriverId: null,
@@ -424,6 +431,9 @@ export const useAppStore = create<AppState>()(
 
       driverState: 'OFFLINE',
       setDriverState: (dState) => set({ driverState: dState }),
+      driverOnlineWanted: false,
+      driverOnlineSince: null,
+      setDriverOnlineWanted: (wanted) => set({ driverOnlineWanted: wanted, driverOnlineSince: wanted ? Date.now() : null }),
       pendingRequest: null,
       setPendingRequest: (req) => set({ pendingRequest: req }),
 
@@ -523,6 +533,8 @@ export const useAppStore = create<AppState>()(
         currentView: state.user ? (state.currentView === 'SPLASH' ? 'MAIN_APP' : state.currentView) : state.currentView,
         regionId: state.regionId,
         autoClass: state.autoClass,
+        driverOnlineWanted: state.driverOnlineWanted,
+        driverOnlineSince: state.driverOnlineSince,
         preferences: state.preferences,
         tripsHistory: state.tripsHistory,
         hiddenChatIds: state.hiddenChatIds,

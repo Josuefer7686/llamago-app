@@ -1,4 +1,4 @@
-const CACHE_NAME = 'llamago-v4.47';
+const CACHE_NAME = 'llamago-v4.48';
 const ASSETS_TO_CACHE = [
   '/',
   '/manifest.json',
@@ -154,8 +154,10 @@ self.addEventListener('push', (event) => {
       badge: data.badge || '/icon-192.png',
       tag: data.tag || 'llamago',
       renotify: true,
-      vibrate: data.urgent ? [200, 100, 200, 100, 400] : [120, 60, 120],
+      silent: false,
+      vibrate: data.urgent ? [300, 100, 300, 100, 500, 100, 300] : [120, 60, 120],
       requireInteraction: !!data.urgent,
+      actions: data.urgent ? [{ action: 'open', title: 'Ver ahora' }] : undefined,
       data: { url: data.url || '/' },
     });
   })());

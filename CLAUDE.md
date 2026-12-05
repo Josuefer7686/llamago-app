@@ -313,7 +313,7 @@ Colecciones de viajes interprovinciales y paquetería entre Riberalta y Guayaram
 
 ## 4b. CICLO DE VIDA DE LOS DATOS (evita datos "activos" fantasma)
 
-- **Presencia de conductores:** `online_drivers/{id}.lastActive` se renueva con cada movimiento GPS y con un **latido cada 30 s** (`DriverHome` → `apiService.touchDriverPresence`). El mapa del pasajero **oculta** a quien lleve más de 2 min sin señal (`DRIVER_PRESENCE_TTL_MS`); el servidor borra a los de más de 5 min.
+- **Presencia de conductores:** `online_drivers/{id}.lastActive` se renueva con cada movimiento GPS y con un **latido cada 30 s** (`DriverHome` → `apiService.touchDriverPresence`). Si el conductor tiene avisos push activados (`backgroundPush: true`), su turno conectado se mantiene vivo en segundo plano y con la app cerrada hasta **8 horas** (`DRIVER_SHIFT_TTL_MS` / `BACKGROUND_SHIFT_TTL_MS`), recibiendo oleadas de viaje por push y reconectando automáticamente en `ONLINE` al reabrir (`driverOnlineWanted` en `useAppStore`). Sin avisos push, el mapa del pasajero lo oculta tras 2 min (`DRIVER_PRESENCE_TTL_MS`) y el servidor lo limpia tras 5 min.
 - **Viajes:** al **cancelar**, el viaje queda como `CANCELLED` (con su chat) y se borra su copia de `active_requests`. Al **completar**, se actualiza `rides`, se escribe `trips_history` y se borra la copia de `active_requests`. Los pedidos activos sin movimiento por 3 h se marcan `CANCELLED` con `expired: true`.
 - **Limpieza automática:** [`lib/cleanup.ts`](lib/cleanup.ts) (`runCleanup`) corre a diario (cron) y a pedido con el botón **Limpiar datos viejos** del panel. Nunca borra usuarios, historial, mensajes ni dinero.
 - **Mantenimiento manual:** `node scripts/db-maintenance.mjs counts | backup | wipe --yes <colecciones> | reset-all --yes | reset-counters --yes`. `reset-all` borra TODO (usuarios y cuentas de Firebase Auth incluidas, menos `system_config`) con respaldo previo; después sube `DATA_EPOCH` en `lib/appVersion.ts` para que los teléfonos cierren sesión y muestren el aviso de reinicio. `wipe` hace respaldo previo en `backups/` (ignorada por git) y nunca borra `users`.
@@ -426,6 +426,6 @@ curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
 - **Riesgos que quedan (aceptados por ahora):** la comisión por viaje y las calificaciones se escriben desde el cliente (un conductor tramposo podría no descontarse la comisión o un pasajero manipular una calificación). Para blindarlo hay que moverlos a rutas de servidor.
 - Nunca subas tokens, claves ni `.env*` al repositorio. Si se filtra un token, revócalo en @BotFather (`/revoke`).
 
-- **Versión actual: 3.0** (`lib/appVersion.ts`: `APP_VERSION`, `DATA_EPOCH = 3`; SW `llamago-v4.47`). Al abrir la app, si la cuenta guardada ya no existe en Firebase se cierra la sesión con el aviso de reinicio.
+- **Versión actual: 3.0** (`lib/appVersion.ts`: `APP_VERSION`, `DATA_EPOCH = 4`; SW `llamago-v4.48`). Al abrir la app, si la cuenta guardada ya no existe en Firebase se cierra la sesión con el aviso de reinicio.
 
 - **Marca LlamaGO:** proyecto de Firebase `llamago-bo` (Firestore en São Paulo, Auth con Google y correo/contraseña), correo interno del login por teléfono `@llamago.bo`, clave local de sesión `llamago-session-v1`, dominio `llamago.vercel.app`. El logo de `public/` es provisional (texto + pin) hasta tener el definitivo.
