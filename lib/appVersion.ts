@@ -11,4 +11,4 @@ export const DATA_EPOCH = 4;
  * Modo mantenimiento: si es true, TODOS (pasajeros y conductores) ven un aviso a pantalla completa
  * y no pueden usar la app. Para apagarlo: ponlo en false y haz push.
  */
-export const MAINTENANCE = true;
+export const MAINTENANCE = false;
