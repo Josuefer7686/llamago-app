@@ -1,23 +1,12 @@
 /**
- * REPARTO POR OLEADAS: una solicitud nueva le llega primero a los conductores más cercanos
- * y el círculo se agranda con los segundos, hasta llegar a todos.
- *
- *   0–20 s  → conductores a ≤ 1,2 km      ("oleada 1": los de al lado)
- *   20–40 s → ≤ 2,5 km
- *   40–60 s → ≤ 4 km
- *   60 s +  → todos
- *
- * Lo calcula cada teléfono de conductor con su propia ubicación (no hace falta servidor) y el servidor
- * usa la misma regla para mandar los avisos al celular. Así nadie de lejos le gana el viaje al de al lado,
- * y si el de al lado no lo toma, igual le llega a los demás.
+ * REPARTO INMEDIATO GLOBAL: apenas el pasajero pide un viaje, la solicitud llega AL INSTANTE
+ * (0 segundos) a TODOS los conductores conectados de ese tipo de vehículo en la ciudad,
+ * sin importar si están cerca o lejos.
  */
 import { distanceKm } from './delivery';
 
 export interface Wave { untilSec: number; radiusKm: number }
 export const WAVES: Wave[] = [
-  { untilSec: 20, radiusKm: 1.2 },
-  { untilSec: 40, radiusKm: 2.5 },
-  { untilSec: 60, radiusKm: 4 },
   { untilSec: Infinity, radiusKm: Infinity },
 ];
 
@@ -46,7 +35,7 @@ export const etaMin = (km: number) => Math.max(1, Math.round(((km * 1.3) / CITY_
  * los autos de esa categoría (el conductor la elige en su perfil).
  */
 export type AutoClass = 'STANDARD' | 'COMFORT' | 'PREMIUM';
-export const ECO_DELAY_SEC = 40;
+export const ECO_DELAY_SEC = 0;
 export const FAST_SPEEDUP = 1.8;
 export const effectiveAgeMs = (ageMs: number, tier?: string | null) =>
   tier === 'ECO' ? ageMs - ECO_DELAY_SEC * 1000 : tier === 'FAST' ? ageMs * FAST_SPEEDUP : ageMs;

@@ -26,7 +26,7 @@ export function WaveStatus({ createdAtMs }: { createdAtMs?: number }) {
         ))}
       </div>
       <p className="mt-1.5 text-xs text-text-secondary">
-        {last ? 'Primero les avisamos a los más cercanos; ahora ya le llega a todos.' : `Primero los más cercanos, así llegan más rápido.${next && w.nextInSec != null ? ` En ${w.nextInSec} s ampliamos a ${Number.isFinite(next.radiusKm) ? km(next.radiusKm) : 'todos'}.` : ''}`}
+        {last ? 'Tu solicitud ya les llegó a todos los conductores disponibles de este vehículo.' : `Primero los más cercanos, así llegan más rápido.${next && w.nextInSec != null ? ` En ${w.nextInSec} s ampliamos a ${Number.isFinite(next.radiusKm) ? km(next.radiusKm) : 'todos'}.` : ''}`}
       </p>
     </div>
   );
