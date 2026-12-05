@@ -67,7 +67,7 @@ function MainAppInner() {
   }, []);
 
   // Auto-request real GPS location as soon as MainAppView loads
-  const { isRequesting, locationError, showPermissionModal, requestLocation } = useAutoLocation();
+  const { isRequesting, locationError, locationErrorCode, showPermissionModal, requestLocation, closePermissionModal } = useAutoLocation();
 
   const rideId = activeTrip?.id;
 
@@ -150,6 +150,8 @@ function MainAppInner() {
         onRequestPermission={requestLocation}
         isRequesting={isRequesting}
         errorMsg={locationError}
+        errorCode={locationErrorCode}
+        onSkip={closePermissionModal}
       />
 
       <div className="flex-1 w-full relative overflow-hidden">

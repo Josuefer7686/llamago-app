@@ -10,6 +10,8 @@ interface IosLocationPermissionModalProps {
   onRequestPermission: () => void;
   isRequesting?: boolean;
   errorMsg?: string | null;
+  errorCode?: 'denied' | 'unavailable' | 'timeout' | null;
+  onSkip?: () => void;
 }
 
 export const IosLocationPermissionModal = ({
@@ -17,6 +19,8 @@ export const IosLocationPermissionModal = ({
   onRequestPermission,
   isRequesting = false,
   errorMsg = null,
+  errorCode = null,
+  onSkip,
 }: IosLocationPermissionModalProps) => {
   const [showIpGuide, setShowIpGuide] = useState(false);
   const [copiedFlag, setCopiedFlag] = useState(false);
@@ -59,7 +63,7 @@ export const IosLocationPermissionModal = ({
         <div className="space-y-2">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[10px] font-black uppercase tracking-widest">
             <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
-            <span>Permiso Obligatorio</span>
+            <span>Necesitamos tu ubicación</span>
           </div>
 
           <h3 className="text-xl font-black text-white tracking-tight">
@@ -67,7 +71,7 @@ export const IosLocationPermissionModal = ({
           </h3>
 
           <p className="text-xs text-text-secondary leading-relaxed px-1">
-            LlamaGO necesita conocer tu <strong className="text-white">ubicación GPS exacta</strong> para mostrarte en el mapa y conectarte con el mototaxi más cercano en Riberalta. Sin tu ubicación, la aplicación no puede funcionar.
+            LlamaGO necesita conocer tu <strong className="text-white">ubicación GPS exacta</strong> para mostrarte en el mapa y conectarte con el mototaxi más cercano en Riberalta. Si no puedes activarla ahora, también puedes elegir tu ubicación en el mapa.
           </p>
         </div>
 
@@ -105,49 +109,30 @@ export const IosLocationPermissionModal = ({
             )}
           </button>
 
-          {/* Accordion Toggle for Chrome IP Access Guide */}
-          <div className="border-t border-border-custom pt-3">
-            <button
-              onClick={() => {
-                haptics.selection();
-                setShowIpGuide(!showIpGuide);
-              }}
-              className="w-full text-[11px] font-bold text-gold-light hover:text-white flex items-center justify-center gap-1 transition"
-            >
-              <span>¿Entrando por IP local desde tu celular?</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showIpGuide ? 'rotate-180' : ''}`} />
-            </button>
-
-            {showIpGuide && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                className="mt-3 p-3.5 rounded-2xl bg-surface-2 border border-border-custom text-left text-[11px] space-y-2 text-text-secondary"
-              >
-                <p className="font-bold text-white text-xs">Pasos en Chrome para Android/iOS (IP local):</p>
-                <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
-                  <li>En tu celular abre Chrome y entra a: <code className="text-gold-primary font-mono bg-background px-1 py-0.5 rounded">chrome://flags</code></li>
-                  <li>Busca la opción: <strong className="text-white">Insecure origins treated as secure</strong></li>
-                  <li>Añade la URL completa de tu servidor:</li>
+          {errorCode && (
+            <div className="rounded-2xl bg-surface-2 border border-border-custom p-3.5 text-left text-[12px] leading-relaxed text-text-secondary space-y-1.5">
+              <p className="font-bold text-white text-[13px]">¿Cómo lo arreglo?</p>
+              {errorCode === 'denied' ? (
+                <ol className="list-decimal list-inside space-y-1">
+                  <li>Toca el <strong className="text-white">candado 🔒</strong> (o los tres puntos ⋮) junto a la dirección de la página.</li>
+                  <li>Entra a <strong className="text-white">Permisos</strong> o <strong className="text-white">Configuración del sitio</strong> → <strong className="text-white">Ubicación</strong> y elige <strong className="text-white">Permitir</strong>.</li>
+                  <li>Vuelve y toca <strong className="text-white">PERMITIR UBICACIÓN</strong>.</li>
                 </ol>
+              ) : (
+                <ol className="list-decimal list-inside space-y-1">
+                  <li>Desliza hacia abajo desde la parte de arriba del teléfono y <strong className="text-white">activa «Ubicación» o «GPS»</strong>.</li>
+                  <li>Si estás dentro de una casa o edificio, acércate a una ventana o sal un momento.</li>
+                  <li>Vuelve aquí y toca <strong className="text-white">PERMITIR UBICACIÓN</strong>.</li>
+                </ol>
+              )}
+            </div>
+          )}
 
-                <div className="flex items-center justify-between p-2 rounded-xl bg-background border border-gold-primary/40 font-mono text-[10px] text-gold-primary">
-                  <span className="truncate">{flagText}</span>
-                  <button
-                    onClick={handleCopyFlag}
-                    className="ml-2 p-1 rounded-lg bg-surface border border-border-custom text-white hover:text-gold-primary flex items-center gap-1"
-                  >
-                    {copiedFlag ? <Check className="w-3 h-3 text-gold-primary" /> : <Copy className="w-3 h-3" />}
-                    <span>{copiedFlag ? 'Copiado' : 'Copiar'}</span>
-                  </button>
-                </div>
-
-                <p className="text-[10px] text-text-secondary italic">
-                  Cambia el estado a <strong>Enabled</strong> y dale en <strong>Relaunch / Reiniciar Chrome</strong>. ¡Listo! El GPS funcionará directo.
-                </p>
-              </motion.div>
-            )}
-          </div>
+          {onSkip && errorCode && (
+            <button type="button" onClick={() => { haptics.selection(); onSkip(); }} className="w-full min-h-12 rounded-2xl border border-white/15 text-sm font-bold text-white active:scale-95">
+              Seguir sin GPS (elegiré mi ubicación en el mapa)
+            </button>
+          )}
         </div>
       </motion.div>
     </div>
