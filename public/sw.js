@@ -1,4 +1,4 @@
-const CACHE_NAME = 'llamago-v4.48';
+const CACHE_NAME = 'llamago-v4.49';
 const ASSETS_TO_CACHE = [
   '/',
   '/manifest.json',
@@ -165,11 +165,16 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || '/';
+  const baseUrl = (event.notification.data && event.notification.data.url) || '/';
+  const url = event.action === 'offline' ? '/?goOffline=1' : baseUrl;
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const w of wins) {
-      if ('focus' in w) { await w.focus(); if (url !== '/' && 'navigate' in w) { try { await w.navigate(url); } catch (e) {} } return; }
+      if ('focus' in w) {
+        await w.focus();
+        if (url !== '/' && 'navigate' in w) { try { await w.navigate(url); } catch (e) {} }
+        return;
+      }
     }
     await self.clients.openWindow(url);
   })());

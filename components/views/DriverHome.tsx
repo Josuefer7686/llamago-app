@@ -1,7 +1,7 @@
 'use client';
 
 import { regionAt } from '@/lib/regions';
-import { enablePushDetailed, pushPermission, syncPush, type PushEnableResult } from '@/services/pushClient';
+import { enablePushDetailed, pushPermission, syncPush, showDriverOnlineNotification, clearDriverOnlineNotification, type PushEnableResult } from '@/services/pushClient';
 import { useState, useEffect, useRef } from 'react';
 import { useAppStore, LocationPoint } from '@/store/useAppStore';
 import { MapView } from '@/components/map/MapView';
@@ -210,10 +210,12 @@ export const DriverHome = () => {
       await apiService.setDriverOnlineStatus(
         driverId, driverName, driverPhone, motorcycle, plate, rating, loc, true, 0, 0, trips, avatar, currentVehicleType, useAppStore.getState().autoClass, pushRes.ok
       );
+      if (pushRes.ok) void showDriverOnlineNotification();
     } else {
       setDriverOnlineWanted(false);
       setDriverState('OFFLINE');
       setPendingRequest(null);
+      void clearDriverOnlineNotification();
       const loc = currentLocation || { lat: -11.0061, lng: -66.0747, name: 'Riberalta Centro' };
       const currentVehicleType: VehicleType = user?.vehicleType || 'MOTOTAXI';
       await apiService.setDriverOnlineStatus(
@@ -236,6 +238,7 @@ export const DriverHome = () => {
         await apiService.setDriverOnlineStatus(
           driverId, driverName, driverPhone, motorcycle, plate, rating, loc, true, 0, 0, trips, avatar, currentVehicleType, useAppStore.getState().autoClass, true
         );
+        void showDriverOnlineNotification();
       }
     } finally {
       setEnablingBgPush(false);
@@ -247,6 +250,23 @@ export const DriverHome = () => {
     if (autoResumedRef.current || !driverId || user?.role !== 'DRIVER') return;
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
+      // Si el conductor tocó "Desconectar" desde la notificación fija de arriba
+      if (params.get('goOffline') === '1') {
+        autoResumedRef.current = true;
+        params.delete('goOffline');
+        const rest = params.toString();
+        window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
+        setDriverOnlineWanted(false);
+        setDriverState('OFFLINE');
+        setPendingRequest(null);
+        void clearDriverOnlineNotification();
+        const loc = currentLocation || { lat: -11.0061, lng: -66.0747, name: 'Riberalta Centro' };
+        const currentVehicleType: VehicleType = user?.vehicleType || 'MOTOTAXI';
+        void apiService.setDriverOnlineStatus(
+          driverId, driverName, driverPhone, motorcycle, plate, rating, loc, false, 0, 0, trips, avatar, currentVehicleType, useAppStore.getState().autoClass, false
+        );
+        return;
+      }
       if (params.has('openRide')) {
         params.delete('openRide');
         const rest = params.toString();
@@ -255,11 +275,15 @@ export const DriverHome = () => {
     }
     const withinShift = !driverOnlineSince || (Date.now() - driverOnlineSince) < 12 * 60 * 60 * 1000;
     if (!driverOnlineWanted || !withinShift) {
-      if (driverOnlineWanted && !withinShift) setDriverOnlineWanted(false);
+      if (driverOnlineWanted && !withinShift) {
+        setDriverOnlineWanted(false);
+        void clearDriverOnlineNotification();
+      }
       return;
     }
     if (walletBalance <= 0 && freeTrips <= 0) {
       setDriverOnlineWanted(false);
+      void clearDriverOnlineNotification();
       return;
     }
     autoResumedRef.current = true;
@@ -273,8 +297,28 @@ export const DriverHome = () => {
       await apiService.setDriverOnlineStatus(
         driverId, driverName, driverPhone, motorcycle, plate, rating, loc, true, 0, 0, trips, avatar, currentVehicleType, useAppStore.getState().autoClass, pushOk
       );
+      if (pushOk) void showDriverOnlineNotification();
     })();
   }, [driverId, user?.role, driverOnlineWanted, driverOnlineSince, walletBalance, freeTrips, driverState, setDriverState, setDriverOnlineWanted]);
+
+  // Mantener notificación fija silenciosa arriba cuando el conductor minimiza o cierra la app estando conectado
+  useEffect(() => {
+    if (!isOnline || bgPushState !== 'granted') {
+      if (!isOnline) void clearDriverOnlineNotification();
+      return;
+    }
+    void showDriverOnlineNotification();
+    const keep = () => {
+      if (document.hidden) void showDriverOnlineNotification();
+    };
+    const onHide = () => { void showDriverOnlineNotification(); };
+    document.addEventListener('visibilitychange', keep);
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', keep);
+      window.removeEventListener('pagehide', onHide);
+    };
+  }, [isOnline, bgPushState]);
 
   // Mantener pantalla encendida (WakeLock) mientras el conductor está conectado con la app abierta
   useEffect(() => {
@@ -758,6 +802,7 @@ export const DriverHome = () => {
         setShowQrModal(true);
         setActiveTrip(null);
         setPendingRequest(null);
+        void clearDriverOnlineNotification();
         const loc = currentLocation || { lat: -11.0061, lng: -66.0747, name: 'Riberalta Centro' };
         const currentVehicleType: VehicleType = user?.vehicleType || 'MOTOTAXI';
         void apiService.setDriverOnlineStatus(

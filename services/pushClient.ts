@@ -71,6 +71,41 @@ export async function enablePush(): Promise<boolean> {
   return res.ok;
 }
 
+const ONLINE_NOTIF_TAG = 'llamago-driver-online';
+
+/** Muestra una notificación fija silenciosa en la barra superior indicando que el conductor sigue conectado. */
+export async function showDriverOnlineNotification(): Promise<void> {
+  try {
+    if (!supported() || Notification.permission !== 'granted') return;
+    const reg = await navigator.serviceWorker.ready;
+    const existing = await reg.getNotifications({ tag: ONLINE_NOTIF_TAG });
+    if (existing.length > 0) return; // ya está arriba, no volver a parpadear
+    await reg.showNotification('🟢 LlamaGO · Estás conectado', {
+      body: 'Esperando pasajeros en segundo plano. Te avisaremos al instante si entra un viaje.',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      tag: ONLINE_NOTIF_TAG,
+      silent: true,
+      requireInteraction: true,
+      data: { url: '/' },
+      actions: [
+        { action: 'open', title: 'Abrir app' },
+        { action: 'offline', title: 'Desconectar' },
+      ],
+    } as NotificationOptions);
+  } catch { /* sin notificación persistente */ }
+}
+
+/** Quita la notificación fija de "Estás conectado" cuando el conductor se desconecta. */
+export async function clearDriverOnlineNotification(): Promise<void> {
+  try {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+    const reg = await navigator.serviceWorker.ready;
+    const list = await reg.getNotifications({ tag: ONLINE_NOTIF_TAG });
+    list.forEach((n) => n.close());
+  } catch { /* ok */ }
+}
+
 /** Si ya hay permiso, vuelve a registrar el teléfono (por si cambió la llave o se renovó). */
 export async function syncPush(): Promise<void> {
   try {
