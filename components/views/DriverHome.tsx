@@ -416,9 +416,9 @@ export const DriverHome = () => {
     const unsubscribe = apiService.subscribeToRide(tripId, (rideData) => {
       if (!rideData) return;
 
-      // Si el viaje fue cancelado o autodestruido
-      if (rideData.status === 'CANCELLED') {
-        haptics.error();
+      // Si el viaje fue cancelado, expirado o ya completado (p. ej. al reabrir la app)
+      if (rideData.status === 'CANCELLED' || rideData.status === 'COMPLETED') {
+        if (rideData.status === 'CANCELLED') haptics.error();
         setDriverState('ONLINE');
         setActiveTrip(null);
         setPendingRequest(null);
@@ -426,8 +426,10 @@ export const DriverHome = () => {
         return;
       }
 
-      if (rideData.status === 'GOING_TO_PASSENGER' && driverStateRef.current === 'NEGOTIATING') {
+      if (rideData.status === 'GOING_TO_PASSENGER' && (driverStateRef.current === 'NEGOTIATING' || driverStateRef.current === 'OFFLINE' || driverStateRef.current === 'ONLINE')) {
         setDriverState('GOING_TO_PASSENGER');
+      } else if (rideData.status === 'TRIP_STARTED' && driverStateRef.current !== 'TRIP_STARTED') {
+        setDriverState('TRIP_STARTED');
       }
 
       // Si la negociación fue liberada o cancelada por el pasajero:
@@ -672,7 +674,13 @@ export const DriverHome = () => {
         lastAlertedRideIdRef.current = null;
         setPendingRequest(null);
         setDriverState('ONLINE');
-        setRequestNotice(result.reason === 'GONE' ? 'El pasajero canceló la solicitud.' : 'Otro conductor tomó este viaje.');
+        setRequestNotice(
+          result.reason === 'EXPIRED'
+            ? 'El pasajero salió de la app · el pedido ya venció.'
+            : result.reason === 'GONE'
+            ? 'El pasajero canceló la solicitud.'
+            : 'Otro conductor tomó este viaje.'
+        );
       }
     } catch (err) {
       console.warn('Error accepting ride:', err);

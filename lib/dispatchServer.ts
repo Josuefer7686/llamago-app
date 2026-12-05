@@ -8,6 +8,9 @@ import { driverUids, sendPush } from './push';
 const PRESENCE_MS = 2 * 60 * 1000;
 /** Turno máximo para un conductor conectado en segundo plano (con avisos push activados). */
 const SHIFT_MS = 8 * 60 * 60 * 1000;
+/** Si el pedido supera 8 min o el pasajero lleva >2.5 min fuera de la app, se caduca y no se avisa a conductores. */
+const MAX_SEARCH_MS = 8 * 60 * 1000;
+const PASSENGER_ALIVE_MS = 150 * 1000;
 const snippet = (t: unknown) => String(t || '').replace(/\s+/g, ' ').slice(0, 80);
 
 /**
@@ -17,7 +20,19 @@ const snippet = (t: unknown) => String(t || '').replace(/\s+/g, ' ').slice(0, 80
  */
 export async function pushRideWave(db: Firestore, rideId: string, ride: Record<string, any>) {
   const now = Date.now();
-  const age = effectiveAgeMs(now - (Number(ride.createdAtMs) || now), ride.tier);
+  const createdMs = Number(ride.createdAtMs) || now;
+  const aliveMs = Number(ride.passengerAliveAtMs) || 0;
+  if (now - createdMs > MAX_SEARCH_MS || (aliveMs && now - aliveMs > PASSENGER_ALIVE_MS)) {
+    await db.collection('rides').doc(rideId).update({
+      status: 'CANCELLED',
+      expired: true,
+      cancelledAtMs: now,
+      updatedAt: FieldValue.serverTimestamp(),
+    }).catch(() => {});
+    await db.collection('active_requests').doc(rideId).delete().catch(() => {});
+    return { skipped: true, expired: true };
+  }
+  const age = effectiveAgeMs(now - createdMs, ride.tier);
   // "Ahorro": todavía no toca avisar
   if (age < 0) return { skipped: true };
   const { index, radiusKm } = waveAt(age);

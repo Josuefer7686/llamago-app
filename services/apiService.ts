@@ -28,6 +28,12 @@ export const DRIVER_PRESENCE_TTL_MS = 2 * 60 * 1000;
 export const DRIVER_SHIFT_TTL_MS = 8 * 60 * 60 * 1000;
 /** Cada cuánto un conductor en línea avisa que sigue ahí. */
 export const DRIVER_HEARTBEAT_MS = 30 * 1000;
+/** Tiempo máximo que un pedido buscando conductor sigue visible/aceptable (8 min). */
+export const PENDING_RIDE_MAX_AGE_MS = 8 * 60 * 1000;
+/** Si el pasajero cerró la app por más de 2.5 min mientras buscaba conductor, el pedido caduca para que nadie vaya en vano. */
+export const PASSENGER_ALIVE_TTL_MS = 150 * 1000;
+/** Cada cuánto el pasajero avisa que sigue esperando en la app mientras busca conductor. */
+export const PASSENGER_SEARCH_HEARTBEAT_MS = 45 * 1000;
 
 // Helper to format phone number to E.164 (+591XXXXXXXX for Bolivia if no country code provided)
 export const formatPhoneNumber = (phone: string): string => {
@@ -996,10 +1002,29 @@ export const apiService = {
     // 2. Persistir en la colección 'rides' en Cloud Firestore (100% autorizada y en tiempo real)
     if (isFirebaseConfigured()) {
       try {
+        // Evitar pedidos duplicados: cerrar cualquier pedido anterior del mismo pasajero que siga buscando conductor
+        try {
+          const prevSnap = await getDocs(query(collection(db, 'rides'), where('passengerId', '==', passengerId)));
+          const { deleteDoc } = await import('firebase/firestore');
+          for (const d of prevSnap.docs) {
+            const x = d.data();
+            if (x.status === 'SEARCHING_DRIVER' && !x.driverId) {
+              await updateDoc(doc(db, 'rides', d.id), {
+                status: 'CANCELLED',
+                replacedBy: rideId,
+                cancelledAtMs: nowMs,
+                updatedAt: serverTimestamp(),
+              }).catch(() => {});
+              await deleteDoc(doc(db, 'active_requests', d.id)).catch(() => {});
+            }
+          }
+        } catch { /* no bloquear el nuevo pedido */ }
+
         const payload = {
           ...tripData,
           status: 'SEARCHING_DRIVER',
           createdAtMs: nowMs,
+          passengerAliveAtMs: nowMs,
           createdAt: serverTimestamp(),
         };
         // 1. Guardar en 'rides' (colección principal autorizada en Firestore)
@@ -1015,6 +1040,14 @@ export const apiService = {
     }
 
     return tripData;
+  },
+
+  /** Latido del pasajero mientras busca conductor: confirma que sigue en la app esperando. */
+  async touchRidePassenger(rideId: string) {
+    if (!isFirebaseConfigured() || !rideId) return;
+    try {
+      await updateDoc(doc(db, 'rides', rideId), { passengerAliveAtMs: Date.now() });
+    } catch { /* si el viaje ya se cerró, ignorar */ }
   },
 
   /**
@@ -1370,9 +1403,15 @@ export const apiService = {
       } catch (e) {}
     }
 
-    // 3. Limpiar de la cola activa 'rides'
+    // 3. Limpiar SOLO la caché local y el espejo active_requests (NUNCA sobrescribir rides.status = COMPLETED a CANCELLED)
     if (rideId) {
-      await this.cancelRideRequest(rideId);
+      realtimeSyncBus.removeRide(rideId);
+      if (isFirebaseConfigured()) {
+        try {
+          const { deleteDoc } = await import('firebase/firestore');
+          await deleteDoc(doc(db, 'active_requests', rideId)).catch(() => {});
+        } catch { /* ok */ }
+      }
     }
   },
 
@@ -1444,14 +1483,17 @@ export const apiService = {
         }
       }
 
-      // 3. Filtrar estrictamente solicitudes buscando conductor, sin chofer asignado y vigentes (< 20 min)
+      // 3. Filtrar estrictamente solicitudes buscando conductor, sin chofer asignado, vigentes (< 8 min)
+      //    y cuyo pasajero siga activo en la app (< 2.5 min desde su último latido)
       const now = Date.now();
       const validPending = Array.from(rideMap.values()).filter(r => {
         if (r.status !== 'SEARCHING_DRIVER') return false;
         if (r.driverId) return false;
         const timeVal = r.createdAtMs || (typeof r.createdAt?.toMillis === 'function' ? r.createdAt.toMillis() : (r.createdAt?.seconds ? r.createdAt.seconds * 1000 : 0));
         const age = now - (timeVal || 0);
-        if (timeVal && age > 20 * 60 * 1000) return false;
+        if (timeVal && age > PENDING_RIDE_MAX_AGE_MS) return false;
+        const aliveMs = Number(r.passengerAliveAtMs) || 0;
+        if (aliveMs && now - aliveMs > PASSENGER_ALIVE_TTL_MS) return false;
 
         // Filtrado por categoría de vehículo del conductor si se especificó
         if (driverVehicleType) {
@@ -1481,12 +1523,12 @@ export const apiService = {
       notifyCombined();
     });
 
-    // 2. Suscribirse a la colección 'rides' en Firestore en tiempo real
+    // 2. Suscribirse SOLO a los viajes en SEARCHING_DRIVER (ahorra miles de lecturas de Firestore)
     let unsubFirestore = () => {};
     if (isFirebaseConfigured()) {
       try {
         unsubFirestore = onSnapshot(
-          collection(db, 'rides'),
+          query(collection(db, 'rides'), where('status', '==', 'SEARCHING_DRIVER')),
           (snapshot) => {
             lastFirestoreRides = snapshot.docs
               .map(docSnap => ({
@@ -1524,7 +1566,7 @@ export const apiService = {
     seenPrice: number,
     /** Km por calle del conductor al pasajero (para el recojo lejano) y dónde estaba al aceptar (para la multa por cancelar). */
     pickup?: { km: number | null; from?: { lat: number; lng: number } | null }
-  ): Promise<{ ok: true; price: number; pickupFee: number } | { ok: false; reason: 'TAKEN' | 'PRICE_CHANGED' | 'GONE' | 'ERROR'; price?: number }> {
+  ): Promise<{ ok: true; price: number; pickupFee: number } | { ok: false; reason: 'TAKEN' | 'PRICE_CHANGED' | 'GONE' | 'EXPIRED' | 'ERROR'; price?: number }> {
     const fee = pickupFee(pickup?.km);
     const pickupFields = {
       pickupKm: pickup?.km ?? null,
@@ -1558,6 +1600,12 @@ export const apiService = {
         if (!snap.exists()) return { ok: false as const, reason: 'GONE' as const };
         const data: any = snap.data();
         if (data.status !== 'SEARCHING_DRIVER' || data.driverId) return { ok: false as const, reason: 'TAKEN' as const };
+        const nowTx = Date.now();
+        const createdMs = Number(data.createdAtMs) || 0;
+        const aliveMs = Number(data.passengerAliveAtMs) || 0;
+        if ((createdMs && nowTx - createdMs > PENDING_RIDE_MAX_AGE_MS) || (aliveMs && nowTx - aliveMs > PASSENGER_ALIVE_TTL_MS)) {
+          return { ok: false as const, reason: 'EXPIRED' as const };
+        }
         const livePrice = Number(data.price);
         if (livePrice !== Number(seenPrice)) {
           return { ok: false as const, reason: 'PRICE_CHANGED' as const, price: livePrice };

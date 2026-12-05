@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useAppStore, ServiceType } from '@/store/useAppStore';
-import { apiService } from '@/services/apiService';
+import { apiService, PASSENGER_SEARCH_HEARTBEAT_MS, PENDING_RIDE_MAX_AGE_MS } from '@/services/apiService';
 import { haptics } from '@/utils/haptics';
 import { audio } from '@/utils/audio';
 import { MapView } from '@/components/map/MapView';
@@ -150,6 +150,35 @@ export const PassengerHome = () => {
       return at > 0 ? setTimeout(() => pushEvent('ride_wave', id), at) : null;
     });
     return () => timers.forEach((t) => t && clearTimeout(t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [passengerState, activeTrip?.id]);
+
+  // Latido del pasajero mientras busca conductor: si el pasajero cierra la app por >2.5 min,
+  // el pedido caduca automáticamente para que ningún conductor vaya en vano.
+  // Si pasan 8 min sin conductor, se cierra automáticamente.
+  useEffect(() => {
+    const id = activeTrip?.id;
+    if (passengerState !== 'SEARCHING_DRIVER' || !id) return;
+    const created = activeTrip?.createdAtMs || Date.now();
+    const beat = () => {
+      if (!document.hidden) void apiService.touchRidePassenger(id);
+    };
+    beat();
+    const iv = setInterval(beat, PASSENGER_SEARCH_HEARTBEAT_MS);
+    const onVis = () => { if (!document.hidden) beat(); };
+    document.addEventListener('visibilitychange', onVis);
+
+    const leftMs = Math.max(1000, PENDING_RIDE_MAX_AGE_MS - (Date.now() - created));
+    const expTimer = setTimeout(() => {
+      void apiService.cancelRideRequest(id);
+      resetRide();
+    }, leftMs);
+
+    return () => {
+      clearInterval(iv);
+      clearTimeout(expTimer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [passengerState, activeTrip?.id]);
 

@@ -15,8 +15,10 @@ export const PRESENCE_TTL_MS = 5 * 60 * 1000;
 export const BACKGROUND_SHIFT_TTL_MS = 8 * 60 * 60 * 1000;
 /** Pedido activo sin movimiento por más de esto: se considera abandonado. */
 export const STALE_RIDE_MS = 3 * 60 * 60 * 1000;
-/** Pedido que sigue "buscando conductor" por más de esto: se cierra su copia rápida. */
-export const STALE_REQUEST_MS = 30 * 60 * 1000;
+/** Pedido que sigue "buscando conductor" por más de esto (8 min): caduca automáticamente. */
+export const STALE_REQUEST_MS = 8 * 60 * 1000;
+/** Si el pasajero salió de la app hace >3 min mientras buscaba conductor, caduca. */
+export const PASSENGER_ABANDONED_MS = 3 * 60 * 1000;
 
 const toMs = (v: any): number => {
   if (!v) return 0;
@@ -70,7 +72,14 @@ export async function runCleanup(db: Firestore): Promise<CleanupResult> {
   const alive = new Set<string>();
   const activeRides = await db.collection('rides').where('status', 'in', ACTIVE_RIDE_STATUSES).get();
   for (const r of activeRides.docs) {
-    if (now - recency(r.data()) > STALE_RIDE_MS) {
+    const data = r.data();
+    const isSearching = data.status === 'SEARCHING_DRIVER';
+    const aliveMs = toMs(data.passengerAliveAtMs);
+    const abandonedSearch = isSearching && (
+      now - recency(data) > STALE_REQUEST_MS
+      || (aliveMs > 0 && now - aliveMs > PASSENGER_ABANDONED_MS)
+    );
+    if (abandonedSearch || now - recency(data) > STALE_RIDE_MS) {
       batch.update(r.ref, {
         status: 'CANCELLED',
         expired: true,
