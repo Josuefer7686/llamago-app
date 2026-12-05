@@ -702,6 +702,27 @@ export const DriverHome = () => {
   };
 
   const [confirmUndo, setConfirmUndo] = useState(false);
+  const [confirmDriverCancel, setConfirmDriverCancel] = useState(false);
+  const [cancellingTrip, setCancellingTrip] = useState(false);
+
+  const handleDriverCancelTrip = async () => {
+    if (!activeTrip?.id || cancellingTrip) return;
+    setCancellingTrip(true);
+    haptics.error();
+    const id = activeTrip.id;
+    try {
+      setConfirmDriverCancel(false);
+      setFarStartM(null);
+      markRideAsRejected(id);
+      lastAlertedRideIdRef.current = null;
+      setActiveTrip(null);
+      setPendingRequest(null);
+      setDriverState('ONLINE');
+      await apiService.cancelRideRequest(id);
+    } finally {
+      setCancellingTrip(false);
+    }
+  };
   const handleUndoStart = async () => {
     if (!activeTrip?.id) return;
     haptics.impact();
@@ -1292,6 +1313,38 @@ export const DriverHome = () => {
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
+
+              {confirmDriverCancel ? (
+                <div role="alert" className="space-y-2 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-3">
+                  <p className="text-xs font-bold text-rose-200">¿Cancelar este viaje? Se avisará al pasajero y volverás a quedar libre.</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDriverCancel(false)}
+                      className="min-h-10 rounded-xl border border-white/15 bg-surface-2 text-xs font-bold text-white active:scale-95"
+                    >
+                      Seguir en el viaje
+                    </button>
+                    <button
+                      type="button"
+                      disabled={cancellingTrip}
+                      onClick={() => void handleDriverCancelTrip()}
+                      className="min-h-10 rounded-xl bg-rose-500 text-xs font-black text-white active:scale-95 disabled:opacity-60"
+                    >
+                      {cancellingTrip ? 'Cancelando…' : 'Sí, cancelar'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => { haptics.selection(); setConfirmDriverCancel(true); }}
+                  className="w-full py-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/15 text-rose-300 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Cancelar viaje</span>
+                </button>
+              )}
             </motion.div>
           )}
 
