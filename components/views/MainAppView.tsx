@@ -22,6 +22,7 @@ import { hasPendingRestaurant } from '@/services/adClient';
 import { DriverVerificationGate } from '@/components/driver/DriverVerificationGate';
 import { NavigationScreen } from '@/components/nav/NavigationScreen';
 import { RewardsHost } from '@/components/rewards/RewardsHost';
+import { NoticeHost } from '@/components/notices/NoticeHost';
 import { RewardsCenter } from '@/components/rewards/RewardsCenter';
 import { claimPendingRef } from '@/services/rewardsClient';
 import { sendPresence } from '@/services/presenceClient';
@@ -157,6 +158,7 @@ function MainAppInner() {
       <BottomNavigation />
       <NavigationScreen />
       {role === 'DRIVER' && <RewardsHost />}
+      {role === 'PASSENGER' && <NoticeHost />}
     </div>
   );
 }
