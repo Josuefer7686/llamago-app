@@ -2,6 +2,7 @@ import 'server-only';
 import { cert, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { getAuth, type Auth } from 'firebase-admin/auth';
+import { getMessaging, type Messaging } from 'firebase-admin/messaging';
 
 /**
  * Firebase Admin SDK (SOLO servidor). Ignora las reglas de Firestore, por eso
@@ -44,4 +45,10 @@ export function getAdminDb(): Firestore | null {
 export function getAdminAuth(): Auth | null {
   if (!getAdminDb()) return null;
   return getAuth(getApps()[0]);
+}
+
+/** Messaging de administrador (FCM): envía avisos nativos de alta prioridad a la APK Android. */
+export function getAdminMessaging(): Messaging | null {
+  if (!getAdminDb()) return null;
+  return getMessaging(getApps()[0]);
 }
