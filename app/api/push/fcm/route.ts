@@ -20,15 +20,29 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Token FCM inválido' }, { status: 400 });
   }
 
+  const now = Date.now();
   await db.collection('push_subscriptions').doc(uid).set(
     {
       fcmTokens: {
-        [subId(token)]: { token, platform: 'android', at: Date.now() },
+        [subId(token)]: { token, platform: 'android', at: now },
       },
       updatedAt: FieldValue.serverTimestamp(),
     },
     { merge: true },
   );
+
+  // Registrar en el perfil que este usuario usa la APK Android (y su versión si la envía)
+  const rawVc = Number(body?.versionCode);
+  const userPatch: Record<string, any> = {
+    lastPlatform: 'android_apk',
+    fcmRegisteredAt: now,
+  };
+  if (Number.isFinite(rawVc) && rawVc > 0) userPatch.lastVersionCode = Math.floor(rawVc);
+  if (typeof body?.appVersion === 'string' && body.appVersion.trim()) {
+    userPatch.lastAppVersion = body.appVersion.trim().slice(0, 20);
+  }
+  await db.collection('users').doc(uid).update(userPatch).catch(() => {});
+
   return NextResponse.json({ ok: true });
 }
 

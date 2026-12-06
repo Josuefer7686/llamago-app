@@ -127,9 +127,9 @@ export const pick = (d: AdminDoc, ...keys: string[]) => {
   return undefined;
 };
 
-/** Un conductor sin señal por más de esto ya no está realmente conectado. */
-export const ONLINE_FRESH_MS = 2 * 60 * 1000;
+/** Un conductor sin señal por más de esto ya no está realmente conectado (misma ventana que Resumen y Mapa en vivo). */
+export const ONLINE_FRESH_MS = 3 * 60 * 1000;
 export const isOnlineFresh = (d: AdminDoc) => {
-  const ms = toMs(d.data.lastActive);
+  const ms = toMs(d.data.lastActive) ?? toMs(d.data.connectedAtMs);
   return Boolean(ms && Date.now() - ms <= ONLINE_FRESH_MS);
 };

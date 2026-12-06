@@ -23,7 +23,7 @@ import {
 /** Límites de lo que un pasajero puede ofrecer por un viaje (Bs). */
 export const MIN_RIDE_OFFER = 5;
 export const MAX_RIDE_OFFER = 200;
-export const DRIVER_PRESENCE_TTL_MS = 2 * 60 * 1000;
+export const DRIVER_PRESENCE_TTL_MS = 3 * 60 * 1000;
 /** Turno máximo de un conductor conectado en segundo plano (con avisos push activados). */
 export const DRIVER_SHIFT_TTL_MS = 8 * 60 * 60 * 1000;
 /** Cada cuánto un conductor en línea avisa que sigue ahí. */
@@ -905,14 +905,12 @@ export const apiService = {
           (snapshot) => {
             const nowMs = Date.now();
             const firestoreDrivers = snapshot.docs.filter((docSnap) => {
-              // Un conductor sin señal reciente NO aparece, salvo que esté conectado
-              // en segundo plano con avisos push activados (turno de hasta 8 h).
+              // Un conductor sin señal en los últimos 3 min NO aparece en el mapa (evita fantasmas desconectados).
               if (docSnap.metadata.hasPendingWrites) return true;
               const d = docSnap.data();
               const last = d.lastActive;
               const lastMs = typeof last?.toMillis === 'function' ? last.toMillis() : (Number(d.connectedAtMs) || 0);
-              const ttl = d.backgroundPush === true ? DRIVER_SHIFT_TTL_MS : DRIVER_PRESENCE_TTL_MS;
-              return lastMs > 0 && nowMs - lastMs <= ttl;
+              return lastMs > 0 && nowMs - lastMs <= DRIVER_PRESENCE_TTL_MS;
             }).map((docSnap) => {
               const data = docSnap.data();
               return {

@@ -21,22 +21,33 @@ export async function GET(req: NextRequest) {
   const region = req.nextUrl.searchParams.get('region') === 'SANTA_CRUZ' ? 'SANTA_CRUZ' : 'RIBERALTA';
   const now = Date.now();
 
-  const [pres, hours, reqs, searching, done] = await Promise.all([
+  const [pres, onlineDrivers, hours, reqs, searching, done] = await Promise.all([
     db.collection('presence').where('at', '>=', now - ONLINE_MS).get(),
+    db.collection('online_drivers').get(),
     db.collection('presence_hours').where('ms', '>=', now - 7 * DAY).get(),
     db.collection('rides').where('createdAtMs', '>=', now - 7 * DAY).select('createdAtMs', 'pickup').get(),
     db.collection('rides').where('status', '==', 'SEARCHING_DRIVER').get(),
     db.collection('rides').where('completedAtMs', '>=', startOfBoliviaDay(now)).get(),
   ]);
 
-  let passengersOnline = 0, driversOnline = 0;
+  const inRegion = (p: any) => (p && Number.isFinite(p.lat) ? regionAt(p.lat, p.lng) : 'RIBERALTA') === region;
+  const driverIds = new Set<string>();
+  const passengerIds = new Set<string>();
   pres.forEach((d) => {
     const x = d.data();
     if ((x.region || 'RIBERALTA') !== region) return;
-    if (x.role === 'DRIVER') driversOnline++; else passengersOnline++;
+    if (x.role === 'DRIVER') driverIds.add(d.id); else passengerIds.add(d.id);
   });
-
-  const inRegion = (p: any) => (p && Number.isFinite(p.lat) ? regionAt(p.lat, p.lng) : 'RIBERALTA') === region;
+  onlineDrivers.forEach((d) => {
+    const x = d.data();
+    const last = typeof x.lastActive?.toMillis === 'function' ? x.lastActive.toMillis() : (Number(x.connectedAtMs) || 0);
+    if (!last || now - last > ONLINE_MS) return;
+    if (!inRegion(x.currentLocation)) return;
+    driverIds.add(d.id);
+    passengerIds.delete(d.id);
+  });
+  const passengersOnline = passengerIds.size;
+  const driversOnline = driverIds.size;
   const searchingNow = searching.docs.filter((d) => {
     const x = d.data();
     return !x.driverId && now - (Number(x.createdAtMs) || 0) < 20 * 60 * 1000 && inRegion(x.pickup);

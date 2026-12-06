@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { isAdminRequest } from '@/lib/adminAuth';
+import { regionAt } from '@/lib/regions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const ONLINE_MS = 3 * 60 * 1000;
-const SHIFT_MS = 8 * 60 * 60 * 1000;
 
 /**
  * Mapa en vivo (solo lectura): quién tiene la app abierta ahora (últimos 3 min), con nombre y ubicación.
- * Conductores: usa su GPS de `online_drivers` si está conectado (más fresco) y si no el del latido.
+ * Conductores: usa su GPS de `online_drivers` solo si reportó señal en los últimos 3 min (sin fantasmas).
  */
 export async function GET(req: NextRequest) {
   if (!isAdminRequest(req)) return NextResponse.json({ ok: false }, { status: 401 });
@@ -26,19 +26,18 @@ export async function GET(req: NextRequest) {
   drivers.forEach((d) => {
     const x = d.data();
     const last = typeof x.lastActive?.toMillis === 'function' ? x.lastActive.toMillis() : (Number(x.connectedAtMs) || 0);
-    const maxAge = x.backgroundPush === true ? SHIFT_MS : ONLINE_MS;
     const loc = x.currentLocation;
-    if (last && now - last <= maxAge && loc && Number.isFinite(loc.lat)) {
+    if (last && now - last <= ONLINE_MS && loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) {
       working.set(d.id, { lat: loc.lat, lng: loc.lng, vehicle: x.vehicleType || '', at: last, name: x.name, phone: x.phone });
     }
   });
 
   const rows = pres.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
   const seen = new Set(rows.map((r) => r.id));
-  // Incluir también conductores conectados en segundo plano aunque cerraron la pantalla hace >3 min
+  // Incluir conductores activos en `online_drivers` (últimos 3 min) aunque aún no hayan mandado /api/presence
   for (const [id, w] of working.entries()) {
     if (!seen.has(id)) {
-      rows.push({ id, role: 'DRIVER', region: w.lat < -15 ? 'SANTA_CRUZ' : 'RIBERALTA', lat: w.lat, lng: w.lng, at: w.at });
+      rows.push({ id, role: 'DRIVER', region: regionAt(w.lat, w.lng), lat: w.lat, lng: w.lng, at: w.at });
     }
   }
   const users = rows.length ? await db.getAll(...rows.map((r) => db.collection('users').doc(r.id))) : [];
