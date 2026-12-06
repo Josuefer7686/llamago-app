@@ -30,6 +30,7 @@ export async function GET() {
         coverUrl: String(r.coverUrl || ''),
         address: String(r.address || 'Riberalta'),
         phone: String(r.phone || ''),
+        hours: String(r.hours || ''),
         lat: Number(r.lat) || -11.0061,
         lng: Number(r.lng) || -66.0747,
         open: r.open !== false,
