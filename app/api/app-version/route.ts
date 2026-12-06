@@ -34,7 +34,9 @@ export async function GET(req: NextRequest) {
       minSupportedVersionCode: 0,
       versionName: '',
       apkUrl: '',
+      apkSizeMb: 0,
       notes: '',
+      highlights: [] as Array<{ icon: string; title: string; subtitle: string }>,
       force: false,
       config: emptyConfig,
     });
@@ -47,6 +49,16 @@ export async function GET(req: NextRequest) {
     const waitingMessages = Array.isArray(cfg.waitingMessages)
       ? cfg.waitingMessages.map((x: any) => String(x || '').trim()).filter(Boolean).slice(0, 10)
       : [];
+    const highlights = Array.isArray(entry.highlights)
+      ? entry.highlights
+          .map((h: any) => ({
+            icon: String(h?.icon || 'spark').trim(),
+            title: String(h?.title || '').trim(),
+            subtitle: String(h?.subtitle || '').trim(),
+          }))
+          .filter((h: { title: string }) => h.title.length > 0)
+          .slice(0, 6)
+      : [];
     return NextResponse.json(
       {
         ok: true,
@@ -54,7 +66,9 @@ export async function GET(req: NextRequest) {
         minSupportedVersionCode: Number(entry.minSupportedVersionCode) || 0,
         versionName: String(entry.versionName || ''),
         apkUrl: String(entry.apkUrl || ''),
+        apkSizeMb: Number(entry.apkSizeMb) > 0 ? Number(entry.apkSizeMb) : 0,
         notes: String(entry.notes || ''),
+        highlights,
         force: entry.force === true,
         config: {
           configVersion: Number(cfg.configVersion) || 1,
@@ -77,7 +91,9 @@ export async function GET(req: NextRequest) {
       minSupportedVersionCode: 0,
       versionName: '',
       apkUrl: '',
+      apkSizeMb: 0,
       notes: '',
+      highlights: [] as Array<{ icon: string; title: string; subtitle: string }>,
       force: false,
       config: emptyConfig,
     });
