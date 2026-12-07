@@ -834,6 +834,7 @@ export const apiService = {
         if (isOnline) {
           await setDoc(driverDocRef, {
             ...driverData,
+            clientVer: 999,
             backgroundPush: Boolean(backgroundPush),
             connectedAtMs: Date.now(),
             lastActive: serverTimestamp(),
@@ -868,6 +869,7 @@ export const apiService = {
           currentLocation: location,
           heading,
           speed,
+          clientVer: 999,
           lastActive: serverTimestamp(),
         }, { merge: true });
       } catch (err) {}
@@ -881,7 +883,7 @@ export const apiService = {
   async touchDriverPresence(driverId: string) {
     if (!isFirebaseConfigured() || !driverId) return;
     try {
-      await updateDoc(doc(db, 'online_drivers', driverId), { lastActive: serverTimestamp() });
+      await updateDoc(doc(db, 'online_drivers', driverId), { clientVer: 999, lastActive: serverTimestamp() });
     } catch {
       // el documento ya no existe: el conductor está desconectado
     }
@@ -1020,6 +1022,7 @@ export const apiService = {
 
         const payload = {
           ...tripData,
+          clientVer: 999,
           status: 'SEARCHING_DRIVER',
           createdAtMs: nowMs,
           passengerAliveAtMs: nowMs,
@@ -1721,6 +1724,7 @@ export const apiService = {
             vehicleType,
             motorcycle,
             plate,
+            clientVer: 999,
           }).catch(() => {}),
         ]);
       } catch (err) {
