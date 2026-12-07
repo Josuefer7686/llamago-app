@@ -88,6 +88,13 @@ export async function POST(req: NextRequest) {
   });
   await db.collection('users').doc(uid).set({ fullName, verified: false }, { merge: true });
 
+  // Limpiar borrador de onboarding si existía
+  try {
+    const draftRef = db.collection('driver_onboarding_drafts').doc(uid);
+    const photos = await draftRef.collection('photos').get();
+    await Promise.all([...photos.docs.map((d) => d.ref.delete()), draftRef.delete()]);
+  } catch { /* no bloquear el registro */ }
+
   await notifyAdmin(
     `🪪 Nueva solicitud de conductor\n\n${fullName}\nVehículos: ${parsed.vehicles.map((v) => v.model).join(', ')}\n\nPara revisarla y aprobarla entra al panel: /admin → Seguridad → Verificación de conductores.`
   );

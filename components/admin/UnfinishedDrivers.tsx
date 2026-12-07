@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { MessageCircle, UserX } from 'lucide-react';
+import { BellRing, MessageCircle, UserX } from 'lucide-react';
 
 interface Item { id: string; name: string; phone: string; createdAtMs: number }
 
@@ -33,10 +33,16 @@ const ago = (ms: number, now: number) => {
   return `hace ${d} ${d === 1 ? 'día' : 'días'}`;
 };
 
+export const UNFINISHED_PUSH_TITLE = 'Completa tu registro en LlamaGO';
+export const UNFINISHED_PUSH_BODY =
+  'Completa tu registro ahora y empieza a ganar dinero. ¡Tus primeros 5 viajes son sin comisión!';
+
 export function UnfinishedDrivers({ onUnauthorized }: { onUnauthorized: () => void }) {
   const [items, setItems] = useState<Item[] | null>(null);
   const [total, setTotal] = useState(0);
   const [err, setErr] = useState('');
+  const [notice, setNotice] = useState('');
+  const [pushBusy, setPushBusy] = useState<string | null>(null);
   const [now, setNow] = useState(0);
   const [done, setDone] = useState<Record<string, number>>({});
 
@@ -66,16 +72,58 @@ export function UnfinishedDrivers({ onUnauthorized }: { onUnauthorized: () => vo
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ok */ }
   };
 
+  const sendPushReminder = async (target: 'all' | string) => {
+    setPushBusy(target);
+    setNotice('');
+    setErr('');
+    try {
+      const payload = target === 'all'
+        ? { audience: 'unfinished_drivers', title: UNFINISHED_PUSH_TITLE, body: UNFINISHED_PUSH_BODY }
+        : { audience: 'user', userId: target, title: UNFINISHED_PUSH_TITLE, body: UNFINISHED_PUSH_BODY };
+      const r = await fetch('/api/admin/send-message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (r.status === 401) return onUnauthorized();
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'No se pudo enviar.');
+      setNotice(
+        j.sent > 0
+          ? `Notificación enviada a la app (${j.sent} dispositivo${j.sent === 1 ? '' : 's'}).`
+          : 'El usuario aún no abrió la app nueva con notificaciones activas.',
+      );
+    } catch (e: any) {
+      setErr(e?.message || 'Error enviando notificación.');
+    } finally {
+      setPushBusy(null);
+    }
+  };
+
   return (
     <div className="min-w-0 max-w-4xl">
       <header className="mb-5">
         <h1 className="flex items-center gap-2 font-display text-2xl font-extrabold"><UserX className="h-6 w-6 text-gold-primary" /> Sin terminar verificación</h1>
         <p className="mt-1 text-[15px] text-text-secondary">
-          Se registraron como conductor pero nunca enviaron su solicitud, por eso no salen en «Verificación de conductores». Toca el botón verde para abrir WhatsApp con el mensaje ya escrito; tú lo envías.
+          Se registraron como conductor pero nunca enviaron su solicitud, por eso no salen en «Verificación de conductores». Puedes enviarles una notificación directo a la app o escribirles por WhatsApp.
         </p>
-        {items && <p className="mt-2 text-sm text-text-secondary"><b className="text-white">{items.length}</b> de {total} conductores registrados no terminaron.</p>}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          {items ? <p className="text-sm text-text-secondary"><b className="text-white">{items.length}</b> de {total} conductores registrados no terminaron.</p> : <span />}
+          {items && items.length > 0 && (
+            <button
+              type="button"
+              disabled={pushBusy !== null}
+              onClick={() => void sendPushReminder('all')}
+              className={`${btn} bg-gold-primary text-background disabled:opacity-50`}
+            >
+              <BellRing className="h-4 w-4" aria-hidden />
+              {pushBusy === 'all' ? 'Enviando…' : 'Notificar a todos en la app'}
+            </button>
+          )}
+        </div>
       </header>
 
+      {notice && <p role="status" className="mb-4 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300">{notice}</p>}
       {err && <p role="status" className="mb-4 rounded-xl border border-rose-400/30 px-4 py-2.5 text-sm text-rose-300">Error: {err}</p>}
       {!items && !err && <p className="text-text-secondary">Cargando…</p>}
       {items?.length === 0 && <p className="rounded-xl border border-emerald-400/30 px-4 py-3 text-emerald-300">Todos los conductores registrados ya enviaron su verificación ✓</p>}
@@ -91,12 +139,23 @@ export function UnfinishedDrivers({ onUnauthorized }: { onUnauthorized: () => vo
                 <p className="text-sm tabular-nums text-text-secondary">{i.phone || 'Sin teléfono'} · se registró {ago(i.createdAtMs, now)}</p>
                 {sentAt && <p className="mt-1 text-xs text-emerald-300">Ya abriste el mensaje {ago(sentAt, now)}</p>}
               </div>
-              {link ? (
-                <a href={link} target="_blank" rel="noopener noreferrer" onClick={() => mark(i.id)}
-                  className={`${btn} shrink-0 bg-emerald-500 text-background`}>
-                  <MessageCircle className="h-4 w-4" aria-hidden /> {sentAt ? 'Enviar otra vez' : 'Enviar WhatsApp'}
-                </a>
-              ) : <span className="text-sm text-rose-300">Sin teléfono válido</span>}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={pushBusy !== null}
+                  onClick={() => void sendPushReminder(i.id)}
+                  className={`${btn} border border-gold-primary/40 bg-gold-primary/15 text-gold-primary disabled:opacity-50`}
+                >
+                  <BellRing className="h-4 w-4" aria-hidden />
+                  {pushBusy === i.id ? 'Enviando…' : 'Enviar notificación'}
+                </button>
+                {link ? (
+                  <a href={link} target="_blank" rel="noopener noreferrer" onClick={() => mark(i.id)}
+                    className={`${btn} shrink-0 bg-emerald-500 text-background`}>
+                    <MessageCircle className="h-4 w-4" aria-hidden /> {sentAt ? 'WhatsApp otra vez' : 'Enviar WhatsApp'}
+                  </a>
+                ) : <span className="text-sm text-rose-300">Sin teléfono válido</span>}
+              </div>
             </li>
           );
         })}
