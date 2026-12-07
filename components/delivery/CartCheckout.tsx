@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Banknote, Check, Crosshair, MapPin, Plus, StickyNote } from 'lucide-react';
+import { Check, Crosshair, MapPin, Plus, QrCode, StickyNote } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { cartSubtotal, useDeliveryStore } from '@/store/useDeliveryStore';
 import { deliveryApi } from '@/services/deliveryService';
@@ -75,7 +75,7 @@ export function CartCheckout({ restaurant: r, onBack, onPlaced }: Props) {
       restaurantId: r.id,
       items: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, sizeId: l.sizeId, extraIds: l.extraIds, sauceIds: l.sauceIds, notes: l.notes })),
       address: { text: address.trim() || 'Ubicación exacta (GPS)', reference: reference.trim(), lat: here.lat, lng: here.lng },
-      paymentMethod: 'CASH',
+      paymentMethod: 'QR',
       adRef: adRefFor(r.id),
       note: note.trim(),
     });
@@ -146,9 +146,9 @@ export function CartCheckout({ restaurant: r, onBack, onPlaced }: Props) {
             <input value={reference} onChange={(e) => setReference(e.target.value.slice(0, 120))} placeholder="Una referencia (opcional)" aria-label="Referencia, opcional" enterKeyHint="done" className={field} />
           </section>
 
-          <div className="flex items-center gap-3 rounded-3xl border border-white/10 bg-surface p-4">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-primary/15 text-gold-primary"><Banknote className="h-6 w-6" aria-hidden /></span>
-            <p className="text-[15px] leading-snug"><b>Pagas en efectivo</b> cuando llegue tu pedido.</p>
+          <div className="flex items-center gap-3 rounded-3xl border border-gold-primary/30 bg-gold-primary/10 p-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-primary/20 text-gold-primary"><QrCode className="h-6 w-6" aria-hidden /></span>
+            <p className="text-[14px] leading-snug"><b>Pagas por QR de LlamaGO</b> al confirmar tu pedido, antes de prepararlo.</p>
           </div>
 
           {showNote ? (

@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
       if (Number.isNaN(minOrder)) return bad('El pedido mínimo no es válido.');
       const data = {
         name, kind, description: text(r.description, 160), category, coverUrl: cover, address: text(r.address, 120),
-        lat, lng, phone: text(r.phone, 20), hours: text(r.hours, 40),
+        lat, lng, phone: text(r.phone, 20), hours: text(r.hours, 80),
         open: !!r.open, active: r.active !== false,
         prepMinutes: prep >= 5 && prep <= 90 ? prep : 20, minOrder,
         rating: Number(r.rating) >= 1 && Number(r.rating) <= 5 ? Math.round(Number(r.rating) * 10) / 10 : 0,
@@ -135,7 +135,7 @@ export async function POST(req: NextRequest) {
       if (Number.isNaN(price) || price <= 0) return bad('El precio no es válido.');
       if (ph === null) return bad('La foto no es válida o pesa demasiado.');
       const data = {
-        restaurantId, name, description: text(i.description, 140), price, photo: ph,
+        restaurantId, name, description: text(i.description, 400), price, photo: ph,
         category: text(i.category, 30) || 'Menú', available: i.available !== false,
         sizes: options(i.sizes), extras: options(i.extras), sauces: options(i.sauces),
       };

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Check, ChevronDown, Download, ExternalLink, KeyRound, Upload, X } from 'lucide-react';
+import { Check, ChevronDown, ClipboardPaste, Download, ExternalLink, KeyRound, Upload, X } from 'lucide-react';
 import { AD_PLANS, bs, type AdPlan } from '@/lib/delivery';
 import { businessType } from '@/lib/business';
 import { compressToLimit } from '@/lib/imageUtils';
@@ -51,24 +51,57 @@ async function download(url: string, name: string) {
 function PhotoCard({ p, restaurant, onChanged, onErr }: { p: Photo; restaurant: Req; onChanged: () => void; onErr: (e: string) => void }) {
   const [busy, setBusy] = useState(false);
   const ready = p.state === 'ENHANCED';
-  const upload = async (f?: File) => {
+  const upload = async (f?: File | Blob | null) => {
     if (!f) return;
     setBusy(true); onErr('');
     try {
-      const data = await compressToLimit(f, 1400, 300_000);
+      const file = f instanceof File ? f : new File([f], 'clipboard.png', { type: f.type || 'image/png' });
+      const data = await compressToLimit(file, 1400, 300_000);
       const res = await api('POST', { action: 'replacePhoto', id: restaurant.id, field: p.field, itemId: p.itemId, data });
       if (!res.ok) onErr(res.error || 'No se pudo subir.'); else onChanged();
     } catch (e) { onErr((e as Error).message === 'UNAUTHORIZED' ? 'Sesión vencida.' : 'No se pudo usar esa foto.'); }
     setBusy(false);
   };
+  const paste = async () => {
+    onErr('');
+    if (!navigator.clipboard?.read) {
+      onErr('Haz clic en esta tarjeta y presiona Ctrl+V para pegar la imagen.');
+      return;
+    }
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const imgType = item.types.find((t) => t.startsWith('image/'));
+        if (imgType) {
+          await upload(await item.getType(imgType));
+          return;
+        }
+      }
+      onErr('No hay una imagen copiada en el portapapeles.');
+    } catch {
+      onErr('Haz clic en la tarjeta y presiona Ctrl+V para pegar.');
+    }
+  };
+  const onCardPaste = (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith('image/')) {
+        e.preventDefault();
+        void upload(item.getAsFile());
+        return;
+      }
+    }
+  };
   return (
-    <div className="w-40 shrink-0 rounded-xl border border-white/10 bg-surface-2 p-2">
+    <div onPaste={onCardPaste} tabIndex={0} className="w-40 shrink-0 rounded-xl border border-white/10 bg-surface-2 p-2 outline-none focus:border-gold-primary/60">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={p.url} alt={p.label} className="h-28 w-full rounded-lg object-cover" />
       <p className="mt-1.5 truncate text-[13px] font-semibold text-white" title={p.label}>{p.label}</p>
       <p className={`text-xs font-semibold ${ready ? 'text-emerald-300' : 'text-gold-light'}`}>{ready ? 'Mejorada ✓' : 'Por mejorar'}</p>
-      <div className="mt-2 flex gap-1.5">
+      <div className="mt-2 flex gap-1">
         <button onClick={() => download(p.url, `${slug(restaurant.name)}-${slug(p.label)}`)} title="Descargar" className="grid h-9 flex-1 place-items-center rounded-lg border border-white/12 text-white hover:bg-white/5"><Download className="h-4 w-4" /></button>
+        <button onClick={() => void paste()} disabled={busy} title="Pegar imagen del portapapeles (o Ctrl+V)" className={`grid h-9 flex-1 place-items-center rounded-lg border border-gold-primary/40 bg-gold-primary/10 text-gold-light hover:bg-gold-primary/20 ${busy ? 'opacity-50' : ''}`}><ClipboardPaste className="h-4 w-4" /></button>
         <label title="Subir la foto mejorada" className={`grid h-9 flex-1 cursor-pointer place-items-center rounded-lg border border-gold-primary/40 text-gold-light hover:bg-gold-primary/10 ${busy ? 'opacity-50' : ''}`}>
           <Upload className="h-4 w-4" />
           <input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />

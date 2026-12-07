@@ -3,6 +3,7 @@ import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { notifyAdmin } from '@/lib/safety';
 import { driverUids, sendPush } from '@/lib/push';
 import { trackJob } from '@/lib/rewardsServer';
+import { TELEGRAM_ADMIN_CHAT_ID, TELEGRAM_TOKEN, escapeMarkdown, telegramApi } from '@/lib/telegram';
 import {
   ACTIVE_STATUSES, AD_SLOTS, COMMISSION_BS, MAX_ITEM_QTY, MAX_NOTE, MAX_TIP, PROMO_ORDERS, TIP_OPTIONS, promoCustomerFee, promoGift, bs, deliveryFeeFor, roadKm, unitPriceFor,
   type AdSlot, type DeliveryOrder, type MenuItem, type OpenOrder, type Restaurant,
@@ -69,13 +70,14 @@ export async function createOrder(db: Firestore, uid: string, body: any): Promis
 
   const a = body.address || {};
   const lat = num(a.lat), lng = num(a.lng);
-  const text = clean(a.text, 160);
-  if (text.length < 3) return fail('Escribe tu dirección de entrega.');
-  if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) return fail('No pudimos ubicar tu dirección. Activa tu ubicación.');
+  if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || (lat === 0 && lng === 0)) return fail('No pudimos ubicar tu dirección. Activa tu ubicación.');
+  const rawText = clean(a.text, 160);
+  const text = rawText.length >= 3 ? rawText : 'Ubicación exacta (GPS)';
   const km = roadKm({ lat: rest.lat, lng: rest.lng }, { lat, lng });
   if (km > 12) return fail('Tu dirección está muy lejos de este restaurante.');
   const fee = deliveryFeeFor(km);
-  const payment = body.paymentMethod === 'QR' ? 'QR' : 'CASH';
+  // Delivery ahora es 100 % prepago por QR para evitar cancelaciones costosas.
+  const payment = body.paymentMethod === 'CASH' ? 'CASH' : 'QR';
   const adRef = (AD_SLOTS as readonly string[]).includes(body.adRef) ? (body.adRef as AdSlot) : undefined;
   const promo = (await promoLeft(db, uid)) > 0;
   const customerFee = promo ? promoCustomerFee(fee) : fee;
@@ -88,25 +90,46 @@ export async function createOrder(db: Firestore, uid: string, body: any): Promis
     restaurantPhone: rest.phone || '', restaurantLoc: { lat: rest.lat, lng: rest.lng },
     items, subtotal, deliveryFee: fee, customerFee, promo, ...(adRef ? { adRef } : {}), total: Math.round((subtotal + customerFee) * 100) / 100, distanceKm: km,
     address: { text, reference: clean(a.reference, 120), lat, lng },
-    paymentMethod: payment, note: clean(body.note, MAX_NOTE),
-    status: 'PLACED', createdAtMs: Date.now(),
-  };
-  const open: OpenOrder = {
-    id, restaurantName: rest.name, restaurantAddress: rest.address, restaurantLoc: order.restaurantLoc,
-    addressText: text, destLoc: { lat: round3(lat), lng: round3(lng) },
-    itemsCount: items.reduce((t, i) => t + i.qty, 0),
-    itemsSummary: items.slice(0, 4).map((i) => `${i.qty}× ${i.name}`).join(', ') + (items.length > 4 ? '…' : ''),
-    deliveryFee: fee, total: order.total, promo, gift: promo ? promoGift(fee) : 0, paymentMethod: payment, distanceKm: km, createdAtMs: order.createdAtMs,
+    paymentMethod: payment,
+    ...(payment === 'QR' ? { paymentStatus: 'PENDING_QR' as const } : {}),
+    note: clean(body.note, MAX_NOTE),
+    status: payment === 'QR' ? 'AWAITING_PAYMENT' : 'PLACED',
+    createdAtMs: Date.now(),
   };
   const batch = db.batch();
   batch.set(db.collection('delivery_orders').doc(id), order);
-  batch.set(db.collection('delivery_open').doc(id), open);
+  if (payment !== 'QR') {
+    batch.set(db.collection('delivery_open').doc(id), openOrderFrom(order));
+  }
   if (promo) batch.set(db.collection('delivery_promos').doc(uid), { used: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   await batch.commit();
 
-  void notifyAdmin(`🍔 Nuevo pedido de delivery\n${rest.name}\n${order.customerName} · ${bs(order.total)} (${payment === 'QR' ? 'QR' : 'efectivo'})\n${text}`);
-  await pushSafe((async () => sendPush(await driverUids(), { title: '🍔 Nuevo pedido de delivery', body: `${rest.name} · ganas ${bs(fee)}`, tag: `del-${id}`, urgent: true }))());
+  if (payment !== 'QR') {
+    void notifyAdmin(`🍔 Nuevo pedido de delivery\n${rest.name}\n${order.customerName} · ${bs(order.total)} (efectivo)\n${text}`);
+    await pushSafe((async () => sendPush(await driverUids(), { title: '🍔 Nuevo pedido de delivery', body: `${rest.name} · ganas ${bs(fee)}`, tag: `del-${id}`, urgent: true }))());
+  }
   return { ok: true, id };
+}
+
+/** Construye la vista pública de un pedido sin exponer teléfono ni ubicación exacta ni subtotal de comida. */
+export function openOrderFrom(o: DeliveryOrder): OpenOrder {
+  return {
+    id: o.id,
+    restaurantName: o.restaurantName,
+    restaurantAddress: o.restaurantAddress,
+    restaurantLoc: o.restaurantLoc,
+    addressText: o.address.text,
+    destLoc: { lat: round3(o.address.lat), lng: round3(o.address.lng) },
+    itemsCount: o.items.reduce((t, i) => t + i.qty, 0),
+    itemsSummary: o.items.slice(0, 4).map((i) => `${i.qty}× ${i.name}`).join(', ') + (o.items.length > 4 ? '…' : ''),
+    deliveryFee: o.deliveryFee,
+    total: o.deliveryFee,
+    promo: !!o.promo,
+    gift: o.promo ? Math.max(0, o.deliveryFee - (o.customerFee ?? o.deliveryFee)) : 0,
+    paymentMethod: o.paymentMethod,
+    distanceKm: o.distanceKm,
+    createdAtMs: o.createdAtMs || Date.now(),
+  };
 }
 
 async function driverCheck(db: Firestore, uid: string): Promise<Res | null> {
@@ -156,13 +179,7 @@ export async function releaseOrder(db: Firestore, uid: string, orderId: string):
         status: 'PLACED', driverId: FieldValue.delete(), driverName: FieldValue.delete(), driverPhone: FieldValue.delete(),
         driverVehicle: FieldValue.delete(), driverLoc: FieldValue.delete(), acceptedAtMs: FieldValue.delete(),
       });
-      tx.set(db.collection('delivery_open').doc(orderId), {
-        id: orderId, restaurantName: o.restaurantName, restaurantAddress: o.restaurantAddress, restaurantLoc: o.restaurantLoc,
-        addressText: o.address.text, destLoc: { lat: round3(o.address.lat), lng: round3(o.address.lng) },
-        itemsCount: o.items.reduce((t, i) => t + i.qty, 0),
-        itemsSummary: o.items.slice(0, 4).map((i) => `${i.qty}× ${i.name}`).join(', '),
-        deliveryFee: o.deliveryFee, total: o.total, promo: !!o.promo, gift: o.promo ? Math.max(0, o.deliveryFee - (o.customerFee ?? o.deliveryFee)) : 0, paymentMethod: o.paymentMethod, distanceKm: o.distanceKm, createdAtMs: Date.now(),
-      } satisfies OpenOrder);
+      tx.set(db.collection('delivery_open').doc(orderId), openOrderFrom(o));
     });
   } catch (e: any) {
     return fail(e?.message || 'No se pudo soltar el pedido.');
@@ -195,12 +212,20 @@ export async function deliverOrder(db: Firestore, uid: string, orderId: string):
   const ref = db.collection('delivery_orders').doc(orderId);
   const userRef = db.collection('users').doc(uid);
   const boxRef = db.collection('driver_boxes').doc(uid);
+  let deliveredOrder: DeliveryOrder | undefined;
+  let driverQr = '';
+  let driverName = 'Repartidor';
+  let driverPhone = '';
   try {
     await db.runTransaction(async (tx) => {
       const o = (await tx.get(ref)).data() as DeliveryOrder | undefined;
       if (!o || o.driverId !== uid || o.status !== 'PICKED_UP') throw new Error('Primero marca que recogiste el pedido.');
       const user = (await tx.get(userRef)).data() || {};
       const box = (await tx.get(boxRef)).data() || {};
+      deliveredOrder = o;
+      driverQr = String(user.deliveryPayoutQr || '');
+      driverName = clean(user.name, 80) || o.driverName || 'Repartidor';
+      driverPhone = clean(user.phone, 30) || o.driverPhone || '';
 
       const free = Number(user.freeTripsRemaining || 0);
       const balance = Number(user.walletBalance || 0);
@@ -232,13 +257,44 @@ export async function deliverOrder(db: Firestore, uid: string, orderId: string):
     return fail(e?.message || 'No se pudo cerrar el pedido.');
   }
   await (async () => {
-    const o = (await ref.get()).data();
-    if (o) await trackJob(db, { kind: 'DELIVERY', jobId: orderId, driverId: uid, customerId: String(o.customerId || ''), price: Number(o.deliveryFee || 0) }).catch((e) => console.warn('rewards delivery', e));
+    if (deliveredOrder) {
+      await trackJob(db, { kind: 'DELIVERY', jobId: orderId, driverId: uid, customerId: String(deliveredOrder.customerId || ''), price: Number(deliveredOrder.deliveryFee || 0) }).catch((e) => console.warn('rewards delivery', e));
+    }
   })().catch(() => {});
   await pushSafe((async () => {
-    const o = (await ref.get()).data();
-    if (o) await sendPush([o.customerId], { title: '¡Pedido entregado! ✅', body: 'Que lo disfrutes. Gracias por pedir con LlamaGO.', tag: `del-${orderId}`, urgent: true });
+    if (deliveredOrder) {
+      await sendPush([deliveredOrder.customerId], { title: '¡Pedido entregado! ✅', body: 'Que lo disfrutes. Gracias por pedir con LlamaGO.', tag: `del-${orderId}`, urgent: true });
+    }
   })());
+  // Avisar al admin en Telegram para liquidar su ganancia de envío al QR personal del repartidor (si el pedido fue prepago por QR)
+  if (deliveredOrder && deliveredOrder.paymentMethod === 'QR') {
+    const payoutBs = deliveredOrder.promo ? (deliveredOrder.customerFee ?? deliveredOrder.deliveryFee) : deliveredOrder.deliveryFee;
+    const msgLines = [
+      '✅ *DELIVERY ENTREGADO — PAGAR AL REPARTIDOR*',
+      '━━━━━━━━━━━━━━━━━━━━━━━',
+      `🏪 *Local:* ${escapeMarkdown(deliveredOrder.restaurantName)}`,
+      `🛵 *Repartidor:* ${escapeMarkdown(driverName)} (${escapeMarkdown(driverPhone || 'sin tel')})`,
+      `💵 *Transferir a su QR:* *${bs(payoutBs)}*${deliveredOrder.promo ? ' (envío promo; el resto ya se sumó como crédito en billetera)' : ''}`,
+      `🧾 *Pedido:* \`${deliveredOrder.id}\``,
+    ];
+    if (driverQr && TELEGRAM_TOKEN && TELEGRAM_ADMIN_CHAT_ID) {
+      const m = driverQr.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+      if (m) {
+        const buf = Buffer.from(m[2], 'base64');
+        const blob = new Blob([buf], { type: m[1] });
+        const tg = new FormData();
+        tg.append('chat_id', TELEGRAM_ADMIN_CHAT_ID);
+        tg.append('caption', msgLines.join('\n'));
+        tg.append('parse_mode', 'Markdown');
+        tg.append('photo', blob, 'qr-repartidor.jpg');
+        void fetch(telegramApi('sendPhoto'), { method: 'POST', body: tg }).catch(() => {});
+      } else {
+        void notifyAdmin(`${msgLines.join('\n').replace(/\*/g, '')}\nQR: ${driverQr}`);
+      }
+    } else {
+      void notifyAdmin(`${msgLines.join('\n').replace(/\*/g, '')}\n⚠️ Este repartidor aún no subió su QR personal en Billetera.`);
+    }
+  }
   return { ok: true };
 }
 
@@ -258,7 +314,7 @@ export async function tipOrder(db: Firestore, uid: string, orderId: string, amou
       total = Math.round((o.total + amount) * 100) / 100;
       restaurant = o.restaurantName;
       tx.update(ref, { tip: tip + amount, deliveryFee: fee, customerFee: (o.customerFee ?? o.deliveryFee) + amount, total });
-      tx.set(db.collection('delivery_open').doc(orderId), { deliveryFee: fee, total, createdAtMs: Date.now() }, { merge: true });
+      tx.set(db.collection('delivery_open').doc(orderId), { deliveryFee: fee, total: fee, createdAtMs: Date.now() }, { merge: true });
     });
   } catch (e: any) {
     return fail(e?.message || 'No se pudo subir el envío.');
@@ -274,7 +330,7 @@ export async function cancelOrder(db: Firestore, uid: string, orderId: string, r
       const o = (await tx.get(ref)).data() as DeliveryOrder | undefined;
       if (!o || o.customerId !== uid) throw new Error('Pedido no encontrado.');
       if (o.status === 'PICKED_UP') throw new Error('Tu pedido ya va en camino y no se puede cancelar.');
-      if (o.status !== 'PLACED' && o.status !== 'ACCEPTED') throw new Error('Este pedido ya terminó.');
+      if (!['AWAITING_PAYMENT', 'PLACED', 'ACCEPTED'].includes(o.status)) throw new Error('Este pedido ya terminó.');
       tx.update(ref, { status: 'CANCELLED', cancelledAtMs: Date.now(), cancelReason: clean(reason, 100) || 'Cancelado por el cliente' });
       tx.delete(db.collection('delivery_open').doc(orderId));
       if (o.promo) tx.set(db.collection('delivery_promos').doc(uid), { used: FieldValue.increment(-1) }, { merge: true });

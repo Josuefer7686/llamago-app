@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebaseAdmin';
-import { sendPush } from '@/lib/push';
+import { driverUids, sendPush } from '@/lib/push';
+import { bs, type DeliveryOrder } from '@/lib/delivery';
+import { openOrderFrom } from '@/lib/deliveryServer';
 import {
   TELEGRAM_TOKEN,
   TELEGRAM_ADMIN_CHAT_ID,
@@ -78,7 +80,131 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true });
       }
 
-      const [action, rechargeId] = String(cq.data || '').split(':');
+      const [action, targetId] = String(cq.data || '').split(':');
+
+      // ─── 2A. Aprobar / rechazar pago QR de Delivery ───
+      if ((action === 'del_approve' || action === 'del_reject') && targetId && /^del-[A-Za-z0-9-]+$/.test(targetId)) {
+        const orderRef = adminDb.collection('delivery_orders').doc(targetId);
+        const approving = action === 'del_approve';
+        let orderData: DeliveryOrder | undefined;
+
+        try {
+          await adminDb.runTransaction(async (tx) => {
+            const snap = await tx.get(orderRef);
+            if (!snap.exists) throw new Error('NOT_FOUND');
+            const o = snap.data() as DeliveryOrder;
+            if (o.status !== 'AWAITING_PAYMENT') throw new Error(`ALREADY:${o.status}`);
+            orderData = o;
+
+            if (approving) {
+              tx.update(orderRef, {
+                status: 'PLACED',
+                paymentStatus: 'PAID',
+                paidAtMs: Date.now(),
+              });
+              tx.set(adminDb.collection('delivery_open').doc(targetId), openOrderFrom({ ...o, status: 'PLACED' }));
+            } else {
+              tx.update(orderRef, {
+                paymentStatus: 'REJECTED',
+                paymentRejectReason: 'Comprobante rechazado. Sube una captura válida con el monto exacto.',
+              });
+            }
+          });
+        } catch (err: any) {
+          const msg = String(err?.message || '');
+          if (msg === 'NOT_FOUND') {
+            await answerCallback(callbackId, '⚠️ No encontré ese pedido.');
+          } else if (msg.startsWith('ALREADY:')) {
+            await answerCallback(callbackId, '⚠️ Este pedido ya fue procesado antes.');
+          } else {
+            console.error('Error procesando delivery QR:', err);
+            await answerCallback(callbackId, '⚠️ Error guardando el pedido. Intenta de nuevo.');
+          }
+          return NextResponse.json({ ok: true });
+        }
+
+        if (orderData) {
+          await Promise.race([
+            (async () => {
+              if (approving) {
+                await sendPush([orderData!.customerId], {
+                  title: '¡Pago QR aprobado! ✅',
+                  body: `Estamos buscando repartidor para tu pedido de ${orderData!.restaurantName}.`,
+                  tag: `del-${targetId}`,
+                  urgent: true,
+                });
+                await sendPush(await driverUids(), {
+                  title: '🍔 Nuevo pedido de delivery (QR pagado)',
+                  body: `${orderData!.restaurantName} · ganas ${bs(orderData!.deliveryFee)}`,
+                  tag: `del-${targetId}`,
+                  urgent: true,
+                });
+              } else {
+                await sendPush([orderData!.customerId], {
+                  title: 'Comprobante rechazado ❌',
+                  body: 'Tu comprobante QR no pudo verificarse. Vuelve a subir una captura válida.',
+                  tag: `del-${targetId}`,
+                  urgent: true,
+                });
+              }
+            })().catch(() => {}),
+            new Promise((r) => setTimeout(r, 4000)),
+          ]);
+        }
+
+        const timeStr = new Date().toLocaleTimeString('es-BO', {
+          timeZone: 'America/La_Paz',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+
+        await answerCallback(
+          callbackId,
+          approving
+            ? `✅ ¡Pago de ${bs(orderData?.total || 0)} aprobado! Pedido enviado a repartidores.`
+            : '❌ Comprobante rechazado.'
+        );
+
+        if (chatId && messageId) {
+          const stamp = approving
+            ? `✅ PAGO QR APROBADO (${bs(orderData?.total || 0)})\n🕒 ${timeStr} hrs · Enviado a repartidores.`
+            : `❌ COMPROBANTE RECHAZADO\n🕒 ${timeStr} hrs · El cliente puede subir otro.`;
+          const original = message.caption ?? message.text ?? '';
+          const editMethod = message.caption !== undefined ? 'editMessageCaption' : 'editMessageText';
+
+          // Botón 1-toque a WhatsApp del restaurante al aprobar
+          let nextKeyboard: { text: string; url: string }[][] = [];
+          if (approving && orderData?.restaurantPhone) {
+            const digits = orderData.restaurantPhone.replace(/\D/g, '');
+            const waDigits = digits.startsWith('591') ? digits : digits.length >= 8 ? `591${digits}` : digits;
+            if (waDigits.length >= 8) {
+              const itemsTxt = (orderData.items || []).map((i) => `• ${i.qty}x ${i.name}`).join('\n');
+              const waText = encodeURIComponent(
+                `Hola *${orderData.restaurantName}*, tenemos un pedido *PAGADO POR QR* en LlamaGO:\n\n${itemsTxt}\n\nUn repartidor ya va en camino a recogerlo.`
+              );
+              nextKeyboard = [[{ text: '📲 Avisar al restaurante por WhatsApp', url: `https://wa.me/${waDigits}?text=${waText}` }]];
+            }
+          }
+
+          await fetch(telegramApi(editMethod), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: chatId,
+              message_id: messageId,
+              ...(editMethod === 'editMessageCaption'
+                ? { caption: `${original}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n${stamp}` }
+                : { text: `${original}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n${stamp}` }),
+              reply_markup: { inline_keyboard: nextKeyboard },
+            }),
+          }).catch((e) => console.warn('No se pudo editar mensaje delivery Telegram:', e));
+        }
+
+        return NextResponse.json({ ok: true });
+      }
+
+      // ─── 2B. Aprobar / rechazar recarga de billetera ───
+      const rechargeId = targetId;
       if (!rechargeId || !/^rec-[A-Za-z0-9-]+$/.test(rechargeId) || (action !== 'approve' && action !== 'reject')) {
         await answerCallback(callbackId, 'Acción inválida');
         return NextResponse.json({ ok: true });

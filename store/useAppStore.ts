@@ -56,6 +56,7 @@ export type UserProfile = {
   plate?: string;
   verified?: boolean;
   walletBalance?: number; // Balance in BOB (e.g. 10.00, 20.00, 50.00 BOB)
+  deliveryPayoutQr?: string; // QR personal de vigencia larga solo para recibir pagos de delivery
   accountNumber?: string; // Digital Card Account No (e.g. RBT-4820-9182)
   hasCompletedDriverTutorial?: boolean;
   freeTripsRemaining?: number; // 5 viajes de regalo sin comisión en su primera bienvenida

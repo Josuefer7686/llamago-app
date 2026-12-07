@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, MessageCircle, Phone, ReceiptText } from 'lucide-react';
+import { Check, ChevronDown, Download, MessageCircle, Phone, QrCode, ReceiptText, Upload } from 'lucide-react';
+import { auth } from '@/lib/firebase';
+import { compressToLimit } from '@/lib/imageUtils';
 import { deliveryService } from '@/services/deliveryService';
 import { deliveryApi } from '@/services/deliveryService';
 import { MAX_TIP, STATUS_LABEL, TIP_OPTIONS, bs, distanceKm, isActiveOrder, type DeliveryOrder, type Restaurant } from '@/lib/delivery';
@@ -20,7 +22,8 @@ const STEPS = [
 ] as const;
 
 const SUB: Record<string, string> = {
-  PLACED: 'Avisamos a los repartidores cercanos. Suele tardar pocos minutos.',
+  AWAITING_PAYMENT: 'Escanea nuestro QR y sube tu comprobante para enviar el pedido a cocina y repartidores.',
+  PLACED: 'Pago confirmado. Avisamos a los repartidores cercanos.',
   ACCEPTED: 'Tu repartidor va al restaurante a recoger tu pedido.',
   PICKED_UP: 'Tu repartidor ya lo tiene y va hacia tu dirección.',
   DELIVERED: '¡Buen provecho! Gracias por pedir con LlamaGO.',
@@ -35,6 +38,7 @@ export function OrderTracking({ orderId, onBack, restaurants, onOpenRestaurant }
   const [items, setItems] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [uploadingQr, setUploadingQr] = useState(false);
   const [error, setError] = useState('');
   const [now, setNow] = useState(() => Date.now());
 
@@ -79,9 +83,40 @@ export function OrderTracking({ orderId, onBack, restaurants, onOpenRestaurant }
 
   const idx = STEPS.findIndex((s) => s.s === o.status);
   const cancelled = o.status === 'CANCELLED';
+  const awaitingQr = o.status === 'AWAITING_PAYMENT';
   const active = isActiveOrder(o);
-  const canCancel = o.status === 'PLACED' || o.status === 'ACCEPTED';
+  const canCancel = o.status === 'AWAITING_PAYMENT' || o.status === 'PLACED' || o.status === 'ACCEPTED';
   const waitedMin = Math.floor((now - o.createdAtMs) / 60000);
+
+  const uploadReceipt = async (file?: File) => {
+    if (!file || !o || uploadingQr) return;
+    setUploadingQr(true); setError('');
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) { setError('Inicia sesión de nuevo para subir el comprobante.'); setUploadingQr(false); return; }
+      const compressedDataUrl = await compressToLimit(file, 1400, 450_000);
+      const blob = await (await fetch(compressedDataUrl)).blob();
+      const fd = new FormData();
+      fd.append('orderId', o.id);
+      fd.append('receipt', blob, 'comprobante-qr.jpg');
+      const res = await fetch('/api/delivery/submit-payment', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: fd,
+      });
+      const json = await res.json().catch(() => ({ ok: false }));
+      if (!res.ok || !json.ok) {
+        haptics.error();
+        setError(json.error || 'No se pudo enviar el comprobante.');
+      } else {
+        haptics.success();
+      }
+    } catch {
+      haptics.error();
+      setError('No se pudo procesar esa foto.');
+    }
+    setUploadingQr(false);
+  };
 
   const addTip = async (amount: number) => {
     if (!o || busy) return;
@@ -122,7 +157,7 @@ export function OrderTracking({ orderId, onBack, restaurants, onOpenRestaurant }
             {eta != null && active && <p className="mt-2 inline-flex rounded-full bg-gold-primary/15 px-3 py-1 text-sm font-bold text-gold-primary">Llega en unos {eta} min</p>}
           </div>
 
-          {!cancelled && (
+          {!cancelled && !awaitingQr && (
             <ol className="flex items-start" aria-label="Avance del pedido">
               {STEPS.map((s, i) => {
                 const done = i <= idx;
@@ -137,6 +172,50 @@ export function OrderTracking({ orderId, onBack, restaurants, onOpenRestaurant }
                 );
               })}
             </ol>
+          )}
+
+          {awaitingQr && (
+            <section className="space-y-4 rounded-3xl border border-gold-primary/40 bg-surface p-4" aria-label="Pago QR">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 font-display text-base font-extrabold text-gold-primary">
+                  <QrCode className="h-5 w-5" aria-hidden /> Pago por QR
+                </span>
+                <span className="rounded-full bg-gold-primary/15 px-3 py-1 text-sm font-black text-gold-primary tabular-nums">
+                  {bs(o.total)}
+                </span>
+              </div>
+              {o.paymentStatus === 'VERIFYING' ? (
+                <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-center">
+                  <p className="font-display text-base font-extrabold text-emerald-300">Verificando tu comprobante…</p>
+                  <p className="mt-1 text-xs text-text-secondary">
+                    Apenas confirmemos el pago lanzaremos tu pedido a los repartidores en segundos.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {o.paymentStatus === 'REJECTED' && (
+                    <p role="alert" className="rounded-2xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-xs font-semibold text-red-200">
+                      {o.paymentRejectReason || 'El comprobante fue rechazado. Sube uno válido con el monto exacto.'}
+                    </p>
+                  )}
+                  <div className="overflow-hidden rounded-2xl border border-white/10 bg-white p-3 text-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/qr-recarga.png" alt="QR oficial LlamaGO" className="mx-auto max-h-60 w-auto object-contain" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <a href="/qr-recarga.png" download="QR-LlamaGO.png"
+                      className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-white/15 bg-surface-2 px-3 text-sm font-bold text-white touch-manipulation active:scale-[0.98]">
+                      <Download className="h-4 w-4" aria-hidden /> Guardar QR
+                    </a>
+                    <label className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gold-primary px-3 text-sm font-black text-background touch-manipulation active:scale-[0.98] ${uploadingQr ? 'opacity-60' : ''}`}>
+                      <Upload className="h-4 w-4" aria-hidden /> {uploadingQr ? 'Enviando…' : 'Subir comprobante'}
+                      <input type="file" accept="image/*" className="sr-only" disabled={uploadingQr}
+                        onChange={(e) => { void uploadReceipt(e.target.files?.[0]); e.target.value = ''; }} />
+                    </label>
+                  </div>
+                </>
+              )}
+            </section>
           )}
 
           {o.status === 'PLACED' && waitedMin >= 1 && (
@@ -199,7 +278,7 @@ export function OrderTracking({ orderId, onBack, restaurants, onOpenRestaurant }
                 ))}
                 <div className="flex justify-between border-t border-white/10 pt-2 text-text-secondary"><span>Envío{o.promo ? " (regalo de bienvenida 🎁)" : ""}</span><span className="tabular-nums">{o.promo && (o.customerFee ?? o.deliveryFee) < o.deliveryFee ? <><s className="mr-1.5 text-xs opacity-60">{bs(o.deliveryFee)}</s>{bs(o.customerFee ?? o.deliveryFee)}</> : bs(o.customerFee ?? o.deliveryFee)}</span></div>
                 {(o.tip ?? 0) > 0 && <div className="flex justify-between text-text-secondary"><span>Incluye extra para el repartidor</span><span className="tabular-nums">{bs(o.tip ?? 0)}</span></div>}
-                <div className="flex justify-between font-display text-base font-extrabold"><span>Total en efectivo</span><span className="tabular-nums text-gold-primary">{bs(o.total)}</span></div>
+                <div className="flex justify-between font-display text-base font-extrabold"><span>Total ({o.paymentMethod === 'QR' ? 'QR' : 'efectivo'})</span><span className="tabular-nums text-gold-primary">{bs(o.total)}</span></div>
                 <p className="pt-1 text-xs text-text-secondary">Entrega en: {o.address.text}{o.address.reference ? ` (${o.address.reference})` : ''}</p>
               </div>
             )}

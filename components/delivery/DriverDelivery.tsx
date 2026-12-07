@@ -2,7 +2,7 @@
 
 import { regionAt } from '@/lib/regions';
 import { useEffect, useRef, useState } from 'react';
-import { Banknote, Bike, MapPin, MessageCircle, Navigation, PackageCheck, Phone, Store, Wallet } from 'lucide-react';
+import { Bike, CheckCircle2, MapPin, MessageCircle, Navigation, PackageCheck, Phone, Store, Wallet } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { deliveryApi, deliveryService } from '@/services/deliveryService';
 import { useDeliveryAlerts } from '@/hooks/useDeliveryAlerts';
@@ -37,7 +37,7 @@ function OpenCard({ o, i, here, onTake, busy }: { o: OpenOrder; i: number; here:
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-semibold text-text-secondary">
           <span>{fmtKm(o.distanceKm)} de entrega</span>
           {toRest != null && <span>· {fmtKm(toRest)} hasta el local</span>}
-          <span className="flex items-center gap-1"><Banknote className="h-3.5 w-3.5" aria-hidden /> Cobras {bs(o.total)} en efectivo</span>
+          <span className="flex items-center gap-1 text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> Pedido ya pagado por QR</span>
         </div>
       </div>
       <div className="border-t border-white/10 p-3"><GoldButton onClick={onTake} loading={busy}>Tomar pedido</GoldButton></div>
@@ -110,8 +110,8 @@ function ActiveOrder({ o }: { o: DeliveryOrder }) {
               ))}
             </ul>
             {o.note && <p className="mt-2 rounded-xl bg-white/[0.06] px-3 py-2 text-xs text-text-secondary">Nota del cliente: {o.note}</p>}
-            <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3 font-display text-lg font-extrabold"><span className="flex items-center gap-2"><Wallet className="h-5 w-5 text-gold-primary" aria-hidden /> Cobrar al entregar</span><span className="tabular-nums text-gold-primary">{bs(o.total)}</span></div>
-            <p className="mt-1 text-xs text-text-secondary">Pagas el pedido en el local con tu dinero y cobras el total al cliente: tu ganancia es el envío ({bs(o.deliveryFee)}).{o.promo ? ` Es un pedido de bienvenida: el cliente paga la mitad del envío en efectivo y LlamaGO te regala la otra mitad (${bs(Math.max(0, o.deliveryFee - (o.customerFee ?? o.deliveryFee)))}) como crédito en tu billetera al entregar. Además no te cobra comisión.` : ""}</p>
+            <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3 font-display text-lg font-extrabold"><span className="flex items-center gap-2"><Wallet className="h-5 w-5 text-gold-primary" aria-hidden /> Tu ganancia de envío</span><span className="tabular-nums text-emerald-400">{bs(o.deliveryFee)}</span></div>
+            <p className="mt-1 text-xs text-text-secondary">Pedido ya pagado por QR: no pagues en el local ni cobres al cliente. Tu ganancia de envío se transfiere a tu QR personal de delivery.{o.promo ? ` En pedido de bienvenida: recibes ${bs(o.customerFee ?? o.deliveryFee)} por QR y ${bs(Math.max(0, o.deliveryFee - (o.customerFee ?? o.deliveryFee)))} se suman como crédito en tu billetera (sin comisión).` : ''}</p>
           </section>
 
           {error && <p role="alert" className="rounded-2xl bg-red-400/10 px-4 py-3 text-sm text-red-200">{error}</p>}
@@ -127,7 +127,7 @@ function ActiveOrder({ o }: { o: DeliveryOrder }) {
               <button type="button" onClick={() => { if (window.confirm('¿Soltar este pedido? Otro repartidor lo tomará.')) void act('release'); }} disabled={busy} className="min-h-11 w-full text-sm font-bold text-red-300 touch-manipulation">Soltar pedido</button>
             </>
           ) : (
-            <GoldButton onClick={() => { if (window.confirm(`¿Entregaste el pedido y cobraste ${bs(o.total)}?`)) void act('deliver'); }} loading={busy}><PackageCheck className="h-5 w-5" aria-hidden /> Entregué el pedido</GoldButton>
+            <GoldButton onClick={() => { if (window.confirm('¿Confirmas que entregaste el pedido al cliente?')) void act('deliver'); }} loading={busy}><PackageCheck className="h-5 w-5" aria-hidden /> Entregué el pedido</GoldButton>
           )}
         </div>
       </div>

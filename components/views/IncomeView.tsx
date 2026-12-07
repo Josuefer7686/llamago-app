@@ -5,9 +5,12 @@ import { useState, useEffect, useMemo } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { 
   DollarSign, TrendingUp, Clock, Bike, Calendar, QrCode, 
-  HelpCircle, AlertCircle, Star, MessageSquare, MapPin, Award
+  HelpCircle, AlertCircle, Star, MapPin, Award, Upload, CheckCircle2
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { doc, updateDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { compressToLimit } from '@/lib/imageUtils';
 import { LlamaGoCard } from '@/components/shared/LlamaGoCard';
 import { QrTopupModal } from '@/components/modals/QrTopupModal';
 import { DriverWalletTutorialModal } from '@/components/modals/DriverWalletTutorialModal';
@@ -16,11 +19,13 @@ import { haptics } from '@/utils/haptics';
 import { RewardsEntryCard } from '@/components/rewards/RewardsEntryCard';
 
 export const IncomeView = () => {
-  const { user, driverState, topUpWallet, setHasCompletedDriverTutorial } = useAppStore();
+  const { user, updateUserProfile, driverState, setHasCompletedDriverTutorial } = useAppStore();
 
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isTutorialModalOpen, setIsTutorialModalOpen] = useState(false);
   const [driverBox, setDriverBox] = useState<DriverBox | null>(null);
+  const [savingDeliveryQr, setSavingDeliveryQr] = useState(false);
+  const [qrMsg, setQrMsg] = useState('');
   const [loading, setLoading] = useState(true);
 
   // ID único permanente del conductor para su casillero exclusivo
@@ -102,6 +107,26 @@ export const IncomeView = () => {
     }
   };
 
+  const handleUploadDeliveryQr = async (file?: File) => {
+    if (!file || !user?.id || savingDeliveryQr) return;
+    setSavingDeliveryQr(true);
+    setQrMsg('');
+    try {
+      const dataUrl = await compressToLimit(file, 900, 120_000);
+      await updateDoc(doc(db, 'users', user.id), {
+        deliveryPayoutQr: dataUrl,
+        deliveryPayoutQrUpdatedAt: Date.now(),
+      });
+      updateUserProfile({ deliveryPayoutQr: dataUrl });
+      haptics.success();
+      setQrMsg('QR personal guardado.');
+    } catch {
+      haptics.error();
+      setQrMsg('No se pudo guardar ese QR. Intenta con otra imagen.');
+    }
+    setSavingDeliveryQr(false);
+  };
+
   return (
     <div className="w-full h-full bg-background p-4 sm:p-6 text-white overflow-y-auto no-scrollbar">
       <div className="pt-safe max-w-sm mx-auto space-y-5 pb-16">
@@ -166,6 +191,43 @@ export const IncomeView = () => {
             <QrCode className="w-4 h-4" />
             <span>Recargar Saldo (QR Bolivia Instantáneo)</span>
           </button>
+
+          {/* Tu QR personal para cobrar Deliverys */}
+          <div className="p-4 rounded-3xl bg-surface border border-gold-primary/30 space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-xl bg-gold-primary/15 border border-gold-primary/30 flex items-center justify-center text-gold-primary shrink-0">
+                  <QrCode className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-white">Tu QR personal para Deliverys</h3>
+                  <p className="text-[11px] text-text-secondary leading-snug">
+                    Sube un QR personal con <strong className="text-white">vigencia larga</strong>. Solo se usará para transferirte tus ganancias de Delivery.
+                  </p>
+                </div>
+              </div>
+              {user?.deliveryPayoutQr && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-bold text-emerald-300 shrink-0">
+                  <CheckCircle2 className="w-3 h-3" /> Listo
+                </span>
+              )}
+            </div>
+
+            {user?.deliveryPayoutQr && (
+              <div className="rounded-2xl bg-white p-2.5 flex justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={user.deliveryPayoutQr} alt="Mi QR personal de delivery" className="max-h-40 w-auto object-contain rounded-lg" />
+              </div>
+            )}
+
+            <label className={`w-full py-2.5 px-4 rounded-2xl border border-gold-primary/40 bg-gold-primary/10 hover:bg-gold-primary/20 text-gold-light font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition active:scale-95 ${savingDeliveryQr ? 'opacity-60' : ''}`}>
+              <Upload className="w-4 h-4" />
+              <span>{savingDeliveryQr ? 'Guardando QR…' : user?.deliveryPayoutQr ? 'Cambiar mi QR personal' : 'Subir mi QR personal'}</span>
+              <input type="file" accept="image/*" className="sr-only" disabled={savingDeliveryQr}
+                onChange={(e) => { void handleUploadDeliveryQr(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+            {qrMsg && <p className="text-[11px] text-center font-semibold text-gold-light">{qrMsg}</p>}
+          </div>
         </div>
 
         {/* Centro de recompensas */}

@@ -92,8 +92,9 @@ export interface CartLine {
   notes: string;
 }
 
-export type OrderStatus = 'PLACED' | 'ACCEPTED' | 'PICKED_UP' | 'DELIVERED' | 'CANCELLED';
+export type OrderStatus = 'AWAITING_PAYMENT' | 'PLACED' | 'ACCEPTED' | 'PICKED_UP' | 'DELIVERED' | 'CANCELLED';
 export type DeliveryPayment = 'CASH' | 'QR';
+export type PaymentStatus = 'PENDING_QR' | 'VERIFYING' | 'PAID' | 'REJECTED';
 
 export interface OrderItem {
   itemId: string;
@@ -130,6 +131,10 @@ export interface DeliveryOrder {
   distanceKm: number;
   address: { text: string; reference: string; lat: number; lng: number };
   paymentMethod: DeliveryPayment;
+  paymentStatus?: PaymentStatus;
+  paymentRejectReason?: string;
+  paymentSubmittedAtMs?: number;
+  paidAtMs?: number;
   note: string;
   status: OrderStatus;
   driverId?: string;
@@ -167,7 +172,7 @@ export interface OpenOrder {
 
 export const isStore = (r?: Pick<Restaurant, 'kind'> | null) => r?.kind === 'STORE';
 
-export const ACTIVE_STATUSES: OrderStatus[] = ['PLACED', 'ACCEPTED', 'PICKED_UP'];
+export const ACTIVE_STATUSES: OrderStatus[] = ['AWAITING_PAYMENT', 'PLACED', 'ACCEPTED', 'PICKED_UP'];
 export const isActiveOrder = (o?: Pick<DeliveryOrder, 'status'> | null) => !!o && ACTIVE_STATUSES.includes(o.status);
 
 export const DELIVERY_CATEGORIES = [
@@ -175,6 +180,7 @@ export const DELIVERY_CATEGORIES = [
 ] as const;
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
+  AWAITING_PAYMENT: 'Esperando pago QR',
   PLACED: 'Buscando repartidor',
   ACCEPTED: 'Preparando tu pedido',
   PICKED_UP: 'En camino',

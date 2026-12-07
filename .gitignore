@@ -40,3 +40,6 @@ backups/
 .antigravity/
 .env.local.bak-*
 .cache-scz/
+
+# App nativa Flutter (aislada de Vercel Next.js)
+llamago_flutter/

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart3, ChevronLeft, Copy, ImagePlus, Megaphone, Pencil, Plus, Trash2 } from 'lucide-react';
+import { BarChart3, ChevronLeft, ClipboardPaste, Copy, ImagePlus, Megaphone, Pencil, Plus, Trash2 } from 'lucide-react';
 import { AD_PLANS, DELIVERY_CATEGORIES, STATUS_LABEL, activePlan, bs, isStore, type AdPlan, type MenuItem, type OrderStatus, type Restaurant } from '@/lib/delivery';
 import { compressToLimit } from '@/lib/imageUtils';
 
@@ -32,29 +32,179 @@ function Switch({ on, onChange, label: l }: { on: boolean; onChange: (v: boolean
 function PhotoField({ value, onChange, text }: { value: string; onChange: (v: string) => void; text: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const pick = async (f?: File) => {
+  const pick = async (f?: File | Blob | null) => {
     if (!f) return;
     setBusy(true); setErr('');
-    try { onChange(await compressToLimit(f, 1000, 150_000)); } catch { setErr('No se pudo usar esa foto.'); }
+    try {
+      const file = f instanceof File ? f : new File([f], 'clipboard.png', { type: f.type || 'image/png' });
+      onChange(await compressToLimit(file, 1000, 150_000));
+    } catch {
+      setErr('No se pudo usar esa foto.');
+    }
     setBusy(false);
   };
+  const pasteFromClipboard = async () => {
+    setErr('');
+    if (!navigator.clipboard?.read) {
+      setErr('Tu navegador no permite leer el botón Pegar; toca aquí y presiona Ctrl+V.');
+      return;
+    }
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const imgType = item.types.find((t) => t.startsWith('image/'));
+        if (imgType) {
+          await pick(await item.getType(imgType));
+          return;
+        }
+      }
+      setErr('No hay ninguna imagen copiada en el portapapeles.');
+    } catch {
+      setErr('Permiso denegado o sin imagen; haz clic en la foto y presiona Ctrl+V.');
+    }
+  };
+  const handlePaste = (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith('image/')) {
+        e.preventDefault();
+        void pick(item.getAsFile());
+        return;
+      }
+    }
+  };
   return (
-    <div>
-      <span className={label}>{text}</span>
+    <div onPaste={handlePaste} tabIndex={0} className="outline-none">
+      <div className="mb-1.5 flex items-center justify-between">
+        <span className="text-sm font-semibold text-text-secondary">{text}</span>
+        <button type="button" onClick={pasteFromClipboard} disabled={busy}
+          className="flex h-8 items-center gap-1.5 rounded-lg border border-gold-primary/40 bg-gold-primary/10 px-2.5 text-xs font-bold text-gold-light hover:bg-gold-primary/20 disabled:opacity-50">
+          <ClipboardPaste className="h-3.5 w-3.5" aria-hidden /> Pegar imagen
+        </button>
+      </div>
       <label className="flex h-36 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-dashed border-white/20 bg-surface-2 text-text-secondary hover:border-gold-primary/50">
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={value} alt="" className="h-full w-full object-cover" />
         ) : (
-          <span className="flex flex-col items-center gap-1 text-sm"><ImagePlus className="h-6 w-6" aria-hidden /> {busy ? 'Procesando…' : 'Subir foto'}</span>
+          <span className="flex flex-col items-center gap-1 text-center text-sm"><ImagePlus className="h-6 w-6" aria-hidden /> {busy ? 'Procesando…' : 'Subir foto o presionar Ctrl+V'}</span>
         )}
-        <input type="file" accept="image/*" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
+        <input type="file" accept="image/*" className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
       </label>
       <div className="mt-1.5 flex items-center justify-between text-xs text-text-secondary">
-        <span>{busy ? 'Procesando…' : value ? 'Toca la foto para cambiarla' : 'JPG o PNG, se reduce sola'}</span>
+        <span>{busy ? 'Procesando…' : value ? 'Toca la foto para cambiarla o Ctrl+V' : 'JPG, PNG o imagen copiada del portapapeles'}</span>
         {value && <button type="button" onClick={() => onChange('')} className="font-semibold text-red-300">Quitar</button>}
       </div>
       {err && <p role="alert" className="mt-1 text-xs text-red-300">{err}</p>}
+    </div>
+  );
+}
+
+const WEEK_DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
+const TIME_SLOTS: string[] = [];
+for (let h = 6; h <= 23; h++) {
+  TIME_SLOTS.push(`${String(h).padStart(2, '0')}:00`, `${String(h).padStart(2, '0')}:30`);
+}
+TIME_SLOTS.push('00:00');
+
+function parseHoursValue(raw: string): { days: string[]; open: string; close: string } {
+  const s = (raw || '').trim();
+  const times = s.match(/\d{1,2}:\d{2}/g);
+  const open = times?.[0] ? times[0].padStart(5, '0') : '10:30';
+  const close = times?.[1] ? times[1].padStart(5, '0') : '23:00';
+  if (s.includes('Lun–Vie')) return { days: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'], open, close };
+  if (s.includes('Lun–Sáb')) return { days: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], open, close };
+  const matchedDays = WEEK_DAYS.filter((d) => s.includes(d));
+  if (matchedDays.length >= 2 && !s.includes('Lun–Dom')) return { days: matchedDays, open, close };
+  return { days: [...WEEK_DAYS], open, close };
+}
+
+function formatHoursValue(days: string[], open: string, close: string): string {
+  const ordered = WEEK_DAYS.filter((d) => days.includes(d));
+  let dayLabel = 'Lun–Dom';
+  if (ordered.length === 7 || ordered.length === 0) dayLabel = 'Lun–Dom';
+  else if (ordered.length === 6 && !ordered.includes('Dom')) dayLabel = 'Lun–Sáb';
+  else if (ordered.length === 5 && !ordered.includes('Sáb') && !ordered.includes('Dom')) dayLabel = 'Lun–Vie';
+  else dayLabel = ordered.join(', ');
+  return `${dayLabel} · ${open}–${close}`;
+}
+
+function HoursPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const init = parseHoursValue(value);
+  const [days, setDays] = useState<string[]>(init.days);
+  const [openTime, setOpenTime] = useState<string>(init.open);
+  const [closeTime, setCloseTime] = useState<string>(init.close);
+  const [picking, setPicking] = useState<'open' | 'close' | null>(null);
+
+  const commit = (d: string[], o: string, c: string) => {
+    setDays(d); setOpenTime(o); setCloseTime(c);
+    onChange(formatHoursValue(d, o, c));
+  };
+
+  const toggleDay = (day: string) => {
+    const exists = days.includes(day);
+    const next = exists ? (days.length > 1 ? days.filter((x) => x !== day) : days) : [...days, day];
+    commit(next, openTime, closeTime);
+  };
+
+  return (
+    <div className="space-y-2.5 rounded-xl border border-white/10 bg-surface-2 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-semibold text-text-secondary">Días y horario de atención</span>
+        <span className="rounded-lg bg-gold-primary/15 px-2.5 py-1 text-xs font-bold text-gold-light">{value || formatHoursValue(days, openTime, closeTime)}</span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {([['Todos', [...WEEK_DAYS]], ['Lun–Sáb', ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']], ['Lun–Vie', ['Lun', 'Mar', 'Mié', 'Jue', 'Vie']]] as const).map(([lbl, list]) => {
+          const active = list.length === days.length && list.every((d) => days.includes(d));
+          return (
+            <button key={lbl} type="button" onClick={() => commit([...list], openTime, closeTime)}
+              className={`h-8 rounded-lg border px-2.5 text-xs font-bold ${active ? 'border-gold-primary bg-gold-primary/20 text-gold-light' : 'border-white/10 text-text-secondary hover:text-white'}`}>
+              {lbl}
+            </button>
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {WEEK_DAYS.map((d) => {
+          const on = days.includes(d);
+          return (
+            <button key={d} type="button" onClick={() => toggleDay(d)}
+              className={`h-9 rounded-lg border text-xs font-bold transition ${on ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200' : 'border-white/10 bg-surface text-text-secondary'}`}>
+              {d}
+            </button>
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => setPicking(picking === 'open' ? null : 'open')}
+          className={`flex h-10 items-center justify-between rounded-xl border px-3 text-sm font-semibold ${picking === 'open' ? 'border-gold-primary bg-gold-primary/15 text-gold-light' : 'border-white/10 bg-surface text-white'}`}>
+          <span className="text-xs text-text-secondary">Abre</span>
+          <span className="font-bold tabular-nums">{openTime}</span>
+        </button>
+        <button type="button" onClick={() => setPicking(picking === 'close' ? null : 'close')}
+          className={`flex h-10 items-center justify-between rounded-xl border px-3 text-sm font-semibold ${picking === 'close' ? 'border-gold-primary bg-gold-primary/15 text-gold-light' : 'border-white/10 bg-surface text-white'}`}>
+          <span className="text-xs text-text-secondary">Cierra</span>
+          <span className="font-bold tabular-nums">{closeTime}</span>
+        </button>
+      </div>
+      {picking && (
+        <div className="grid max-h-44 grid-cols-4 gap-1.5 overflow-y-auto rounded-xl border border-white/10 bg-surface p-2 sm:grid-cols-6">
+          {TIME_SLOTS.map((t) => {
+            const selected = (picking === 'open' ? openTime : closeTime) === t;
+            return (
+              <button key={t} type="button" onClick={() => {
+                if (picking === 'open') commit(days, t, closeTime);
+                else commit(days, openTime, t);
+                setPicking(null);
+              }}
+                className={`h-8 rounded-lg text-xs font-bold tabular-nums ${selected ? 'bg-gold-primary text-background' : 'bg-surface-2 text-white/85 hover:bg-white/10'}`}>
+                {t}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -135,10 +285,10 @@ function RestaurantForm({ initial, onDone }: { initial: Partial<Restaurant>; onD
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div><label className={label}>WhatsApp / teléfono</label><input className={input} inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+59171234567" /></div>
-        <div><label className={label}>Horario</label><input className={input} value={f.hours} onChange={(e) => set('hours', e.target.value)} placeholder="11:00 - 22:00" /></div>
         <div><label className={label}>Pedido mínimo (Bs)</label><input className={input} inputMode="decimal" value={f.minOrder} onChange={(e) => set('minOrder', e.target.value)} placeholder="0" /></div>
         <div><label className={label}>Calificación (1 a 5)</label><input className={input} inputMode="decimal" value={f.rating} onChange={(e) => set('rating', e.target.value)} placeholder="4.8" /></div>
       </div>
+      <HoursPicker value={f.hours} onChange={(v) => set('hours', v)} />
       <div className="flex items-center justify-between rounded-xl bg-surface-2 px-4 py-3"><span className="text-[15px] font-semibold">Abierto ahora</span><Switch on={f.open} onChange={(v) => set('open', v)} label="Abierto ahora" /></div>
       <div className="flex items-center justify-between rounded-xl bg-surface-2 px-4 py-3"><span className="text-[15px] font-semibold">Visible en la app</span><Switch on={f.active} onChange={(v) => set('active', v)} label="Visible en la app" /></div>
       {err && <p role="alert" className="rounded-xl bg-red-400/10 px-3 py-2 text-sm text-red-200">{err}</p>}
@@ -171,7 +321,13 @@ function ItemForm({ restaurantId, initial, categories, onDone }: { restaurantId:
   return (
     <div className="space-y-4">
       <div><label className={label}>Nombre del plato</label><input className={input} value={f.name} onChange={(e) => set('name', e.target.value)} maxLength={60} /></div>
-      <div><label className={label}>Descripción</label><input className={input} value={f.description} onChange={(e) => set('description', e.target.value)} maxLength={140} placeholder="Qué lleva, cómo viene" /></div>
+      <div>
+        <div className="mb-1.5 flex items-center justify-between">
+          <label className="text-sm font-semibold text-text-secondary">Descripción</label>
+          <span className="text-xs text-text-secondary tabular-nums">{f.description.length}/400</span>
+        </div>
+        <textarea className="w-full rounded-xl border border-white/10 bg-surface-2 px-3 py-2.5 text-[15px] text-white placeholder:text-text-secondary focus:border-gold-primary/60 focus:outline-none" rows={3} value={f.description} onChange={(e) => set('description', e.target.value)} maxLength={400} placeholder="Qué lleva, guarniciones, salsas, tamaño aproximado..." />
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <div><label className={label}>Precio (Bs)</label><input className={input} inputMode="decimal" value={f.price} onChange={(e) => set('price', e.target.value)} /></div>
         <div><label className={label}>Sección del menú</label><input className={input} list="cats" value={f.category} onChange={(e) => set('category', e.target.value)} placeholder="Ej.: Combos" /><datalist id="cats">{categories.map((c) => <option key={c} value={c} />)}</datalist></div>
@@ -299,7 +455,6 @@ export function DeliveryManager({ onUnauthorized }: { onUnauthorized: () => void
               <div className="mt-2 flex gap-2">
                 <button onClick={() => setMenuOf(r)} className="h-9 rounded-lg bg-white/[0.08] px-3 text-sm font-semibold">Menú</button>
                 <button onClick={() => setEditR(r)} className="h-9 rounded-lg border border-white/10 px-3 text-sm font-semibold">Editar</button>
-                <button onClick={() => setPlanOf(r)} className="flex h-9 items-center gap-1.5 rounded-lg border border-gold-primary/40 px-3 text-sm font-semibold text-gold-light"><Megaphone className="h-3.5 w-3.5" aria-hidden /> Plan</button>
                 <button onClick={() => setPlanOf(r)} className="flex h-9 items-center gap-1.5 rounded-lg border border-gold-primary/40 px-3 text-sm font-semibold text-gold-light"><Megaphone className="h-3.5 w-3.5" aria-hidden /> Plan</button>
                 <button onClick={async () => { if (window.confirm(`¿Borrar "${r.name}" y todo su menú? No se puede deshacer.`) && await act({ action: 'deleteRestaurant', id: r.id }, 'Restaurante borrado')) load(); }} aria-label="Borrar restaurante" className="ml-auto grid h-9 w-9 place-items-center rounded-lg border border-white/10 text-red-300"><Trash2 className="h-4 w-4" aria-hidden /></button>
               </div>
