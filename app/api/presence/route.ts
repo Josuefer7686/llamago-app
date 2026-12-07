@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
 
   // Actualizar metadatos de plataforma/versión en users/{uid} solo cuando cambia o una vez por hora (evita escrituras de más)
   const hourChanged = !prev || hourKey(Number(prev.at) || 0) !== hourKey(now);
-  const metaChanged = !prev || prev.platform !== platform || (isApk && Number(prev.versionCode || 0) !== versionCode);
+  const metaChanged = !prev || prev.platform !== platform || (isApk && (Number(prev.versionCode || 0) !== versionCode || prev.appVersion !== appVersion));
   if (hourChanged || metaChanged) {
     const userPatch: Record<string, any> = { lastPlatform: platform, lastSeenAt: now };
     if (isApk) {

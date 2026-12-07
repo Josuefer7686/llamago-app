@@ -55,11 +55,16 @@ export async function GET(req: NextRequest) {
   ]);
 
   const updRoot = updSnap.exists ? (updSnap.data() as Record<string, any>) : {};
-  const cfgCode = Number(updRoot?.driver?.versionCode) || 0;
-  const latestVersionCode = Math.max(LATEST_VERSION_CODE_FLOOR, cfgCode);
-  const latestVersionName = cfgCode >= LATEST_VERSION_CODE_FLOOR && updRoot?.driver?.versionName
+  const driverCfgCode = Number(updRoot?.driver?.versionCode) || 0;
+  const passengerCfgCode = Number(updRoot?.passenger?.versionCode) || driverCfgCode;
+  const driverLatestCode = Math.max(LATEST_VERSION_CODE_FLOOR, driverCfgCode);
+  const passengerLatestCode = Math.max(LATEST_VERSION_CODE_FLOOR, passengerCfgCode);
+  const latestVersionCode = Math.max(driverLatestCode, passengerLatestCode);
+  const latestVersionName = driverCfgCode >= LATEST_VERSION_CODE_FLOOR && updRoot?.driver?.versionName
     ? String(updRoot.driver.versionName)
-    : '1.0.4';
+    : (passengerCfgCode >= LATEST_VERSION_CODE_FLOOR && updRoot?.passenger?.versionName
+      ? String(updRoot.passenger.versionName)
+      : '1.0.4');
 
   const fcmByUid = new Map<string, number>();
   subsSnap.forEach((d) => {
@@ -116,7 +121,13 @@ export async function GET(req: NextRequest) {
     const onl = onlineByUid.get(d.id);
     const fcmAt = fcmByUid.get(d.id) ?? 0;
 
-    const versionCode = Math.max(Number(u.lastVersionCode) || 0, pres?.versionCode || 0);
+    const uVc = Number(u.lastVersionCode) || 0;
+    const pVc = pres?.versionCode || 0;
+    const versionCode = Math.max(uVc, pVc);
+    const resolvedAppVersion = pVc >= uVc
+      ? String(pres?.appVersion || u.lastAppVersion || '')
+      : String(u.lastAppVersion || pres?.appVersion || '');
+    const roleLatestCode = role === 'DRIVER' ? driverLatestCode : passengerLatestCode;
     const hasApkSignal =
       versionCode > 0 ||
       u.lastPlatform === 'android_apk' ||
@@ -126,12 +137,12 @@ export async function GET(req: NextRequest) {
 
     let bucket: BucketKey;
     let appVersion = '';
-    if (versionCode >= latestVersionCode) {
+    if (versionCode >= roleLatestCode) {
       bucket = 'apkLatest';
-      appVersion = String(u.lastAppVersion || pres?.appVersion || latestVersionName);
+      appVersion = resolvedAppVersion || latestVersionName;
     } else if (hasApkSignal) {
       bucket = 'apkOld';
-      appVersion = String(u.lastAppVersion || (fcmAt > 0 ? 'v1.0.2–1.0.3' : 'v1.0.0–1.0.1'));
+      appVersion = resolvedAppVersion || (fcmAt > 0 ? 'v1.0.2–1.0.3' : 'v1.0.0–1.0.1');
     } else {
       bucket = 'web';
       appVersion = 'Web';
