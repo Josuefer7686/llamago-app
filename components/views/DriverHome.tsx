@@ -74,6 +74,7 @@ export const DriverHome = () => {
   const activeTripRef = useRef(activeTrip);
   const pendingRequestRef = useRef(pendingRequest);
   const lastAlertedRideIdRef = useRef<string | null>(null);
+  const openedRideRef = useRef<string | null>(null);
   const acceptedAtMsRef = useRef<number>(0);
 
   useEffect(() => {
@@ -268,9 +269,21 @@ export const DriverHome = () => {
         return;
       }
       if (params.has('openRide')) {
+        const openRide = params.get('openRide');
         params.delete('openRide');
         const rest = params.toString();
         window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
+        // Si tocó un aviso de "subieron el precio" y el pedido ya no existe (se canceló o lo tomó otro),
+        // se le avisa al conductor en vez de dejarlo mirando el mapa sin explicación.
+        if (openRide) {
+          openedRideRef.current = openRide;
+          setTimeout(() => {
+            if (openedRideRef.current === openRide) {
+              openedRideRef.current = null;
+              setRequestNotice('El pedido ya fue cancelado.');
+            }
+          }, 6000);
+        }
       }
     }
     const withinShift = !driverOnlineSince || (Date.now() - driverOnlineSince) < 12 * 60 * 60 * 1000;
@@ -469,6 +482,10 @@ export const DriverHome = () => {
     let latest: any[] = [];
     const createdMs = (r: any) => r.createdAtMs || (typeof r.createdAt?.toMillis === 'function' ? r.createdAt.toMillis() : (r.createdAt?.seconds ? r.createdAt.seconds * 1000 : 0));
     const handle = (pendingRides: any[]) => {
+      // El conductor tocó un aviso: si el pedido sigue vivo, no hay nada que avisar.
+      if (openedRideRef.current && pendingRides.some((r) => r.id === openedRideRef.current)) {
+        openedRideRef.current = null;
+      }
       // Filtrar solicitudes que este chofer específico ya rechazó
       let rejected: string[] = [];
       try {

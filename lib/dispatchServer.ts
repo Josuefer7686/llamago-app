@@ -88,3 +88,64 @@ export async function pushRideWave(db: Firestore, rideId: string, ride: Record<s
   });
   return { wave: index, radiusKm: Number.isFinite(radiusKm) ? radiusKm : null, sent, notified: notified.length };
 }
+
+/**
+ * Aviso por AUMENTO DE PRECIO (Price Boost). Se manda a todos los conductores
+ * que pueden servir el viaje (conectados y con avisos activados), sin importar
+ * la oleada: el pasajero subió el precio y queremos que lo escuchen más.
+ * No toca pushedTo (así siguen llegando las oleadas normales).
+ */
+export async function pushRideBoost(db: Firestore, rideId: string, ride: Record<string, any>) {
+  const now = Date.now();
+  const createdMs = Number(ride.createdAtMs) || now;
+  if (now - createdMs > MAX_SEARCH_MS) return { skipped: true, expired: true };
+  if (ride.status !== 'SEARCHING_DRIVER' || ride.driverId) return { skipped: true };
+
+  const pickup = ride.pickup;
+  const dest = ride.destination?.name ? ` → ${snippet(ride.destination.name)}` : '';
+  const price = ride.meter ? `desde Bs ${ride.price} (taxímetro)` : `Bs ${ride.price}`;
+  const boosted = Number(ride.price) - (Number(ride.boostStartPrice) || Number(ride.price));
+  const extra = boosted > 0 ? ` (+${boosted} Bs de aumento)` : '';
+
+  const online = await db.collection('online_drivers').get();
+  const near: { uid: string; km: number }[] = [];
+  for (const d of online.docs) {
+    const x = d.data();
+    const last = typeof x.lastActive?.toMillis === 'function' ? x.lastActive.toMillis() : (Number(x.connectedAtMs) || 0);
+    const maxAge = x.backgroundPush === true ? SHIFT_MS : PRESENCE_MS;
+    if (!last || now - last > maxAge) continue;
+    if (d.id === ride.passengerId || !canServe(x.vehicleType, ride.serviceType) || !classAllows(x.autoClass, ride.tier)) continue;
+    const loc = x.currentLocation;
+    if (!loc || !pickup || !Number.isFinite(loc.lat)) { near.push({ uid: d.id, km: NaN }); continue; }
+    if (regionAt(loc.lat, loc.lng) !== regionAt(pickup.lat, pickup.lng)) continue;
+    near.push({ uid: d.id, km: distanceKm(loc, pickup) });
+  }
+  near.sort((a, b) => (a.km || 99) - (b.km || 99));
+
+  // También los que tienen avisos activados pero la app cerrada (solo Riberalta y nunca Confort/Premium)
+  const notifiedIds = new Set(near.map((n) => n.uid));
+  if ((!pickup || regionAt(pickup.lat, pickup.lng) === 'RIBERALTA') && !['COMFORT', 'PREMIUM'].includes(ride.tier)) {
+    const vehicle = ride.serviceType === 'REMOLCADA' ? 'MOTOTAXI' : ride.serviceType;
+    const offline = (await driverUids(vehicle)).filter((u) => u !== ride.passengerId && !notifiedIds.has(u));
+    for (const u of offline) near.push({ uid: u, km: NaN });
+  }
+
+  const counts = await Promise.all(near.slice(0, 60).map(({ uid, km }) => {
+    const tier = Number.isFinite(km) ? tierFor(km) : 'normal';
+    const title = tier === 'golden'
+      ? `💰 ¡Precio subió a ${price}!`
+      : `💰 Subieron el precio: ${price}`;
+    const body = `${extra}${dest}${Number.isFinite(km) ? ` · a ${fmtDist(km)} de ti` : ''}`.trim();
+    return sendPush([uid], {
+      title,
+      body,
+      url: `/?openRide=${encodeURIComponent(rideId)}`,
+      tag: `ride-boost-${rideId}`,
+      urgent: true,
+      pushType: 'ride_boost',
+      extraData: { rideId, price: String(ride.price) },
+    }).catch(() => 0);
+  }));
+  const sent = counts.reduce((a: number, b: number) => a + b, 0);
+  return { sent, notified: near.length };
+}

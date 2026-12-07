@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { verifyCaller } from '@/lib/safety';
 import { sendPush } from '@/lib/push';
-import { pushRideWave } from '@/lib/dispatchServer';
+import { pushRideBoost, pushRideWave } from '@/lib/dispatchServer';
 import { trackRideDoc } from '@/lib/rewardsServer';
 
 export const runtime = 'nodejs';
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   if (!id) return NextResponse.json({ ok: false }, { status: 400 });
 
   try {
-    if (event === 'ride_chat' || event === 'ride_new' || event === 'ride_wave' || event === 'ride_update' || event === 'ride_arrived') {
+    if (event === 'ride_chat' || event === 'ride_new' || event === 'ride_wave' || event === 'ride_update' || event === 'ride_arrived' || event === 'ride_boost') {
       const ref = db.collection('rides').doc(id);
       const ride = (await ref.get()).data();
       if (!ride) return NextResponse.json({ ok: false }, { status: 404 });
@@ -64,6 +64,13 @@ export async function POST(req: NextRequest) {
         if (!isPassenger || ride.status !== 'SEARCHING_DRIVER' || ride.driverId) return NextResponse.json({ ok: true, skipped: true });
         if (event === 'ride_new') { if (ride.pushNew) return NextResponse.json({ ok: true, skipped: true }); await ref.update({ pushNew: true }); }
         const r = await pushRideWave(db, id, ride);
+        return NextResponse.json({ ok: true, ...r });
+      }
+
+      // El pasajero subió el precio (Price Boost): avisar a todos los conductores
+      if (event === 'ride_boost') {
+        if (!isPassenger || ride.status !== 'SEARCHING_DRIVER' || ride.driverId) return NextResponse.json({ ok: true, skipped: true });
+        const r = await pushRideBoost(db, id, ride);
         return NextResponse.json({ ok: true, ...r });
       }
 

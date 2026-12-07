@@ -370,6 +370,51 @@ class AudioSynthesizer {
     osc2.start(now + 0.15);
     osc2.stop(now + 0.7);
   }
+
+  /**
+   * Coin/Money sound for Price Boost feature.
+   * Crisp metallic "ching" like a coin dropping.
+   */
+  coinChing() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Main ching - high metallic tone
+    const osc1 = ctx.createOscillator();
+    const gain1 = ctx.createGain();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(2000, now); // High C7
+    gain1.gain.setValueAtTime(0.35, now);
+    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc1.connect(gain1);
+    gain1.connect(ctx.destination);
+    osc1.start(now);
+    osc1.stop(now + 0.15);
+
+    // Harmonics for metallic feel
+    const osc2 = ctx.createOscillator();
+    const gain2 = ctx.createGain();
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(2637, now + 0.01); // E7
+    gain2.gain.setValueAtTime(0.2, now + 0.01);
+    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc2.connect(gain2);
+    gain2.connect(ctx.destination);
+    osc2.start(now + 0.01);
+    osc2.stop(now + 0.12);
+
+    const osc3 = ctx.createOscillator();
+    const gain3 = ctx.createGain();
+    osc3.type = 'sine';
+    osc3.frequency.setValueAtTime(3136, now + 0.02); // G7
+    gain3.gain.setValueAtTime(0.12, now + 0.02);
+    gain3.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    osc3.connect(gain3);
+    gain3.connect(ctx.destination);
+    osc3.start(now + 0.02);
+    osc3.stop(now + 0.1);
+  }
 }
 
 export const audio = new AudioSynthesizer();

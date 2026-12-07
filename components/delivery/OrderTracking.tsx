@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Download, MessageCircle, Phone, QrCode, ReceiptText, Upload } from 'lucide-react';
+import { Check, ChevronDown, Coins, Download, Magnet, MessageCircle, Phone, QrCode, ReceiptText, Upload } from 'lucide-react';
 import { auth } from '@/lib/firebase';
 import { compressToLimit } from '@/lib/imageUtils';
 import { deliveryService } from '@/services/deliveryService';
@@ -120,7 +120,9 @@ export function OrderTracking({ orderId, onBack, restaurants, onOpenRestaurant }
 
   const addTip = async (amount: number) => {
     if (!o || busy) return;
-    haptics.impact(); setBusy(true); setError('');
+    haptics.impact();
+    try { audio.coinChing(); } catch { /* sin audio */ }
+    setBusy(true); setError('');
     const r = await deliveryApi('tip', { orderId: o.id, amount });
     setBusy(false);
     if (!r.ok) { haptics.error(); setError(r.error || 'No se pudo subir el envío.'); return; }
@@ -215,6 +217,27 @@ export function OrderTracking({ orderId, onBack, restaurants, onOpenRestaurant }
                   </div>
                 </>
               )}
+            </section>
+          )}
+
+          {o.status === 'PLACED' && (o.tip ?? 0) < MAX_TIP && (
+            <section className="space-y-2.5 rounded-3xl border border-gold-primary/40 bg-gradient-to-b from-gold-primary/15 to-transparent p-4" aria-label="Aumentar el envío">
+              <div className="flex items-center gap-2">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-gold-primary/20 text-gold-primary"><Coins className="h-4 w-4" aria-hidden /></span>
+                <h2 className="font-display text-base font-extrabold leading-tight">¿Quieres que lo tomen más rápido?</h2>
+              </div>
+              <button type="button" disabled={busy} onClick={() => void addTip(1)}
+                className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-gold-primary to-gold-light font-display text-base font-black text-background shadow-[0_10px_24px_-10px_rgba(255,198,26,0.8)] touch-manipulation transition-transform duration-150 ease-out active:scale-[0.97] disabled:opacity-50">
+                <Coins className="h-5 w-5 stroke-[2.5]" aria-hidden />
+                <span className="tabular-nums">+1 BOB</span>
+                <span className="h-4 w-px bg-background/25" aria-hidden />
+                <span className="flex items-center gap-1 text-[13px] font-bold"><Magnet className="h-4 w-4" aria-hidden /> Atraer más</span>
+              </button>
+              <p className="text-[11px] leading-snug text-white/70">
+                <span className="font-semibold text-gold-light">Mientras más subas el precio, más repartidores te escucharán.</span>{' '}
+                Se suma al envío y va completo para el repartidor.
+              </p>
+              {(o.tip ?? 0) > 0 && <p className="text-sm font-bold text-gold-primary">Ya ofreces {bs(o.tip ?? 0)} extra. Avisamos de nuevo a los repartidores.</p>}
             </section>
           )}
 

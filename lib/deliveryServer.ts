@@ -300,7 +300,7 @@ export async function deliverOrder(db: Firestore, uid: string, orderId: string):
 
 /** El cliente suma un extra al envío mientras nadie acepta: va 100 % al repartidor y se vuelve a avisar a todos. */
 export async function tipOrder(db: Firestore, uid: string, orderId: string, amount: number): Promise<Res> {
-  if (!(TIP_OPTIONS as readonly number[]).includes(amount)) return fail('Monto no válido.');
+  if (![1, ...TIP_OPTIONS].includes(amount)) return fail('Monto no válido.');
   const ref = db.collection('delivery_orders').doc(orderId);
   let restaurant = '', fee = 0, total = 0;
   try {

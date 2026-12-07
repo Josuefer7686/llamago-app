@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useAppStore, ServiceType } from '@/store/useAppStore';
-import { apiService, PASSENGER_SEARCH_HEARTBEAT_MS, PENDING_RIDE_MAX_AGE_MS } from '@/services/apiService';
+import { apiService, MAX_RIDE_OFFER, PASSENGER_SEARCH_HEARTBEAT_MS, PENDING_RIDE_MAX_AGE_MS } from '@/services/apiService';
 import { haptics } from '@/utils/haptics';
 import { audio } from '@/utils/audio';
 import { MapView } from '@/components/map/MapView';
@@ -15,7 +15,7 @@ import { SosButton } from '@/components/passenger/SosButton';
 import { DriverIdentityCard, useDriverCard } from '@/components/driver/DriverIdentityCard';
 import { 
   Bike, Navigation, Search, MapPin, Star, MessageSquare, X, Check, Clock, DollarSign, Shield, ChevronRight, AlertCircle,
-  QrCode, Sparkles, TrendingUp, Flame, Compass, ShieldCheck, Bell, Crosshair
+  QrCode, Sparkles, TrendingUp, Flame, Compass, ShieldCheck, Bell, Crosshair, Plus, Coins, Magnet
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -76,6 +76,12 @@ export const PassengerHome = () => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'CASH' | 'QR'>('CASH');
   const driverCard = useDriverCard(activeTrip?.driver || assignedDriver ? activeTrip?.id : null);
   const [qrPaymentSent, setQrPaymentSent] = useState(false);
+  // Price Boost state (para aumentar precio mientras busca conductor)
+  const [boostedPrice, setBoostedPrice] = useState<number | null>(null);
+  const [boostAnimating, setBoostAnimating] = useState(false);
+  const boostPushRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [boostRideId, setBoostRideId] = useState<string | null>(null);
+  const [boostBasePrice, setBoostBasePrice] = useState<number | null>(null);
 
   // References to prevent infinite state re-render loops
   const activeTripRef = useRef(activeTrip);
@@ -137,6 +143,7 @@ export const PassengerHome = () => {
 
   useEffect(() => () => {
     if (offerTimerRef.current) clearTimeout(offerTimerRef.current);
+    if (boostPushRef.current) clearTimeout(boostPushRef.current);
   }, []);
 
   // Oleadas de aviso: mientras nadie acepta, a los 20, 40 y 60 s se avisa a conductores cada vez más lejos
@@ -469,6 +476,51 @@ export const PassengerHome = () => {
     resetRide();
   };
 
+  // Precio mostrado mientras busca: lo que manda el servidor o el toque optimista (el mayor).
+  // Se reinicia solo al cambiar de pedido, sin necesidad de un efecto.
+  const liveBoost = activeTrip?.id && boostRideId === activeTrip.id ? boostedPrice : null;
+  const boostPriceShown = Math.max(searchingOffer, liveBoost ?? 0);
+  // Precio original del pedido (antes del primer +1), para mostrar "Ya ofreces +X BOB"
+  const boostFrom = activeTrip?.id && boostRideId === activeTrip.id && boostBasePrice != null
+    ? boostBasePrice
+    : searchingOffer;
+  const boostExtra = Math.max(0, boostPriceShown - boostFrom);
+
+  // Price Boost: aumentar precio +1 BOB mientras busca conductor
+  const handleBoostPrice = async () => {
+    if (!activeTrip?.id || boostAnimating) return;
+    if (boostPriceShown >= MAX_RIDE_OFFER) return;
+    const newPrice = boostPriceShown + 1;
+
+    if (boostRideId !== activeTrip.id) {
+      setBoostRideId(activeTrip.id);
+      setBoostBasePrice(searchingOffer);
+    }
+    setBoostAnimating(true);
+    setBoostedPrice(newPrice);
+
+    // Sonido de moneda + háptico
+    audio.coinChing();
+    haptics.impact();
+
+    // Actualizar en Firestore (los conductores lo ven en vivo)
+    const ok = await apiService.updateRideOffer(activeTrip.id, newPrice);
+    if (!ok) {
+      // Ya lo aceptaron o el pedido se cerró: volvemos al precio real
+      setBoostedPrice(null);
+      setBoostAnimating(false);
+      return;
+    }
+
+    // Aviso al celular de los conductores. Se agrupa (1.2 s) para que pulsar
+    // varias veces seguidas no mande una notificación por cada toque.
+    if (boostPushRef.current) clearTimeout(boostPushRef.current);
+    const rideId = activeTrip.id;
+    boostPushRef.current = setTimeout(() => pushEvent('ride_boost', rideId), 1200);
+
+    setTimeout(() => setBoostAnimating(false), 150);
+  };
+
   const isIdle =
     passengerState === 'IDLE' || passengerState === 'LOCATION_READY' || passengerState === 'LOCATION_LOADING';
   const showHome = isIdle && !taxiMode && !destination;
@@ -797,11 +849,20 @@ export const PassengerHome = () => {
             >
               {activeTrip?.meter ? (
                 <div>
-                  <p className="font-display text-3xl font-extrabold tabular-nums text-gold-primary"><span className="mr-1 text-base text-text-secondary">desde</span>Bs {searchingOffer}</p>
+                  <p className="font-display text-3xl font-extrabold tabular-nums text-gold-primary"><span className="mr-1 text-base text-text-secondary">desde</span>Bs {boostPriceShown}</p>
                   <p className="mt-1 flex items-center justify-center gap-1.5 text-xs font-semibold text-text-secondary"><Gauge className="h-3.5 w-3.5 text-gold-primary" aria-hidden /> Taxímetro · {meterRule(activeTrip.meter)}</p>
                 </div>
               ) : (
-                <p className="font-display text-3xl font-extrabold tabular-nums text-gold-primary">Bs {searchingOffer}</p>
+                <motion.p
+                  key={boostPriceShown}
+                  initial={{ scale: 0.8, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.8, opacity: 0 }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+                  className="font-display text-3xl font-extrabold tabular-nums text-gold-primary"
+                >
+                  Bs {boostPriceShown}
+                </motion.p>
               )}
 
               <div>
@@ -825,6 +886,53 @@ export const PassengerHome = () => {
                   </p>
                 )}
               </div>
+
+              {/* Price Boost — iOS style */}
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.25, duration: 0.3 }}
+                className="space-y-2.5"
+              >
+                <motion.button
+                  onClick={handleBoostPrice}
+                  disabled={boostAnimating || boostPriceShown >= MAX_RIDE_OFFER}
+                  whileTap={{ scale: 0.96 }}
+                  animate={boostAnimating ? { scale: [1, 1.06, 1] } : { scale: 1 }}
+                  transition={{ duration: 0.18 }}
+                  className="relative w-full min-h-14 rounded-2xl bg-gradient-to-r from-gold-primary to-gold-light text-background font-black text-base flex items-center justify-center gap-2.5 shadow-[0_10px_24px_-8px_rgba(252,234,13,0.6)] disabled:opacity-50 disabled:cursor-not-allowed overflow-hidden touch-manipulation"
+                  aria-label={`Aumentar el precio a ${boostPriceShown + 1} BOB para llamar más conductores`}
+                >
+                  <Coins className="w-5 h-5 stroke-[2.5]" aria-hidden />
+                  <span className="tabular-nums">+1 BOB</span>
+                  <span className="h-4 w-px bg-background/25" aria-hidden />
+                  <span className="flex items-center gap-1 text-[13px] font-bold">
+                    <Magnet className="w-4 h-4" aria-hidden />
+                    <span>Atraer más</span>
+                  </span>
+                  <motion.span
+                    initial={false}
+                    animate={{ scaleX: Math.min(1, boostExtra / 20) }}
+                    className="absolute bottom-0 left-0 h-1 w-full origin-left bg-background/30"
+                  />
+                </motion.button>
+
+                <p className="mx-auto max-w-[19rem] text-[11px] leading-snug text-text-secondary">
+                  <span className="font-semibold text-gold-light">Mientras más subas el precio, más conductores te escucharán.</span>{' '}
+                  Se suma a la tarifa y va completo para el conductor.
+                </p>
+
+                {boostExtra > 0 && (
+                  <motion.p
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-gold-primary"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" aria-hidden />
+                    <span>Ya ofreces +{boostExtra} BOB · los conductores lo ven al instante</span>
+                  </motion.p>
+                )}
+              </motion.div>
 
               <button
                 onClick={() => {

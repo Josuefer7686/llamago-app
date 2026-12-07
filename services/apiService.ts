@@ -1666,11 +1666,14 @@ export const apiService = {
         if (!snap.exists()) return false;
         const data: any = snap.data();
         if (data.status !== 'SEARCHING_DRIVER' || data.driverId) return false;
+        const prev = Number(data.price) || 0;
         tx.update(rideRef, {
           price: clean,
           proposedPrice: clean,
           priceOfferedBy: 'PASSENGER',
           offerUpdatedAtMs: Date.now(),
+          // Primer aumento: guarda el precio original para que los avisos digan "+X Bs de aumento"
+          ...(clean > prev && !Number(data.boostStartPrice) ? { boostStartPrice: prev || clean } : {}),
         });
         return true;
       });
