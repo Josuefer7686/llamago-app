@@ -30,7 +30,7 @@ export function useAutoLocation() {
       return;
     }
 
-    const onOk = (position: GeolocationPosition) => {
+    const applyCoords = (position: GeolocationPosition) => {
       const coords: LocationPoint = {
         lat: position.coords.latitude,
         lng: position.coords.longitude,
@@ -47,6 +47,23 @@ export function useAutoLocation() {
       setIsRequesting(false);
     };
 
+    const onOk = (position: GeolocationPosition) => {
+      applyCoords(position);
+      const firstAcc = position.coords.accuracy;
+      if (!firstAcc || firstAcc > 35) {
+        navigator.geolocation.getCurrentPosition(
+          (precise) => {
+            const pAcc = precise.coords.accuracy;
+            if ((pAcc && pAcc <= 40) || (firstAcc && pAcc && pAcc < firstAcc)) {
+              applyCoords(precise);
+            }
+          },
+          () => {},
+          { enableHighAccuracy: true, timeout: 18000, maximumAge: 0 }
+        );
+      }
+    };
+
     const onFail = (error: GeolocationPositionError) => {
       console.warn('Geolocation acquisition failed:', error.message);
       // Solo es "denegado" si la persona de verdad bloqueó el permiso. Un GPS lento o apagado NO es un permiso denegado.
@@ -61,14 +78,14 @@ export function useAutoLocation() {
       setIsRequesting(false);
     };
 
-    // 1.º intento rápido (red/WiFi o última posición conocida, vale hasta 2 min); si falla, 2.º con GPS preciso y más paciencia.
+    // 1.º intento rápido (red/WiFi hasta 60 s); si es impreciso (>35 m) refina al instante con GPS real.
     navigator.geolocation.getCurrentPosition(
       onOk,
       (e1) => {
         if (e1.code === e1.PERMISSION_DENIED) return onFail(e1);
-        navigator.geolocation.getCurrentPosition(onOk, onFail, { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 });
+        navigator.geolocation.getCurrentPosition(applyCoords, onFail, { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 });
       },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 }
+      { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 }
     );
   }, [setCurrentLocation, setGpsPermission, triggerMapRecenter]);
 

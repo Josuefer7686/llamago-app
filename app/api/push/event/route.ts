@@ -31,12 +31,33 @@ export async function POST(req: NextRequest) {
   if (!id) return NextResponse.json({ ok: false }, { status: 400 });
 
   try {
-    if (event === 'ride_chat' || event === 'ride_new' || event === 'ride_wave' || event === 'ride_update') {
+    if (event === 'ride_chat' || event === 'ride_new' || event === 'ride_wave' || event === 'ride_update' || event === 'ride_arrived') {
       const ref = db.collection('rides').doc(id);
       const ride = (await ref.get()).data();
       if (!ride) return NextResponse.json({ ok: false }, { status: 404 });
       const isPassenger = ride.passengerId === uid, isDriver = ride.driverId === uid;
       if (!isPassenger && !isDriver) return NextResponse.json({ ok: false }, { status: 403 });
+
+      if (event === 'ride_arrived') {
+        if (!isDriver || ride.status !== 'GOING_TO_PASSENGER') return NextResponse.json({ ok: true, skipped: true });
+        if (ride.pushArrived === true) return NextResponse.json({ ok: true, skipped: true });
+        await ref.update({
+          pushArrived: true,
+          driverArrivedAtMs: typeof ride.driverArrivedAtMs === 'number' ? ride.driverArrivedAtMs : Date.now(),
+        });
+        const driverName = String(ride.driverName || 'Tu conductor');
+        const vehicle = String(ride.motorcycle || '');
+        const sent = await sendPush([ride.passengerId], {
+          title: '🛵 ¡Tu conductor ya está afuera!',
+          body: `${driverName}${vehicle ? ` (${vehicle})` : ''} llegó al punto de recojo. Sal a encontrarlo.`,
+          tag: `arrived-${id}`,
+          urgent: false,
+          pushType: 'driver_arrived',
+          dataOnly: true,
+          extraData: { rideId: id, driverName, vehicle },
+        });
+        return NextResponse.json({ ok: true, sent });
+      }
 
       // Nueva solicitud y cada oleada siguiente: avisa por cercanía (ver lib/dispatch.ts)
       if (event === 'ride_new' || event === 'ride_wave') {

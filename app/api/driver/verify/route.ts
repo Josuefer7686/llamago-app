@@ -63,7 +63,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, status: current.status });
   }
 
-  const score = Number(body.faceDistance);
+  const rawScore = body.faceDistance;
+  const score = rawScore === null || rawScore === undefined || rawScore === '' ? NaN : Number(rawScore);
   const faceDistance = Number.isFinite(score) ? Math.round(score * 1000) / 1000 : null;
   const matchLevel = faceDistance !== null && faceDistance <= 0.6 ? 'OK' : 'REVISAR';
 

@@ -26,7 +26,16 @@ function vapid() {
 
 export const pushPublicKey = () => vapid()?.publicKey ?? null;
 
-export interface PushPayload { title: string; body: string; url?: string; tag?: string; urgent?: boolean }
+export interface PushPayload {
+  title: string;
+  body: string;
+  url?: string;
+  tag?: string;
+  urgent?: boolean;
+  pushType?: string;
+  dataOnly?: boolean;
+  extraData?: Record<string, string>;
+}
 export interface StoredSub { endpoint: string; keys: { p256dh: string; auth: string }; at: number }
 export interface StoredFcm { token: string; platform?: string; at: number }
 
@@ -75,32 +84,41 @@ export async function sendPush(uids: string[], payload: PushPayload): Promise<nu
       }
     }
 
+    const resolvedType =
+      payload.pushType ||
+      (payload.tag?.startsWith('del-')
+        ? 'delivery_new'
+        : payload.tag?.startsWith('ride-')
+          ? 'ride_new'
+          : 'general');
+
     const fcmJob =
       messaging && fcmEntries.length > 0
         ? messaging
             .sendEachForMulticast({
               tokens: fcmEntries.map((e) => e.token),
-              notification: { title: payload.title, body: payload.body },
+              ...(payload.dataOnly ? {} : { notification: { title: payload.title, body: payload.body } }),
               data: {
                 title: payload.title,
                 body: payload.body,
                 url: payload.url || '/',
                 tag: payload.tag || '',
                 urgent: payload.urgent ? '1' : '0',
-                type: payload.tag?.startsWith('del-')
-                  ? 'delivery_new'
-                  : payload.tag?.startsWith('ride-')
-                    ? 'ride_new'
-                    : 'general',
+                type: resolvedType,
+                ...(payload.extraData || {}),
               },
               android: {
                 priority: 'high',
-                ttl: payload.urgent ? 120_000 : 900_000,
-                notification: {
-                  channelId: payload.urgent ? 'llamago_ride_alarm_v2' : 'llamago_wallet_v1',
-                  sound: payload.urgent ? 'ride_alarm' : 'default',
-                  priority: payload.urgent ? 'max' : 'high',
-                },
+                ttl: payload.urgent || payload.dataOnly ? 120_000 : 900_000,
+                ...(payload.dataOnly
+                  ? {}
+                  : {
+                      notification: {
+                        channelId: payload.urgent ? 'llamago_ride_alarm_v2' : 'llamago_wallet_v1',
+                        sound: payload.urgent ? 'ride_alarm' : 'default',
+                        priority: payload.urgent ? 'max' : 'high',
+                      },
+                    }),
               },
             })
             .then(async (res) => {
