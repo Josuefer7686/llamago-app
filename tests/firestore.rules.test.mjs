@@ -100,8 +100,14 @@ test('casillero: privado, pero el pasajero puede sumar calificación', async () 
 });
 
 test('viajes: creas solo a tu nombre', async () => {
-  await assertSucceeds(setDoc(doc(as('pax1'), 'rides/r9'), { passengerId: 'pax1', status: 'SEARCHING_DRIVER' }));
-  await assertFails(setDoc(doc(as('pax1'), 'rides/r10'), { passengerId: 'otro', status: 'SEARCHING_DRIVER' }));
+  await assertSucceeds(setDoc(doc(as('pax1'), 'rides/r9'), { passengerId: 'pax1', status: 'SEARCHING_DRIVER', clientVer: 13 }));
+  await assertSucceeds(setDoc(doc(as('pax1'), 'rides/r11'), { passengerId: 'pax1', status: 'SEARCHING_DRIVER', clientVer: 999 }));
+  await assertFails(setDoc(doc(as('pax1'), 'rides/r10'), { passengerId: 'otro', status: 'SEARCHING_DRIVER', clientVer: 13 }));
+});
+test('viajes: APKs viejas (< clientVer 13) no pueden crear viajes', async () => {
+  await assertFails(setDoc(doc(as('pax1'), 'rides/r-old-missing'), { passengerId: 'pax1', status: 'SEARCHING_DRIVER' }));
+  await assertFails(setDoc(doc(as('pax1'), 'rides/r-old-12'), { passengerId: 'pax1', status: 'SEARCHING_DRIVER', clientVer: 12 }));
+  await assertFails(setDoc(doc(as('pax1'), 'rides/r-old-str'), { passengerId: 'pax1', status: 'SEARCHING_DRIVER', clientVer: '999' }));
 });
 test('viajes: un conductor puede tomar uno libre', async () => {
   await assertSucceeds(updateDoc(doc(as('driver1'), 'rides/r1'), { driverId: 'driver1', status: 'NEGOTIATING' }));
@@ -154,8 +160,28 @@ test('seguridad: reportes y SOS solo los toca el servidor', async () => {
 });
 
 test('conductor en línea: solo escribes tu ubicación', async () => {
-  await assertSucceeds(setDoc(doc(as('driver1'), 'online_drivers/driver1'), { lat: 1, lng: 2 }));
-  await assertFails(setDoc(doc(as('pax1'), 'online_drivers/driver1'), { lat: 9, lng: 9 }));
+  await assertSucceeds(setDoc(doc(as('driver1'), 'online_drivers/driver1'), { lat: 1, lng: 2, clientVer: 13 }));
+  await assertSucceeds(updateDoc(doc(as('driver1'), 'online_drivers/driver1'), { lat: 3, lng: 4, clientVer: 999 }));
+  await assertFails(setDoc(doc(as('pax1'), 'online_drivers/driver1'), { lat: 9, lng: 9, clientVer: 13 }));
+});
+test('conductor en línea: APKs viejas (< clientVer 13) no pueden conectarse ni actualizar ubicación', async () => {
+  await assertFails(setDoc(doc(as('driver1'), 'online_drivers/driver1'), { lat: 1, lng: 2 }));
+  await assertFails(setDoc(doc(as('driver1'), 'online_drivers/driver1'), { lat: 1, lng: 2, clientVer: 12 }));
+  await assertFails(setDoc(doc(as('driver1'), 'online_drivers/driver1'), { lat: 1, lng: 2, clientVer: '13' }));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'online_drivers/driver2'), { lat: 1, lng: 2 });
+  });
+  await assertFails(updateDoc(doc(as('driver2'), 'online_drivers/driver2'), { lat: 5, lng: 6 }));
+  await assertFails(updateDoc(doc(as('driver2'), 'online_drivers/driver2'), { lat: 5, lng: 6, clientVer: 12 }));
+});
+test('conductor en línea: pasajero puede calificar y conductor siempre puede desconectarse', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'online_drivers/driver1'), { lat: 1, lng: 2, clientVer: 13 });
+  });
+  await assertSucceeds(updateDoc(doc(as('pax1'), 'online_drivers/driver1'), { rating: 4.9 }));
+  await assertFails(updateDoc(doc(as('pax1'), 'online_drivers/driver1'), { rating: 4.9, lat: 0 }));
+  await assertFails(deleteDoc(doc(as('pax1'), 'online_drivers/driver1')));
+  await assertSucceeds(deleteDoc(doc(as('driver1'), 'online_drivers/driver1')));
 });
 
 test('terminal: reservar asiento solo toca asientos', async () => {

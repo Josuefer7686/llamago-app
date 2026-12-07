@@ -24,6 +24,11 @@ service cloud.firestore {
     function changed() {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
+    // Bloquea APKs viejas (< versionCode 13) al conectarse como conductor o pedir viaje
+    function hasMinClientVer(minVer) {
+      return request.resource.data.get('clientVer', 0) is number
+        && request.resource.data.get('clientVer', 0) >= minVer;
+    }
 
     // ───────── Perfiles ─────────
     match /users/{userId} {
@@ -64,8 +69,10 @@ service cloud.firestore {
     // ───────── Conductores en línea (mapa) ─────────
     match /online_drivers/{driverId} {
       allow read: if signedIn();
-      allow create, update, delete: if isSelf(driverId)
+      allow create: if isSelf(driverId) && hasMinClientVer(13);
+      allow update: if (isSelf(driverId) && hasMinClientVer(13))
         || (signedIn() && changed().hasOnly(['rating']));
+      allow delete: if isSelf(driverId);
     }
 
     // ───────── Recargas: solo el servidor las crea y las aprueba ─────────
@@ -82,7 +89,9 @@ service cloud.firestore {
     // ───────── Viajes urbanos ─────────
     match /rides/{rideId} {
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.passengerId == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.passengerId == request.auth.uid
+        && hasMinClientVer(13);
       allow update: if signedIn()
         // el dueño del viaje no cambia nunca
         && request.resource.data.passengerId == resource.data.passengerId
