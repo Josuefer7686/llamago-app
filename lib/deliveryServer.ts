@@ -289,7 +289,7 @@ export async function deliverOrder(db: Firestore, uid: string, orderId: string):
         tg.append('photo', blob, 'qr-repartidor.jpg');
         void fetch(telegramApi('sendPhoto'), { method: 'POST', body: tg }).catch(() => {});
       } else {
-        void notifyAdmin(`${msgLines.join('\n').replace(/\*/g, '')}\nQR: ${driverQr}`);
+        void notifyAdmin(`${msgLines.join('\n').replace(/\*/g, '')}\n📎 QR personal adjunto (formato no reconocido)`);
       }
     } else {
       void notifyAdmin(`${msgLines.join('\n').replace(/\*/g, '')}\n⚠️ Este repartidor aún no subió su QR personal en Billetera.`);

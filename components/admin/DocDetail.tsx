@@ -76,6 +76,15 @@ function renderValue(key: string, v: any, names: Names): ReactNode {
       </span>
     );
   }
+  // QR personal de delivery (base64 data URL) → mostrar como imagen
+  if (key === 'deliveryPayoutQr' && typeof v === 'string' && v.startsWith('data:image/')) {
+    return (
+      <div className="flex items-center gap-3">
+        <img src={v} alt="QR personal delivery" className="h-24 w-24 rounded-lg border border-white/10 object-contain bg-white" />
+        <a href={v} target="_blank" rel="noreferrer" className="text-xs text-gold-primary underline">Abrir imagen</a>
+      </div>
+    );
+  }
   const ms = toMs(v);
   if (ms && (typeof v === 'object' || key.endsWith('Ms') || key.endsWith('At'))) return fmtDate(ms, true);
   if (v && typeof v === 'object' && '__geo' in v) return `${v.__geo[0].toFixed(5)}, ${v.__geo[1].toFixed(5)}`;
