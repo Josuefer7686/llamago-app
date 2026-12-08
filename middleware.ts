@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 export const config = {
-  matcher: ['/api/:path*'],
+  matcher: ['/api/:path*', '/((?!_next|favicon.ico|.*\\..*).*)'],
 };
 
 const MIN_APK_VERSION_CODE = 13;
@@ -21,26 +21,45 @@ const OPEN_API_PREFIXES = [
  */
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (OPEN_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+
+  // APIs: bloqueo de APKs viejas (solo Dart)
+  if (pathname.startsWith('/api/')) {
+    if (OPEN_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+      return NextResponse.next();
+    }
+    const ua = (req.headers.get('user-agent') || '').toLowerCase();
+    if (!ua.startsWith('dart/')) {
+      return NextResponse.next();
+    }
+    const ver = Number(req.headers.get('x-app-version') || '0');
+    if (!Number.isFinite(ver) || ver < MIN_APK_VERSION_CODE) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'Actualiza LlamaGO a la versión 1.0.12 para continuar.',
+          upgradeRequired: true,
+          minVersionCode: MIN_APK_VERSION_CODE,
+        },
+        { status: 426 },
+      );
+    }
     return NextResponse.next();
   }
 
+  // Páginas: los navegadores Android ven la página de descarga de APK.
+  // iOS y otros sistemas siguen la experiencia web normal.
+  // Excluir rutas de gestión (admin, negocios) para no romper al dueño.
   const ua = (req.headers.get('user-agent') || '').toLowerCase();
-  if (!ua.startsWith('dart/')) {
-    return NextResponse.next();
-  }
-
-  const ver = Number(req.headers.get('x-app-version') || '0');
-  if (!Number.isFinite(ver) || ver < MIN_APK_VERSION_CODE) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: 'Actualiza LlamaGO a la versión 1.0.12 para continuar.',
-        upgradeRequired: true,
-        minVersionCode: MIN_APK_VERSION_CODE,
-      },
-      { status: 426 },
-    );
+  const isAndroidBrowser = ua.includes('android') && !ua.startsWith('dart/');
+  const isExcludedPath =
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/restaurante') ||
+    pathname.startsWith('/descargar-apk') ||
+    pathname.startsWith('/android');
+  if (isAndroidBrowser && !isExcludedPath) {
+    const url = req.nextUrl.clone();
+    url.pathname = '/descargar-apk';
+    return NextResponse.redirect(url);
   }
 
   return NextResponse.next();
