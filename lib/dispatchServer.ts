@@ -61,7 +61,7 @@ export async function pushRideWave(db: Firestore, rideId: string, ride: Record<s
   near.sort((a, b) => (a.km || 99) - (b.km || 99));
 
   // Cada conductor recibe su propio texto (a cuánto está); se mandan en paralelo para no pasar el tiempo límite
-  const counts = await Promise.all(near.slice(0, 60).map(({ uid, km }) => {
+  const counts = await Promise.all(near.map(({ uid, km }) => {
     const tier = Number.isFinite(km) ? tierFor(km) : 'normal';
     const title = tier === 'golden' ? `⚡ ¡Pasajero a ${fmtDist(km)}!` : Number.isFinite(km) ? `🛵 Viaje a ${fmtDist(km)} de ti` : '🛵 Nuevo viaje';
     const body = `${price}${dest}${Number.isFinite(km) ? ` · llegas en ~${etaMin(km)} min` : ''}`;
@@ -130,7 +130,7 @@ export async function pushRideBoost(db: Firestore, rideId: string, ride: Record<
     for (const u of offline) near.push({ uid: u, km: NaN });
   }
 
-  const counts = await Promise.all(near.slice(0, 60).map(({ uid, km }) => {
+  const counts = await Promise.all(near.map(({ uid, km }) => {
     const tier = Number.isFinite(km) ? tierFor(km) : 'normal';
     const title = tier === 'golden'
       ? `💰 ¡Precio subió a ${price}!`

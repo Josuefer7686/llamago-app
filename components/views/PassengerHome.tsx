@@ -36,6 +36,7 @@ import { MapPicker } from '@/components/passenger/MapPicker';
 import { WAVES, classAllows, etaMin } from '@/lib/dispatch';
 import { WaveStatus } from '@/components/passenger/WaveStatus';
 import { pushEvent } from '@/services/pushClient';
+import { auth } from '@/lib/firebase';
 import { HomeDashboard } from '@/components/home/HomeDashboard';
 import { useAutoLocation } from '@/hooks/useAutoLocation';
 import { calculateDistanceMeters, formatDistance, getBearingDirectionLabel } from '@/utils/geo';
@@ -70,6 +71,20 @@ export const PassengerHome = () => {
 
   const { locationError, requestLocation } = useAutoLocation();
 
+  const [rideOffers, setRideOffers] = useState<Record<string, {driverId: string; name: string; total: number; createdAtMs: number}>>({});
+  const [offerBusy, setOfferBusy] = useState(false);
+  const [offerError, setOfferError] = useState('');
+  const respondOffer = async (offer: {driverId: string; createdAtMs: number}, accept: boolean) => {
+    if (!activeTrip?.id || offerBusy) return;
+    setOfferBusy(true);
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const response = await fetch('/api/ride-offers', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ rideId: activeTrip.id, driverId: offer.driverId, createdAtMs: offer.createdAtMs, action: accept ? 'accept' : 'reject' }) });
+      const result = await response.json();
+      setOfferError(result.ok ? '' : (result.error || 'No se pudo responder.'));
+    } catch { setOfferError('No se pudo conectar. Intenta nuevamente.'); }
+    finally { setOfferBusy(false); }
+  };
   const [rating, setRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
   const [infoBubble, setInfoBubble] = useState<'MOTOCAR' | 'TAXI_AUTO' | null>(null);
@@ -286,6 +301,7 @@ export const PassengerHome = () => {
 
     const unsubscribe = apiService.subscribeToRide(tripId, (rideData) => {
       if (!rideData) return;
+      setRideOffers(rideData.status === 'SEARCHING_DRIVER' ? (rideData.driverOffers || {}) : {});
 
       if (rideData.status === 'NEGOTIATING') {
         const driverInfo = {
@@ -887,6 +903,16 @@ export const PassengerHome = () => {
                 )}
               </div>
 
+              {Object.values(rideOffers).map((offer) => (
+                <div key={offer.driverId} className="rounded-2xl border border-gold-primary/40 bg-white/5 p-4 text-center">
+                  <p className="font-bold text-white">{offer.name} puede llevarte por {fmtBs(offer.total)}</p>
+                  <div className="mt-3 flex gap-2">
+                    <button disabled={offerBusy} onClick={() => respondOffer(offer, false)} className="flex-1 rounded-xl bg-white/10 p-3 font-bold">Rechazar</button>
+                    <button disabled={offerBusy} onClick={() => respondOffer(offer, true)} className="flex-1 rounded-xl bg-gold-primary p-3 font-bold text-black">Aceptar</button>
+                  </div>
+                </div>
+              ))}
+              {offerError && <p role="alert" className="text-sm text-red-300">{offerError}</p>}
               {/* Price Boost — iOS style */}
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
