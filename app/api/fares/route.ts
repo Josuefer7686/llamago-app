@@ -10,7 +10,8 @@ export const runtime = 'nodejs';
 export async function GET(req: NextRequest) {
   const region: RegionId = req.nextUrl.searchParams.get('region') === 'SANTA_CRUZ' ? 'SANTA_CRUZ' : 'RIBERALTA';
   try {
-    return NextResponse.json(await readFares(false, region), { headers: { 'Cache-Control': 'public, s-maxage=20' } });
+    // sin caché de navegador ni de CDN: si el dueño cambia una tarifa, el teléfono recibe la nueva en la siguiente consulta
+    return NextResponse.json(await readFares(false, region), { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch {
     return NextResponse.json(DEFAULT_FARES_BY_REGION[region]);
   }
