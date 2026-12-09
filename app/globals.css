@@ -288,3 +288,18 @@ body.theme-light .leaflet-container {
 }
 @keyframes meter-road { from { background-position: 0 0; } to { background-position: -24px 0; } }
 @media (prefers-reduced-motion: reduce) { .meter-road { animation: none; } }
+
+/* Página pública de descarga: composición aislada de la PWA. */
+.download-page { -webkit-user-select: text; user-select: text; }
+.download-page button, .download-page a { touch-action: manipulation; }
+.download-page :focus-visible { outline: 2px solid #f5e914; outline-offset: 4px; }
+.phone-map { background: #1d2720; }
+.phone-map::before { content: ''; position: absolute; inset: 0; opacity: .55; background: repeating-linear-gradient(18deg, transparent 0 33px, #364239 34px 37px, transparent 38px 71px), repeating-linear-gradient(105deg, transparent 0 45px, #344036 46px 49px, transparent 50px 91px); }
+.map-road { position: absolute; height: 5px; border-radius: 999px; background: #687366; opacity: .65; }
+.road-one { width: 140%; top: 35%; left: -15%; transform: rotate(-15deg); }
+.road-two { width: 140%; top: 61%; left: -15%; transform: rotate(12deg); }
+.road-three { width: 140%; top: 46%; left: -15%; transform: rotate(72deg); }
+.road-four { width: 140%; top: 48%; left: 20%; transform: rotate(106deg); }
+.play-icon { font-size: 23px; line-height: 1; color: #80d5a2; }
+@media (hover: hover) and (pointer: fine) { .download-button:hover { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: no-preference) { .hero-copy { animation: download-enter .55s ease both; } .phone-scene { animation: download-enter .7s .12s ease both; } @keyframes download-enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } } }
