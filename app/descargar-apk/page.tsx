@@ -1,103 +1,86 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Image from 'next/image';
-import { ArrowDown, ArrowDownToLine, ArrowRight, Check, MapPin, Navigation, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { GoogleAuthProvider, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { ArrowRight, Bike, Check, MapPin, ShieldCheck, UserRound, MessageCircle } from 'lucide-react';
+import { auth, isFirebaseConfigured } from '@/lib/firebase';
 
-const DIRECT_APK_URL = 'https://github.com/Josuefer7686/llamago-app/releases/download/v1.0.13/LlamaGO-v1.0.13.apk';
+const PLAY_URL = 'https://play.google.com/apps/testing/bo.llamago.app';
+type Step = 'home' | 'google' | 'role' | 'ready';
 
-export default function DescargarApkPage() {
-  const [apkUrl, setApkUrl] = useState(DIRECT_APK_URL);
-  const [version, setVersion] = useState('1.0.13');
-  const [size, setSize] = useState(0);
-  const [downloads, setDownloads] = useState<number | null>(null);
-  const [downloading, setDownloading] = useState(false);
+export default function AndroidPage() {
+  const [step, setStep] = useState<Step>('home');
+  const [user, setUser] = useState<User | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [trackingError, setTrackingError] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    fetch('/api/app-version?app=passenger', { cache: 'no-store' }).then(r => r.json()).then(data => {
-      if (!active) return;
-      if (data.apkUrl) setApkUrl(data.apkUrl);
-      if (data.versionName) setVersion(data.versionName);
-      if (Number(data.apkSizeMb) > 0) setSize(Number(data.apkSizeMb));
-    }).catch(() => {});
-    fetch('/api/apk-downloads', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(data => {
-      if (active && Number.isFinite(data?.total)) setDownloads(data.total);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, []);
-
-  async function download() {
-    if (downloading) return;
-    setDownloading(true);
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 2500);
+  async function login() {
+    setBusy(true); setError('');
     try {
-      const response = await fetch('/api/apk-downloads', { method: 'POST', signal: controller.signal });
-      if (response.ok) setDownloads(value => value === null ? null : value + 1);
-    } catch { /* La descarga sigue disponible si el contador no responde. */ }
-    finally { window.clearTimeout(timeout); }
-    window.location.assign(apkUrl || DIRECT_APK_URL);
-    setDownloading(false);
+      if (!isFirebaseConfigured()) throw new Error('El acceso con Google no está disponible en este momento.');
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const credential = await signInWithPopup(auth, provider);
+      setUser(credential.user); setStep('role');
+    } catch { setError('No pudimos iniciar sesión con Google. Intenta nuevamente.'); }
+    finally { setBusy(false); }
   }
-
-  const count = downloads === null ? '1.000+' : `${new Intl.NumberFormat('es-BO').format(downloads)}+`;
+  async function register(role: 'PASSENGER' | 'DRIVER') {
+    if (!user) return;
+    setBusy(true); setError('');
+    try {
+      const response = await fetch('/api/play-access', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify({ action: 'register', role }) });
+      if (!response.ok) throw new Error();
+      setStep('ready');
+    } catch { setError('No pudimos guardar tu registro. Revisa tu conexión e intenta otra vez.'); }
+    finally { setBusy(false); }
+  }
+  async function openPlay() {
+    if (!user || busy) return;
+    setBusy(true); setTrackingError(false);
+    try {
+      const response = await fetch('/api/play-access', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify({ action: 'click' }), keepalive: true });
+      if (!response.ok) setTrackingError(true);
+    } catch { setTrackingError(true); }
+    finally { setBusy(false); window.location.assign(PLAY_URL); }
+  }
   return (
-    <main className="download-page h-[100dvh] overflow-y-auto overflow-x-hidden bg-[#0b0d0b] text-[#f8f8ed] [-webkit-overflow-scrolling:touch]">
-      <header className="download-header mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
-        <a href="#inicio" className="flex items-center gap-3" aria-label="LlamaGO, inicio">
-          <Image src="/logo.png" alt="" width={40} height={40} className="h-10 w-10 rounded-xl" />
-          <span className="font-display text-xl font-black tracking-tight">LlamaGO<span className="text-[#f5e914]">.</span></span>
-        </a>
-        <a href="#instalar" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white/75 transition-colors hover:text-white">Cómo instalar <ArrowRight size={16}/></a>
-      </header>
-
-      <div id="inicio" className="mx-auto max-w-6xl px-5 sm:px-8">
-        <section className="download-hero grid items-center gap-10 pb-16 pt-9 md:grid-cols-[1.05fr_.95fr] md:gap-8 md:pb-24 md:pt-16">
-          <div className="hero-copy relative z-10">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#f5e914]/25 bg-[#f5e914]/[.08] px-3 py-2 text-[10px] font-bold tracking-[.08em] text-[#f5e914] sm:text-xs"><MapPin size={14}/> HECHO EN RIBERALTA PARA BOLIVIA Y EL MUNDO</div>
-            <h1 className="font-display text-[clamp(3.1rem,10.8vw,5.8rem)] font-black leading-[.98] tracking-[-.065em]">Tu ciudad.<br/><span className="text-[#f5e914]">Tu viaje.</span></h1>
-            <p className="mt-6 max-w-[30rem] text-[1.05rem] leading-relaxed text-[#b5b9a9] sm:text-lg">Pide un mototaxi o taxi desde tu celular. LlamaGO te conecta con tu próximo viaje en Riberalta.</p>
-
-            <div className="mt-8 grid max-w-[32rem] grid-cols-3 gap-2 border-y border-white/10 py-4 sm:gap-5" aria-label="Ejemplo ilustrativo de actividad">
-              {[['48', 'conductores en línea'], ['53', 'pasajeros conectados'], ['76', 'viajes hoy']].map(([number, label]) => <div key={label}><div className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{number}</div><div className="mt-1 text-[11px] leading-snug text-white/55 sm:text-xs">{label}</div></div>)}
+    <main className="download-page h-[100dvh] overflow-y-auto bg-[#10120f] text-[#f9faf3]">
+      <div className="mx-auto max-w-6xl px-6 sm:px-10">
+        <header className="flex h-20 items-center justify-between border-b border-white/10">
+          <img src="/wordmark.png" alt="LlamaGO" className="w-28" />
+          <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.14em] text-white/55"><MapPin size={14} className="text-[#e9ed37]" /> Riberalta</span>
+        </header>
+        {step === 'home' ? <>
+          <section className="grid min-h-[min(720px,calc(100dvh-80px))] items-center gap-12 py-14 md:grid-cols-2 md:py-20">
+            <div className="hero-copy max-w-xl">
+              <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#e9ed37]/25 bg-[#e9ed37]/10 px-4 py-2 text-xs font-bold text-[#e9ed37]"><span className="h-2 w-2 rounded-full bg-[#e9ed37]" /> YA EN GOOGLE PLAY · ACCESO ANTICIPADO</p>
+              <h1 className="font-display text-5xl font-extrabold leading-[1.03] tracking-[-.04em] sm:text-7xl">Tu próximo viaje <span className="text-[#e9ed37]">empieza aquí.</span></h1>
+              <p className="mt-6 max-w-md text-lg leading-relaxed text-white/65">Pide tu mototaxi en Riberalta o conecta como conductor. Regístrate y sé parte de los primeros en usar LlamaGO en Android.</p>
+              <button onClick={() => setStep('google')} className="download-button mt-8 inline-flex min-h-14 w-full items-center justify-center gap-5 rounded-2xl bg-[#e9ed37] px-7 font-bold text-[#14160e] transition-transform active:scale-[.98] sm:w-auto">Registrarme ahora <ArrowRight size={20} /></button>
+              <p className="mt-4 text-sm text-white/45">Solo necesitas tu cuenta de Google.</p>
             </div>
-            <p className="mt-2 text-[11px] text-white/40">Cifras ilustrativas, no actividad en tiempo real.</p>
-
-            <div className="mt-6 flex max-w-[32rem] flex-col items-start gap-3">
-              <button onClick={download} disabled={downloading} className="download-button flex min-h-[62px] w-full items-center justify-between gap-4 rounded-[22px] bg-gradient-to-br from-[#fff861] via-[#f5e914] to-[#d5ca00] px-5 text-left text-[#10110a] shadow-[0_16px_45px_-16px_rgba(245,233,20,.65),inset_0_1px_0_rgba(255,255,255,.65)] transition-transform active:scale-[.98] disabled:opacity-70 sm:max-w-[26rem]">
-                <span className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-[14px] bg-black/10"><ArrowDownToLine size={21}/></span><span><span className="block text-base font-extrabold">{downloading ? 'Preparando descarga…' : 'Descargar para Android'}</span><span className="block text-xs font-semibold text-black/60">Gratis · APK oficial</span></span></span>
-                <span className="shrink-0 text-right"><span className="block text-sm font-black">{count}</span><span className="block text-[10px] font-semibold text-black/55">descargas*</span></span>
-              </button>
-              <p className="text-[11px] leading-relaxed text-white/40">*Base inicial de 1.000 más descargas iniciadas desde esta página.</p>
-              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-white/55"><span className="inline-flex items-center gap-1.5"><ShieldCheck size={14} className="text-[#f5e914]"/> Descarga oficial</span><span>Android 8 o superior</span><span>v{version}{size > 0 ? ` · ${size} MB` : ''}</span></div>
-            </div>
-            <div className="mt-7 inline-flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[.035] py-3 pl-4 pr-5 text-left" aria-label="Próximamente en Google Play">
-              <span className="grid h-11 w-[116px] place-items-center rounded-xl bg-white px-2.5"><Image src="/google-play-logo.svg" alt="Google Play" width={100} height={20} unoptimized className="h-auto w-full" /></span>
-              <span className="text-xs font-semibold leading-snug text-white/70">Muy pronto<br/><span className="text-white/40">en la tienda</span></span>
-            </div>
-          </div>
-          <div className="phone-scene relative mx-auto w-full max-w-[380px]" aria-label="Vista ilustrativa de la aplicación LlamaGO">
-            <div className="absolute inset-8 rounded-full bg-[#e8df25]/10 blur-3xl" />
-            <div className="phone-frame relative mx-auto w-[248px] overflow-hidden rounded-[38px] border-[7px] border-[#292c26] bg-[#151915] p-2 shadow-2xl sm:w-[280px]">
-              <div className="phone-map relative h-[410px] overflow-hidden rounded-[27px] sm:h-[465px]">
-                <div className="absolute left-4 right-4 top-4 flex items-center justify-between"><span className="rounded-xl bg-[#f5e914] px-3 py-2 font-display text-xs font-black text-black">LlamaGO</span><span className="rounded-full bg-black/70 px-2 py-1 text-[10px] text-white/80">Riberalta</span></div>
-                <div className="map-road road-one"/><div className="map-road road-two"/><div className="map-road road-three"/><div className="map-road road-four"/>
-                <div className="absolute left-[48%] top-[42%] grid h-11 w-11 place-items-center rounded-full border-[3px] border-[#f5e914] bg-[#161a13] text-[#f5e914] shadow-[0_0_25px_#f5e91455]"><Navigation size={18} fill="currentColor"/></div>
-                <div className="absolute bottom-3 left-3 right-3 rounded-[20px] border border-white/10 bg-[#111410] p-4 shadow-xl"><div className="text-[10px] font-medium text-white/50">¿A dónde vamos?</div><div className="mt-2 flex items-center gap-2 rounded-xl bg-white/[.07] px-3 py-3 text-xs text-white/75"><span className="h-2 w-2 rounded-full bg-[#f5e914]"/> Elige tu destino</div><div className="mt-3 flex justify-between text-[10px] text-white/50"><span>Mototaxi</span><span>Taxi auto</span><span>Delivery</span></div></div>
+            <div className="phone-scene relative mx-auto w-full max-w-[430px] rounded-[36px] border border-white/10 bg-[#1b1e18] p-5 sm:p-7">
+              <div className="rounded-[25px] bg-[#292e23] p-6 sm:p-8">
+                <div className="flex items-center justify-between"><span className="text-sm font-bold text-white/60">TU CIUDAD, MÁS CERCA</span><MapPin className="text-[#e9ed37]" /></div>
+                <p className="mt-10 font-display text-4xl font-extrabold leading-tight">Vamos<br /><span className="text-[#e9ed37]">contigo.</span></p>
+                <div className="mt-10 flex items-center gap-4 rounded-2xl bg-[#f7f8ea] p-4 text-[#151710]"><span className="grid h-12 w-12 place-items-center rounded-xl bg-[#e9ed37]"><Bike /></span><span><strong className="block">LlamaGO</strong><span className="text-sm text-black/55">Mototaxis en Riberalta</span></span><ArrowRight className="ml-auto" size={19} /></div>
               </div>
+              <p className="px-2 pt-5 text-sm leading-relaxed text-white/55">Una cuenta para comenzar. La aplicación te espera en Google Play.</p>
             </div>
-            <div className="absolute -left-1 top-24 flex items-center gap-2 rounded-2xl border border-white/10 bg-[#20241d] px-3 py-3 shadow-xl sm:-left-4"><span className="grid h-8 w-8 place-items-center rounded-full bg-[#f5e914] text-black"><Check size={16}/></span><span className="text-xs font-bold">Listo para viajar</span></div>
-            <div className="absolute -right-1 bottom-20 flex items-center gap-2 rounded-2xl border border-white/10 bg-[#20241d] px-3 py-3 text-xs font-bold shadow-xl sm:-right-3"><Sparkles size={16} className="text-[#f5e914]"/> A un toque</div>
-          </div>
-        </section>
-        <section id="instalar" className="scroll-mt-5 border-t border-white/10 py-16 sm:py-20">
-          <div className="grid gap-8 md:grid-cols-2 md:gap-16"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#f5e914]">FÁCIL DE EMPEZAR</p><h2 className="mt-3 font-display text-4xl font-bold tracking-tight sm:text-5xl">Instálala en<br/>pocos pasos.</h2><p className="mt-4 max-w-sm leading-relaxed text-white/55">Tu cuenta y tus viajes te esperan. Solo necesitas tu teléfono Android.</p></div>
-            <div className="divide-y divide-white/10">{[['01','Descarga el APK','Toca el botón y espera a que termine la descarga.'],['02','Abre el archivo','Búscalo en tus notificaciones o en Descargas.'],['03','Permite e instala','Si Android lo solicita, permite la instalación desde tu navegador.'],['04','Entra a LlamaGO','Abre la aplicación e inicia sesión con tu cuenta.']].map(([n,title,description]) => <div key={n} className="flex gap-5 py-5 first:pt-0"><span className="font-display text-sm font-bold text-[#f5e914]">{n}</span><div><h3 className="font-bold">{title}</h3><p className="mt-1 text-sm leading-relaxed text-white/50">{description}</p></div></div>)}</div>
-          </div>
-        </section>
-        <section className="mb-12 flex flex-col items-start justify-between gap-6 rounded-[28px] bg-[#eae81c] p-7 text-[#16170d] sm:flex-row sm:items-center sm:p-10"><div><p className="text-xs font-bold uppercase tracking-[.15em] opacity-60">LISTO CUANDO TÚ ESTÉS</p><h2 className="mt-2 font-display text-3xl font-black tracking-tight sm:text-4xl">Nos vemos en el camino.</h2></div><button onClick={download} disabled={downloading} className="inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-[#11140e] px-6 font-bold text-white transition-transform active:scale-[.98] disabled:opacity-70 sm:w-auto">Descargar APK <ArrowDown size={18}/></button></section>
-        <footer className="flex flex-col gap-3 border-t border-white/10 pb-10 pt-8 text-sm text-white/50 sm:flex-row sm:justify-between"><span className="font-display font-bold text-white">LlamaGO<span className="text-[#f5e914]">.</span> <span className="font-sans font-normal text-white/45">Pide, viaja y disfruta.</span></span><span className="inline-flex items-center gap-2"><Smartphone size={15}/> ¿iPhone? Entra desde Safari y agrega la web a inicio.</span></footer>
+          </section>
+          <section className="grid gap-8 border-t border-white/10 py-14 sm:grid-cols-3">
+            {[['01','Regístrate','Entra con tu cuenta de Google y elige cómo usarás LlamaGO.'],['02','Recibe acceso','Agregaremos tu correo a la prueba cerrada de Google Play.'],['03','Abre Google Play','Acepta la invitación y descarga la aplicación.']].map(([n,title,copy]) => <div key={n}><span className="text-sm font-bold text-[#e9ed37]">{n}</span><h2 className="mt-4 text-xl font-bold">{title}</h2><p className="mt-2 text-sm leading-relaxed text-white/55">{copy}</p></div>)}
+          </section>
+        </> : <section className="mx-auto flex min-h-[calc(100dvh-80px)] max-w-lg flex-col justify-center py-12">
+          <button className="mb-8 self-start text-sm font-semibold text-white/55 hover:text-white" onClick={() => { setError(''); setStep(step === 'google' ? 'home' : step === 'role' ? 'google' : 'home'); }}>← Volver</button>
+          {step === 'google' && <><p className="text-sm font-bold text-[#e9ed37]">PASO 1 DE 2</p><h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight">Empecemos contigo.</h1><p className="mt-4 leading-relaxed text-white/60">Inicia sesión con Google. Usaremos tu correo para darte acceso a la prueba de LlamaGO en Google Play.</p><button disabled={busy} onClick={login} className="mt-8 flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-white px-5 font-bold text-[#202124] disabled:opacity-60"><span className="text-xl font-black text-[#4285f4]">G</span>{busy ? 'Conectando…' : 'Continuar con Google'}</button><p className="mt-5 text-sm text-white/45">Al continuar, aceptas la <a href="/privacidad" className="underline">política de privacidad</a>.</p></>}
+          {step === 'role' && <><p className="text-sm font-bold text-[#e9ed37]">PASO 2 DE 2</p><h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight">¿Cómo usarás LlamaGO?</h1><p className="mt-4 text-white/60">Elige una opción para tu cuenta {user?.email}.</p><div className="mt-8 space-y-3"><button disabled={busy} onClick={() => register('PASSENGER')} className="flex min-h-24 w-full items-center gap-4 rounded-2xl border border-white/15 bg-white/5 p-5 text-left hover:border-[#e9ed37]/60 disabled:opacity-60"><UserRound className="text-[#e9ed37]" /><span className="flex-1"><strong className="block">Soy pasajero</strong><span className="text-sm text-white/50">Quiero solicitar viajes.</span></span><ArrowRight size={19} /></button><button disabled={busy} onClick={() => register('DRIVER')} className="flex min-h-24 w-full items-center gap-4 rounded-2xl border border-white/15 bg-white/5 p-5 text-left hover:border-[#e9ed37]/60 disabled:opacity-60"><Bike className="text-[#e9ed37]" /><span className="flex-1"><strong className="block">Soy conductor</strong><span className="text-sm text-white/50">Quiero recibir solicitudes.</span></span><ArrowRight size={19} /></button></div><p className="mt-4 text-xs text-white/45">Si ya tienes una cuenta, conservaremos el rol que elegiste antes.</p><button onClick={async () => { await signOut(auth); setUser(null); setStep('google'); }} className="mt-4 self-start text-sm underline text-white/60">Usar otra cuenta</button></>}
+          {step === 'ready' && <><div className="grid h-14 w-14 place-items-center rounded-full bg-[#e9ed37] text-[#151710]"><Check size={30} /></div><h1 className="mt-6 font-display text-4xl font-extrabold tracking-tight">¡Ya estás registrado!</h1><p className="mt-4 leading-relaxed text-white/65">Recibimos <strong className="text-white">{user?.email}</strong>. Vamos a agregarlo a la lista de acceso de Google Play.</p><div className="mt-7 rounded-2xl border border-white/10 bg-white/5 p-5"><div className="flex items-center gap-2 font-bold"><ShieldCheck size={20} className="text-[#e9ed37]" /> Acceso anticipado</div><p className="mt-3 text-sm leading-relaxed text-white/60">Por ahora estamos en una prueba cerrada de dos semanas. Primero debemos agregar tu correo; después podrás aceptar la invitación y descargar la app. Si todavía no aparece, vuelve a intentarlo más tarde o escríbenos.</p></div><button disabled={busy} onClick={openPlay} className="mt-6 flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-[#e9ed37] font-bold text-[#151710] disabled:opacity-60">Ir a Google Play <ArrowRight size={20} /></button>{trackingError && <p className="mt-2 text-xs text-white/50">No se pudo registrar la visita.</p>}<a href="https://wa.me/59176868110?text=Hola%2C%20necesito%20ayuda%20con%20el%20acceso%20a%20LlamaGO%20en%20Google%20Play" className="mt-5 flex min-h-12 items-center justify-center gap-2 text-sm font-semibold text-white/75"><MessageCircle size={18} /> ¿Necesitas ayuda? Escríbenos</a></>}
+          {error && <p role="alert" className="mt-5 text-sm text-red-300">{error}</p>}
+        </section>}
+        <footer className="flex flex-wrap justify-between gap-4 border-t border-white/10 py-8 text-xs text-white/45"><span>© LlamaGO · Riberalta</span><a href="/privacidad" className="underline">Privacidad</a></footer>
       </div>
     </main>
   );

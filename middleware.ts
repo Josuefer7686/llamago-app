@@ -56,7 +56,7 @@ export function middleware(req: NextRequest) {
     pathname.startsWith('/restaurante') ||
     pathname.startsWith('/descargar-apk') ||
     pathname.startsWith('/android');
-  if (isAndroidBrowser && !isExcludedPath) {
+  if (isAndroidBrowser && pathname === '/' && !isExcludedPath) {
     const url = req.nextUrl.clone();
     url.pathname = '/descargar-apk';
     return NextResponse.redirect(url);
