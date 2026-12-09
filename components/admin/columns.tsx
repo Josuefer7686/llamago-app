@@ -32,6 +32,8 @@ const ridesCols: Col[] = [
   { label: 'Conductor', render: (d, n) => (d.data.driverId || d.data.driverName ? <Person name={d.data.driverName} id={d.data.driverId} names={n} /> : dim('Sin asignar')) },
   { label: 'Trayecto', wrap: true, render: route('pickup', 'destination') },
   { label: 'Precio', align: 'right', render: (d) => money(d.data.price) },
+  { label: 'Recojo', align: 'right', render: (d) => d.data.pickupFee != null ? <span>{money(d.data.pickupFee)}{d.data.pickupKm != null ? ` · ${Number(d.data.pickupKm).toFixed(1)} km` : ''}</span> : dim('—') },
+  { label: 'Taxímetro', align: 'right', render: (d) => d.data.meter != null ? `${Number(d.data.meterKm || 0).toFixed(2)} km` : dim('—') },
   { label: 'Pedido', render: when('createdAtMs', 'createdAt') },
 ];
 
