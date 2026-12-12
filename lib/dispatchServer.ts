@@ -13,6 +13,17 @@ const MAX_SEARCH_MS = 8 * 60 * 1000;
 const PASSENGER_ALIVE_MS = 150 * 1000;
 const snippet = (t: unknown) => String(t || '').replace(/\s+/g, ' ').slice(0, 80);
 
+async function canReceiveRide(db: Firestore, uid: string, driver: Record<string, any>, service: string) {
+  // Older clients only understand the currently active vehicle.
+  if (driver.multiVehicleRequests !== true) return canServe(driver.vehicleType, service);
+  const [person, vehicles] = await Promise.all([
+    db.collection('driver_verifications').doc(uid).get(),
+    db.collection('driver_vehicles').where('driverId', '==', uid).get(),
+  ]);
+  return person.data()?.status === 'APPROVED' && vehicles.docs.some((v) =>
+    v.data().status === 'APPROVED' && canServe(v.data().type, service));
+}
+
 /**
  * Avisos al celular por oleadas: manda la solicitud a los conductores conectados que ya entran en el círculo
  * de esta oleada (los más cercanos primero) y que todavía no recibieron aviso. En la última oleada también
@@ -42,6 +53,13 @@ export async function pushRideWave(db: Firestore, rideId: string, ride: Record<s
   const price = ride.meter ? `desde Bs ${ride.price} (taxímetro)` : `Bs ${ride.price}`;
 
   const online = await db.collection('online_drivers').get();
+  const eligible = new Set((await Promise.all(online.docs.map(async (d) => {
+    const x = d.data();
+    const last = typeof x.lastActive?.toMillis === 'function' ? x.lastActive.toMillis() : (Number(x.connectedAtMs) || 0);
+    if (!last || now - last > (x.backgroundPush === true ? SHIFT_MS : PRESENCE_MS) || d.id === ride.passengerId || already.has(d.id) || !classAllows(x.autoClass, ride.tier)) return null;
+    try { return await canReceiveRide(db, d.id, x, ride.serviceType) ? d.id : null; }
+    catch (error) { console.warn('ride eligibility', d.id, error); return null; }
+  }))).filter((id): id is string => id !== null));
   const near: { uid: string; km: number }[] = [];
   const onlineIds = new Set<string>();
   for (const d of online.docs) {
@@ -50,7 +68,7 @@ export async function pushRideWave(db: Firestore, rideId: string, ride: Record<s
     const maxAge = x.backgroundPush === true ? SHIFT_MS : PRESENCE_MS;
     if (!last || now - last > maxAge) continue;
     onlineIds.add(d.id);
-    if (d.id === ride.passengerId || already.has(d.id) || !canServe(x.vehicleType, ride.serviceType) || !classAllows(x.autoClass, ride.tier)) continue;
+    if (d.id === ride.passengerId || already.has(d.id) || !classAllows(x.autoClass, ride.tier) || !eligible.has(d.id)) continue;
     const loc = x.currentLocation;
     if (!loc || !pickup || !Number.isFinite(loc.lat)) { if (!Number.isFinite(radiusKm)) near.push({ uid: d.id, km: NaN }); continue; }
     // otra ciudad = otro cajón (aunque sea la última oleada, "todos")
@@ -63,7 +81,8 @@ export async function pushRideWave(db: Firestore, rideId: string, ride: Record<s
   // Cada conductor recibe su propio texto (a cuánto está); se mandan en paralelo para no pasar el tiempo límite
   const counts = await Promise.all(near.map(({ uid, km }) => {
     const tier = Number.isFinite(km) ? tierFor(km) : 'normal';
-    const title = tier === 'golden' ? `⚡ ¡Pasajero a ${fmtDist(km)}!` : Number.isFinite(km) ? `🛵 Viaje a ${fmtDist(km)} de ti` : '🛵 Nuevo viaje';
+    const service = ride.serviceType === 'TAXI_AUTO' ? 'Taxi Auto' : ride.serviceType === 'MOTOCAR' ? 'Motocar' : 'Mototaxi';
+    const title = tier === 'golden' ? `⚡ ${service} a ${fmtDist(km)} de ti` : Number.isFinite(km) ? `🚕 ${service} a ${fmtDist(km)} de ti` : `🚕 Solicitan ${service}`;
     const body = `${price}${dest}${Number.isFinite(km) ? ` · llegas en ~${etaMin(km)} min` : ''}`;
     return sendPush([uid], { title, body, url: `/?openRide=${encodeURIComponent(rideId)}`, tag: `ride-${rideId}`, urgent: true }).catch(() => 0);
   }));
@@ -76,7 +95,8 @@ export async function pushRideWave(db: Firestore, rideId: string, ride: Record<s
     const vehicle = ride.serviceType === 'REMOLCADA' ? 'MOTOTAXI' : ride.serviceType;
     const offline = (await driverUids(vehicle)).filter((u) => u !== ride.passengerId && !already.has(u) && !onlineIds.has(u));
     if (offline.length) {
-      sent += await sendPush(offline, { title: '🛵 Un pasajero espera viaje', body: `${price}${dest} · conéctate para tomarlo`, url: `/?openRide=${encodeURIComponent(rideId)}`, tag: `ride-${rideId}`, urgent: true });
+      const service = ride.serviceType === 'TAXI_AUTO' ? 'Taxi Auto' : ride.serviceType === 'MOTOCAR' ? 'Motocar' : 'viaje';
+      sent += await sendPush(offline, { title: `🚕 Solicitan ${service}`, body: `${price}${dest} · conéctate para tomarlo`, url: `/?openRide=${encodeURIComponent(rideId)}`, tag: `ride-${rideId}`, urgent: true });
       notified.push(...offline);
     }
   }
@@ -108,13 +128,21 @@ export async function pushRideBoost(db: Firestore, rideId: string, ride: Record<
   const extra = boosted > 0 ? ` (+${boosted} Bs de aumento)` : '';
 
   const online = await db.collection('online_drivers').get();
+  const onlineIds = new Set(online.docs.map((d) => d.id));
+  const eligible = new Set((await Promise.all(online.docs.map(async (d) => {
+    const x = d.data();
+    const last = typeof x.lastActive?.toMillis === 'function' ? x.lastActive.toMillis() : (Number(x.connectedAtMs) || 0);
+    if (!last || now - last > (x.backgroundPush === true ? SHIFT_MS : PRESENCE_MS) || d.id === ride.passengerId || !classAllows(x.autoClass, ride.tier)) return null;
+    try { return await canReceiveRide(db, d.id, x, ride.serviceType) ? d.id : null; }
+    catch (error) { console.warn('ride eligibility', d.id, error); return null; }
+  }))).filter((id): id is string => id !== null));
   const near: { uid: string; km: number }[] = [];
   for (const d of online.docs) {
     const x = d.data();
     const last = typeof x.lastActive?.toMillis === 'function' ? x.lastActive.toMillis() : (Number(x.connectedAtMs) || 0);
     const maxAge = x.backgroundPush === true ? SHIFT_MS : PRESENCE_MS;
     if (!last || now - last > maxAge) continue;
-    if (d.id === ride.passengerId || !canServe(x.vehicleType, ride.serviceType) || !classAllows(x.autoClass, ride.tier)) continue;
+    if (d.id === ride.passengerId || !classAllows(x.autoClass, ride.tier) || !eligible.has(d.id)) continue;
     const loc = x.currentLocation;
     if (!loc || !pickup || !Number.isFinite(loc.lat)) { near.push({ uid: d.id, km: NaN }); continue; }
     if (regionAt(loc.lat, loc.lng) !== regionAt(pickup.lat, pickup.lng)) continue;
@@ -126,7 +154,7 @@ export async function pushRideBoost(db: Firestore, rideId: string, ride: Record<
   const notifiedIds = new Set(near.map((n) => n.uid));
   if ((!pickup || regionAt(pickup.lat, pickup.lng) === 'RIBERALTA') && !['COMFORT', 'PREMIUM'].includes(ride.tier)) {
     const vehicle = ride.serviceType === 'REMOLCADA' ? 'MOTOTAXI' : ride.serviceType;
-    const offline = (await driverUids(vehicle)).filter((u) => u !== ride.passengerId && !notifiedIds.has(u));
+    const offline = (await driverUids(vehicle)).filter((u) => u !== ride.passengerId && !notifiedIds.has(u) && !onlineIds.has(u));
     for (const u of offline) near.push({ uid: u, km: NaN });
   }
 
