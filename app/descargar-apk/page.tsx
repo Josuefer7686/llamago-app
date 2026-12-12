@@ -7,14 +7,16 @@ import './landing.css';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
 
 const PLAY_URL = 'https://play.google.com/apps/testing/bo.llamago.app';
+const ADMIN_WA = '59176868110';
 type Step = 'home' | 'google' | 'role' | 'ready';
+type RoleChoice = 'PASSENGER' | 'DRIVER';
 
 export default function AndroidPage() {
   const [step, setStep] = useState<Step>('home');
   const [user, setUser] = useState<User | null>(null);
+  const [selectedRole, setSelectedRole] = useState<RoleChoice>('PASSENGER');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [trackingError, setTrackingError] = useState(false);
 
   async function login() {
     setBusy(true); setError('');
@@ -27,24 +29,23 @@ export default function AndroidPage() {
     } catch { setError('No pudimos iniciar sesión con Google. Intenta nuevamente.'); }
     finally { setBusy(false); }
   }
-  async function register(role: 'PASSENGER' | 'DRIVER') {
-    if (!user) return;
-    setBusy(true); setError('');
-    try {
-      const response = await fetch('/api/play-access', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify({ action: 'register', role }) });
-      if (!response.ok) throw new Error();
-      setStep('ready');
-    } catch { setError('No pudimos guardar tu registro. Revisa tu conexión e intenta otra vez.'); }
-    finally { setBusy(false); }
+  function buildWhatsAppUrl(role: RoleChoice, email: string | null | undefined) {
+    const roleLabel = role === 'DRIVER' ? 'Conductor' : 'Pasajero';
+    const mail = email || 'sin correo';
+    const text = `Hola, quiero registrarme y descargar LlamaGO desde Play Store como ${roleLabel}. Mi correo de Google es: ${mail}`;
+    return `https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(text)}`;
   }
-  async function openPlay() {
-    if (!user || busy) return;
-    setBusy(true); setTrackingError(false);
-    try {
-      const response = await fetch('/api/play-access', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify({ action: 'click' }), keepalive: true });
-      if (!response.ok) setTrackingError(true);
-    } catch { setTrackingError(true); }
-    finally { setBusy(false); window.location.assign(PLAY_URL); }
+
+  function register(role: RoleChoice) {
+    if (!user) return;
+    setError('');
+    setSelectedRole(role);
+    setStep('ready');
+    window.open(buildWhatsAppUrl(role, user.email), '_blank', 'noopener,noreferrer');
+  }
+
+  function openPlay() {
+    window.location.assign(PLAY_URL);
   }
   return (
     <main className="landing">
@@ -79,8 +80,8 @@ export default function AndroidPage() {
       </> : <section className="landing-flow landing-wrap" key={step}>
         <div className="landing-flow-card"><button className="landing-back" onClick={() => { setError(''); setStep(step === 'google' ? 'home' : step === 'role' ? 'google' : 'home'); }}><ChevronLeft size={18} /> Volver</button>
           {step === 'google' && <><div className="landing-flow-icon"><UserRound size={25} /></div><p className="landing-flow-progress">TU CUENTA · 01 / 02</p><h1>Todo empieza<br /><em>contigo.</em></h1><p className="landing-flow-copy">Inicia sesión con Google. Usaremos tu correo para darte acceso a la prueba de LlamaGO en Google Play.</p><button disabled={busy} onClick={login} className="landing-google-button"><img className="landing-google-g" src="/play-preview/google.png" alt="" />{busy ? 'Conectando…' : 'Continuar con Google'}<ArrowRight size={18} /></button><p className="landing-flow-footnote">Al continuar, aceptas la <a href="/privacidad">política de privacidad</a>.</p></>}
-          {step === 'role' && <><div className="landing-flow-icon"><Bike size={25} /></div><p className="landing-flow-progress">TU CUENTA · 02 / 02</p><h1>¿Cómo usarás<br /><em>LlamaGO?</em></h1><p className="landing-flow-copy">Elige una opción para <strong>{user?.email}</strong>.</p><div className="landing-role-list"><button disabled={busy} onClick={() => register('PASSENGER')}><span><UserRound size={22} /></span><div><strong>Soy pasajero</strong><small>Quiero solicitar viajes.</small></div><ArrowRight size={20} /></button><button disabled={busy} onClick={() => register('DRIVER')}><span><Bike size={22} /></span><div><strong>Soy conductor</strong><small>Quiero recibir solicitudes.</small></div><ArrowRight size={20} /></button></div><p className="landing-flow-footnote">Si ya tienes una cuenta, conservaremos tu rol anterior.</p><button onClick={async () => { await signOut(auth); setUser(null); setStep('google'); }} className="landing-other-account">Usar otra cuenta</button></>}
-          {step === 'ready' && <><div className="landing-flow-icon"><Check size={27} /></div><p className="landing-flow-progress">REGISTRO COMPLETADO</p><h1>Ya estás<br /><em>dentro.</em></h1><p className="landing-flow-copy">Recibimos <strong>{user?.email}</strong>. Vamos a agregarlo a la lista de acceso de Google Play.</p><div className="landing-flow-notice"><ShieldCheck size={22} /><div><strong>Un paso antes de viajar</strong><p>Estamos en una prueba cerrada. Primero debemos agregar tu correo; después podrás aceptar la invitación y descargar la app. Si aún no aparece, vuelve a intentarlo más tarde o escríbenos.</p></div></div><button disabled={busy} onClick={openPlay} className="landing-primary landing-flow-primary"><span>Ir a Google Play</span><span className="landing-button-arrow"><ArrowRight size={20} /></span></button>{trackingError && <p className="landing-flow-footnote">No se pudo registrar la visita.</p>}<a href="https://wa.me/59176868110?text=Hola%2C%20necesito%20ayuda%20con%20el%20acceso%20a%20LlamaGO%20en%20Google%20Play" className="landing-help"><MessageCircle size={18} /> ¿Necesitas ayuda? Escríbenos</a></>}
+          {step === 'role' && <><div className="landing-flow-icon"><Bike size={25} /></div><p className="landing-flow-progress">TU CUENTA · 02 / 02</p><h1>¿Cómo usarás<br /><em>LlamaGO?</em></h1><p className="landing-flow-copy">Elige una opción para <strong>{user?.email}</strong>.</p><div className="landing-role-list"><button disabled={busy} onClick={() => register('PASSENGER')}><span><UserRound size={22} /></span><div><strong>Soy pasajero</strong><small>Quiero solicitar viajes.</small></div><ArrowRight size={20} /></button><button disabled={busy} onClick={() => register('DRIVER')}><span><Bike size={22} /></span><div><strong>Soy conductor</strong><small>Quiero recibir solicitudes.</small></div><ArrowRight size={20} /></button></div><p className="landing-flow-footnote">Al elegir, se abrirá WhatsApp con tu correo listo para pedir acceso en Play Store. Tu cuenta se creará dentro de la app.</p><button onClick={async () => { await signOut(auth); setUser(null); setStep('google'); }} className="landing-other-account">Usar otra cuenta</button></>}
+          {step === 'ready' && <><div className="landing-flow-icon"><Check size={27} /></div><p className="landing-flow-progress">SOLICITUD LISTA</p><h1>Un paso<br /><em>más.</em></h1><p className="landing-flow-copy">Envía el mensaje por WhatsApp con tu correo <strong>{user?.email}</strong> para habilitarte el acceso en Google Play.</p><div className="landing-flow-notice"><ShieldCheck size={22} /><div><strong>Acceso anticipado</strong><p>Apenas aprobemos tu correo en Google Play Console te avisamos por WhatsApp para que entres con el botón de abajo y descargues la app.</p></div></div><a href={buildWhatsAppUrl(selectedRole, user?.email)} target="_blank" rel="noopener noreferrer" className="landing-primary landing-flow-primary" style={{ textDecoration: 'none', marginBottom: 12 }}><span>Enviar solicitud por WhatsApp</span><span className="landing-button-arrow"><MessageCircle size={20} /></span></a><button onClick={openPlay} className="landing-google-button" style={{ width: '100%', justifyContent: 'center' }}><span>Ya me aprobaron · Ir a Google Play</span><ArrowRight size={18} /></button></>}
           {error && <p role="alert" className="landing-error">{error}</p>}
         </div><div className="landing-flow-aside" aria-hidden="true"><span>LLAMAGO</span><strong>Nos vemos<br /><em>en el camino.</em></strong><div className="landing-aside-line" /><p>Tu ciudad se mueve contigo.</p></div>
       </section>}
