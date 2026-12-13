@@ -83,6 +83,9 @@ export async function POST(req: NextRequest) {
       .join('\n');
 
     const feePaid = order.customerFee ?? order.deliveryFee;
+    const feeLine = order.shippingPaidOnDelivery
+      ? `🛵 Envío (al entregar): ~${bs(feePaid)}${order.promo ? ' _(-Bs 1 promo)_' : ''}`
+      : `🛵 Envío: ${bs(feePaid)}${order.promo ? ' _(promo)_' : ''}`;
     const caption =
 `🍔 *NUEVO PAGO QR DE DELIVERY*
 ━━━━━━━━━━━━━━━━━━━━━━━
@@ -93,8 +96,8 @@ export async function POST(req: NextRequest) {
 ━━━━━━━━━━━━━━━━━━━━━━━
 ${itemsLines}
 ━━━━━━━━━━━━━━━━━━━━━━━
-🍽️ Comida: ${bs(order.subtotal)}
-🛵 Envío: ${bs(feePaid)}${order.promo ? ' _(promo)_' : ''}
+🍽️ Comida (QR): ${bs(order.subtotal)}
+${feeLine}
 💰 *TOTAL TRANSFERIDO:* *${bs(order.total)}*
 ⏰ *Hora:* \`${dateStr}\`
 🔖 *Pedido:* \`${order.id}\`

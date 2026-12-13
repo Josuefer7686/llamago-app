@@ -45,7 +45,7 @@ export function CartCheckout({ restaurant: r, onBack, onPlaced }: Props) {
   const promo = useDeliveryPromo();
   const normalFee = km != null ? deliveryFeeFor(km) : null;
   const fee = normalFee != null ? promo.customerFee(normalFee) : null;
-  const total = fee != null ? Math.round((subtotal + fee) * 100) / 100 : null;
+  const total = Math.round(subtotal * 100) / 100;
   const belowMin = !!r?.minOrder && subtotal < r.minOrder;
   const far = km != null && km > 12;
   const exact = gps === 'granted' || located;
@@ -148,7 +148,7 @@ export function CartCheckout({ restaurant: r, onBack, onPlaced }: Props) {
 
           <div className="flex items-center gap-3 rounded-3xl border border-gold-primary/30 bg-gold-primary/10 p-4">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-primary/20 text-gold-primary"><QrCode className="h-6 w-6" aria-hidden /></span>
-            <p className="text-[14px] leading-snug"><b>Pagas por QR de LlamaGO</b> al confirmar tu pedido, antes de prepararlo.</p>
+            <p className="text-[14px] leading-snug"><b>Pagas solo la comida por QR</b> antes de prepararlo. El envío (taxímetro desde Bs 10) se paga al repartidor al entregar.</p>
           </div>
 
           {showNote ? (
@@ -165,13 +165,13 @@ export function CartCheckout({ restaurant: r, onBack, onPlaced }: Props) {
 
           {promo.active && (
             <p className="rounded-2xl bg-gold-primary/10 px-4 py-3 text-sm font-semibold text-gold-primary">
-              🎁 Regalo de bienvenida: envío a mitad de precio. Te quedan {promo.left} pedido{promo.left === 1 ? '' : 's'} así.
+              🎁 Bienvenida: Bs 1 de descuento en tu envío al entregar. Te quedan {promo.left} pedido{promo.left === 1 ? '' : 's'} así.
             </p>
           )}
           <section className="space-y-2 rounded-3xl bg-surface-2 p-4 text-[15px]" aria-label="Resumen">
-            <div className="flex justify-between"><span className="text-text-secondary">Tu pedido</span><span className="font-semibold tabular-nums">{bs(subtotal)}</span></div>
-            <div className="flex justify-between"><span className="text-text-secondary">Traerlo a tu casa{km != null && ` · ${fmtKm(km)}`}</span><span className="font-semibold tabular-nums">{fee != null ? <>{normalFee != null && normalFee > fee && <s className="mr-1.5 text-xs font-normal opacity-60">{bs(normalFee)}</s>}{bs(fee)}</> : '…'}</span></div>
-            <div className="flex justify-between border-t border-white/10 pt-3 font-display text-xl font-extrabold"><span>Total a pagar</span><span className="tabular-nums text-gold-primary">{total != null ? bs(total) : '…'}</span></div>
+            <div className="flex justify-between"><span className="text-text-secondary">Tu pedido (QR ahora)</span><span className="font-semibold tabular-nums">{bs(subtotal)}</span></div>
+            <div className="flex justify-between"><span className="text-text-secondary">Envío aprox. (al entregar){km != null && ` · ${fmtKm(km)}`}</span><span className="font-semibold tabular-nums">{fee != null ? <>{normalFee != null && normalFee > fee && <s className="mr-1.5 text-xs font-normal opacity-60">{bs(normalFee)}</s>}desde {bs(fee)}</> : '…'}</span></div>
+            <div className="flex justify-between border-t border-white/10 pt-3 font-display text-xl font-extrabold"><span>Total por QR ahora</span><span className="tabular-nums text-gold-primary">{bs(total)}</span></div>
           </section>
 
           {belowMin && r?.minOrder && <p role="alert" className="rounded-2xl bg-red-400/10 px-4 py-3 text-sm text-red-200">Este restaurante pide mínimo {bs(r.minOrder)}. Agrega otro plato.</p>}
@@ -184,7 +184,7 @@ export function CartCheckout({ restaurant: r, onBack, onPlaced }: Props) {
       <div className="shrink-0 border-t border-white/10 bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto max-w-[430px]">
           <GoldButton onClick={place} loading={busy} disabled={!canOrder}>
-            Pedir ahora{total != null ? <span className="tabular-nums"> · {bs(total)}</span> : null}
+            Pedir ahora · {bs(total)} (QR)
           </GoldButton>
           {lines.length > 0 && !hasAddress && !exact && <p className="mt-2 text-center text-sm text-text-secondary">Toca “Usar mi ubicación exacta” o escribe tu calle.</p>}
         </div>

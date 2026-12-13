@@ -5,7 +5,7 @@ import { driverUids, sendPush } from '@/lib/push';
 import { trackJob } from '@/lib/rewardsServer';
 import { TELEGRAM_ADMIN_CHAT_ID, TELEGRAM_TOKEN, escapeMarkdown, telegramApi } from '@/lib/telegram';
 import {
-  ACTIVE_STATUSES, AD_SLOTS, COMMISSION_BS, MAX_ITEM_QTY, MAX_NOTE, MAX_TIP, PROMO_ORDERS, TIP_OPTIONS, promoCustomerFee, promoGift, bs, deliveryFeeFor, roadKm, unitPriceFor,
+  ACTIVE_STATUSES, AD_SLOTS, COMMISSION_BS, MAX_ITEM_QTY, MAX_NOTE, MAX_TIP, PROMO_ORDERS, TIP_OPTIONS, promoCustomerFee, promoGift, bs, deliveryFeeFor, deliveryMeterFeeFor, distanceKm, roadKm, unitPriceFor,
   type AdSlot, type DeliveryOrder, type MenuItem, type OpenOrder, type Restaurant,
 } from '@/lib/delivery';
 
@@ -81,6 +81,8 @@ export async function createOrder(db: Firestore, uid: string, body: any): Promis
   const adRef = (AD_SLOTS as readonly string[]).includes(body.adRef) ? (body.adRef as AdSlot) : undefined;
   const promo = (await promoLeft(db, uid)) > 0;
   const customerFee = promo ? promoCustomerFee(fee) : fee;
+  // La comida se paga por adelantado por QR; el envío (taxímetro) se cobra al entregar.
+  const qrTotal = payment === 'QR' ? subtotal : Math.round((subtotal + customerFee) * 100) / 100;
 
   const id = `del-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const order: DeliveryOrder = {
@@ -88,7 +90,8 @@ export async function createOrder(db: Firestore, uid: string, body: any): Promis
     customerPhone: clean(user.phone, 30),
     restaurantId: rest.id, restaurantName: rest.name, restaurantAddress: rest.address,
     restaurantPhone: rest.phone || '', restaurantLoc: { lat: rest.lat, lng: rest.lng },
-    items, subtotal, deliveryFee: fee, customerFee, promo, ...(adRef ? { adRef } : {}), total: Math.round((subtotal + customerFee) * 100) / 100, distanceKm: km,
+    items, subtotal, deliveryFee: fee, customerFee, promo, ...(adRef ? { adRef } : {}), total: qrTotal, distanceKm: km,
+    shippingPaidOnDelivery: payment === 'QR',
     address: { text, reference: clean(a.reference, 120), lat, lng },
     paymentMethod: payment,
     ...(payment === 'QR' ? { paymentStatus: 'PENDING_QR' as const } : {}),
@@ -144,16 +147,25 @@ export async function acceptOrder(db: Firestore, uid: string, orderId: string): 
   const bad = await driverCheck(db, uid);
   if (bad) return bad;
   if ((await activeOrdersOf(db, 'driverId', uid)).length) return fail('Termina tu pedido actual antes de tomar otro.');
-  const user = (await db.collection('users').doc(uid).get()).data() || {};
+  const [userSnap, onlineSnap] = await Promise.all([
+    db.collection('users').doc(uid).get(),
+    db.collection('online_drivers').doc(uid).get(),
+  ]);
+  const user = userSnap.data() || {};
+  const startLoc = onlineSnap.data()?.currentLocation;
   const ref = db.collection('delivery_orders').doc(orderId);
   try {
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const o = snap.data();
       if (!o || o.status !== 'PLACED') throw new Error('Otro repartidor ya tomó este pedido.');
+      const pickupKm = startLoc && Number.isFinite(startLoc.lat) && o.restaurantLoc
+        ? roadKm({ lat: Number(startLoc.lat), lng: Number(startLoc.lng) }, o.restaurantLoc)
+        : 0;
       tx.update(ref, {
         status: 'ACCEPTED', driverId: uid, driverName: clean(user.name, 80) || 'Repartidor',
         driverPhone: clean(user.phone, 30), driverVehicle: clean(user.motorcycle || user.vehicleType, 60),
+        pickupKm,
         acceptedAtMs: Date.now(),
       });
       tx.delete(db.collection('delivery_open').doc(orderId));
@@ -193,7 +205,20 @@ export async function pickupOrder(db: Firestore, uid: string, orderId: string): 
     await db.runTransaction(async (tx) => {
       const o = (await tx.get(ref)).data();
       if (!o || o.driverId !== uid || o.status !== 'ACCEPTED') throw new Error('Este pedido no está listo para recoger.');
-      tx.update(ref, { status: 'PICKED_UP', pickedUpAtMs: Date.now() });
+      const now = Date.now();
+      const arrivedMs = Number(o.arrivedRestaurantAtMs || 0);
+      const waitMinutes = arrivedMs > 0 ? Math.max(0, Math.round((now - arrivedMs) / 60000)) : 0;
+      const meter = deliveryMeterFeeFor(Number(o.pickupKm || 0), Number(o.distanceKm || 0), waitMinutes);
+      const finalFee = meter.total + Number(o.tip || 0);
+      const finalCustomerFee = o.promo ? promoCustomerFee(finalFee) : finalFee;
+      tx.update(ref, {
+        status: 'PICKED_UP',
+        pickedUpAtMs: now,
+        waitMinutes,
+        waitFee: meter.waitFee,
+        deliveryFee: finalFee,
+        customerFee: finalCustomerFee,
+      });
     });
   } catch (e: any) {
     return fail(e?.message || 'No se pudo actualizar.');
@@ -266,8 +291,15 @@ export async function deliverOrder(db: Firestore, uid: string, orderId: string):
       await sendPush([deliveredOrder.customerId], { title: '¡Pedido entregado! ✅', body: 'Que lo disfrutes. Gracias por pedir con LlamaGO.', tag: `del-${orderId}`, urgent: true });
     }
   })());
-  // Avisar al admin en Telegram para liquidar su ganancia de envío al QR personal del repartidor (si el pedido fue prepago por QR)
+  // Avisar al admin en Telegram: si el envío se cobra al entregar, no requiere transferencia por envío.
   if (deliveredOrder && deliveredOrder.paymentMethod === 'QR') {
+    const collectBs = deliveredOrder.customerFee ?? deliveredOrder.deliveryFee;
+    if (deliveredOrder.shippingPaidOnDelivery) {
+      void notifyAdmin(
+        `✅ DELIVERY ENTREGADO\n🏪 ${deliveredOrder.restaurantName}\n🛵 ${driverName} (${driverPhone || 'sin tel'})\n💵 Envio cobrado al entregar: ${bs(collectBs)} (taximetro: recojo ${deliveredOrder.pickupKm ?? 0} km + entrega ${deliveredOrder.distanceKm} km, espera ${deliveredOrder.waitMinutes ?? 0} min)\n🧾 Pedido: ${deliveredOrder.id}`,
+      );
+      return { ok: true };
+    }
     const payoutBs = deliveredOrder.promo ? (deliveredOrder.customerFee ?? deliveredOrder.deliveryFee) : deliveredOrder.deliveryFee;
     const msgLines = [
       '✅ *DELIVERY ENTREGADO — PAGAR AL REPARTIDOR*',
@@ -311,7 +343,7 @@ export async function tipOrder(db: Firestore, uid: string, orderId: string, amou
       const tip = Number(o.tip || 0);
       if (tip + amount > MAX_TIP) throw new Error(`Ya ofreciste el máximo extra (${bs(MAX_TIP)}).`);
       fee = o.deliveryFee + amount;
-      total = Math.round((o.total + amount) * 100) / 100;
+      total = o.shippingPaidOnDelivery ? o.total : Math.round((o.total + amount) * 100) / 100;
       restaurant = o.restaurantName;
       tx.update(ref, { tip: tip + amount, deliveryFee: fee, customerFee: (o.customerFee ?? o.deliveryFee) + amount, total });
       tx.set(db.collection('delivery_open').doc(orderId), { deliveryFee: fee, total: fee, createdAtMs: Date.now() }, { merge: true });
@@ -350,6 +382,10 @@ export async function updateDriverLocation(db: Firestore, uid: string, orderId: 
   const ref = db.collection('delivery_orders').doc(orderId);
   const o = (await ref.get()).data();
   if (!o || o.driverId !== uid || !['ACCEPTED', 'PICKED_UP'].includes(o.status)) return fail('Sin pedido activo.');
-  await ref.update({ driverLoc: { lat, lng, at: Date.now() } });
+  const updates: Record<string, any> = { driverLoc: { lat, lng, at: Date.now() } };
+  if (o.status === 'ACCEPTED' && !o.arrivedRestaurantAtMs && o.restaurantLoc && distanceKm({ lat, lng }, o.restaurantLoc) <= 0.12) {
+    updates.arrivedRestaurantAtMs = Date.now();
+  }
+  await ref.update(updates);
   return { ok: true };
 }

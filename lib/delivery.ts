@@ -127,8 +127,14 @@ export interface DeliveryOrder {
   promo?: boolean;
   /** Extra que el cliente ofreció al repartidor (va 100 % para él) */
   tip?: number;
+  /** Total prepagado de comida por QR (el envío se cobra al entregar por taxímetro) */
   total: number;
   distanceKm: number;
+  pickupKm?: number;
+  waitMinutes?: number;
+  waitFee?: number;
+  arrivedRestaurantAtMs?: number;
+  shippingPaidOnDelivery?: boolean;
   address: { text: string; reference: string; lat: number; lng: number };
   paymentMethod: DeliveryPayment;
   paymentStatus?: PaymentStatus;
@@ -209,20 +215,31 @@ export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; ln
 export const roadKm = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
   Math.round(distanceKm(a, b) * 1.3 * 10) / 10;
 
-/** Costo de envío en Bs POR DISTANCIA: 4 + 1 por km de calle, mínimo 6 y máximo 30, siempre entero (el repartidor deja 1 Bs de comisión). */
+/** Costo estimado de envío en Bs POR DISTANCIA: 7 + 1.5 por km de calle, mínimo 10 y máximo 40, siempre entero (el repartidor deja 1 Bs de comisión). */
 export function deliveryFeeFor(km: number): number {
-  return Math.min(30, Math.max(6, Math.round(4 + km)));
+  return Math.min(40, Math.max(10, Math.round(7 + km * 1.5)));
 }
 
 /**
- * Promoción de bienvenida: los primeros pedidos del cliente tienen el envío a MITAD de precio.
- * La otra mitad (máx. Bs 10) NO es plata de LlamaGO: se le da al repartidor como CRÉDITO en su billetera
- * (sirve para pagar comisiones dentro de la app, no se puede retirar en efectivo).
+ * Taxímetro real del repartidor:
+ * - Distancia desde donde aceptó hasta el restaurante (pickupKm) + entrega al cliente (dropKm), a Bs 1.5/km sobre base Bs 7 (mínimo Bs 10).
+ * - Espera en el restaurante: primeros 5 minutos gratis, luego Bs 0.50 por minuto adicional.
+ */
+export function deliveryMeterFeeFor(pickupKm: number, dropKm: number, waitMinutes: number): { total: number; waitFee: number } {
+  const extraWaitMin = Math.max(0, Math.round(waitMinutes) - 5);
+  const waitFee = Math.round(extraWaitMin * 0.5);
+  const total = Math.min(50, Math.max(10, Math.round(7 + Math.max(0, pickupKm) * 1.5 + Math.max(0, dropKm) * 1.5 + waitFee)));
+  return { total, waitFee };
+}
+
+/**
+ * Promoción de bienvenida: descuento simbólico de Bs 1 en el envío de los primeros pedidos.
+ * Ese Bs 1 se acredita al repartidor como CRÉDITO en su billetera (para comisiones).
  */
 export const PROMO_ORDERS = 5;
-export const PROMO_MAX_GIFT = 10;
-export const promoGift = (fee: number) => Math.min(PROMO_MAX_GIFT, Math.floor(fee / 2));
-export const promoCustomerFee = (fee: number) => fee - promoGift(fee);
+export const PROMO_MAX_GIFT = 1;
+export const promoGift = (fee: number) => (fee >= 10 ? PROMO_MAX_GIFT : 0);
+export const promoCustomerFee = (fee: number) => Math.max(0, fee - promoGift(fee));
 
 export const bs = (n: number) => `Bs ${Number.isInteger(n) ? n : n.toFixed(2)}`;
 
