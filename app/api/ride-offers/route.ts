@@ -64,11 +64,22 @@ export async function POST(req: NextRequest) {
         const cfg = await readFares(false, regionAt(pickup.lat, pickup.lng) || 'RIBERALTA');
         const fee = pickupFee(km, cfg.pickup);
         const offer = { driverId: uid, name: String(driver.name || 'Conductor').slice(0, 80), vehicleType: selectedVehicle?.data().type || driver.vehicleType, vehicleModel: selectedVehicle?.data().model || driver.motorcycle || '', basePrice: Number(ride.price), increment, pickupFee: fee, total: Number(ride.price) + fee + increment, createdAtMs: now };
-        tx.update(rideRef, { [`driverOffers.${uid}`]: offer });
+        tx.update(rideRef, {
+          [`driverOffers.${uid}`]: offer,
+          ...(ride.initialPrice == null ? { initialPrice: Number(ride.price) } : {}),
+          priceHistory: FieldValue.arrayUnion([{
+            by: 'DRIVER',
+            driverId: uid,
+            driverName: offer.name,
+            price: offer.total,
+            atMs: now,
+            label: `${offer.name} ofertó Bs ${offer.total} (+Bs ${increment})`,
+          }]),
+        });
         tx.update(driverRef, { offeredRideId: rideId });
         return { offer, passengerId: ride.passengerId };
       });
-      await sendPush([result.passengerId], { title: 'Un conductor te hizo una oferta', body: `${result.offer.name} propone Bs ${result.offer.total} por tu viaje.`, url: '/', tag: `offer-${rideId}`, urgent: true }).catch(() => 0);
+      await sendPush([result.passengerId], { title: 'Un conductor quiere tu viaje', body: `${result.offer.name} quiere aceptar tu viaje por Bs ${result.offer.total} (+Bs ${result.offer.increment}).`, url: '/', tag: `offer-${rideId}`, urgent: true }).catch(() => 0);
       return NextResponse.json({ ok: true, offer: result.offer });
     }
     if (action === 'accept' || action === 'reject') {
@@ -80,7 +91,19 @@ export async function POST(req: NextRequest) {
         if (!ride || ride.passengerId !== uid || ride.status !== 'SEARCHING_DRIVER' || ride.driverId) throw new Error('El viaje ya no está disponible.');
         const offer = (ride.driverOffers || {})[driverId];
         if (!offer || offer.createdAtMs !== Number(body.createdAtMs)) throw new Error('La oferta cambió o ya no está disponible.');
-        if (action === 'reject') { tx.update(rideRef, { [`driverOffers.${driverId}`]: FieldValue.delete() }); if (driver?.offeredRideId === rideId) tx.update(driverSnap.ref, { offeredRideId: FieldValue.delete() }); return { accepted: false }; }
+        if (action === 'reject') {
+          tx.update(rideRef, {
+            [`driverOffers.${driverId}`]: FieldValue.delete(),
+            priceHistory: FieldValue.arrayUnion([{
+              by: 'PASSENGER',
+              price: Number(ride.price),
+              atMs: Date.now(),
+              label: `Pasajero rechazó oferta de Bs ${offer.total}`,
+            }]),
+          });
+          if (driver?.offeredRideId === rideId) tx.update(driverSnap.ref, { offeredRideId: FieldValue.delete() });
+          return { accepted: false };
+        }
         if (!driver || driver.offeredRideId !== rideId || Date.now() - (driver.lastActive?.toMillis?.() || Number(driver.connectedAtMs) || 0) > 180000 || offer.basePrice !== Number(ride.price)) throw new Error('La oferta ya no está disponible.');
         const fields = { driverId, driverName: driver.name || 'Conductor', driverPhone: driver.phone || '', driverRating: driver.rating || 5, vehicleType: offer.vehicleType || driver.vehicleType || 'MOTOTAXI', motorcycle: offer.vehicleModel || driver.motorcycle || '', plate: !offer.vehicleType || offer.vehicleType === driver.vehicleType ? driver.plate || '' : '', driverStart: driver.currentLocation, pickupFee: offer.pickupFee, baseFare: offer.basePrice + offer.increment, price: offer.total, proposedPrice: offer.total, fareAgreed: true, status: 'GOING_TO_PASSENGER', acceptedAtMs: Date.now(), acceptedAt: FieldValue.serverTimestamp(), driverOffers: FieldValue.delete() };
         const [verification, vehicles, active] = await Promise.all([
@@ -92,7 +115,15 @@ export async function POST(req: NextRequest) {
         if (!vehicles.docs.some(doc => doc.data().status === 'APPROVED' && doc.data().type === fields.vehicleType && canServe(doc.data().type, ride.serviceType))) throw new Error('El vehículo ya no está disponible.');
         if (Date.now() - Number(offer.createdAtMs) > 180000 || Date.now() - Number(ride.createdAtMs || Date.now()) > 480000) throw new Error('La oferta caducó.');
         if (active.docs.some(doc => ['GOING_TO_PASSENGER', 'TRIP_STARTED'].includes(doc.data().status))) throw new Error('El conductor ya tiene un viaje activo.');
-        tx.update(rideRef, fields);
+        tx.update(rideRef, {
+          ...fields,
+          priceHistory: FieldValue.arrayUnion([{
+            by: 'PASSENGER',
+            price: offer.total,
+            atMs: Date.now(),
+            label: `Pasajero aceptó Bs ${offer.total} con ${driver.name || 'conductor'}`,
+          }]),
+        });
         tx.update(driverSnap.ref, { offeredRideId: FieldValue.delete() });
         return { accepted: true, fields };
       });

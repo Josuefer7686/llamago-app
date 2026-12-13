@@ -31,7 +31,28 @@ const ridesCols: Col[] = [
   { label: 'Pasajero', render: (d, n) => <Person name={d.data.passengerName} id={d.data.passengerId} names={n} /> },
   { label: 'Conductor', render: (d, n) => (d.data.driverId || d.data.driverName ? <Person name={d.data.driverName} id={d.data.driverId} names={n} /> : dim('Sin asignar')) },
   { label: 'Trayecto', wrap: true, render: route('pickup', 'destination') },
-  { label: 'Precio', align: 'right', render: (d) => money(d.data.price) },
+  { label: 'Precio', align: 'right', render: (d) => {
+    const price = Number(d.data.price);
+    const start = d.data.initialPrice ?? d.data.boostStartPrice;
+    const diff = start != null && Number.isFinite(Number(start)) ? Math.round((price - Number(start)) * 100) / 100 : 0;
+    const offers = d.data.driverOffers && typeof d.data.driverOffers === 'object' ? Object.values(d.data.driverOffers) as Array<{ total?: number }> : [];
+    const maxOffer = offers.reduce((m, o) => Math.max(m, Number(o?.total || 0)), 0);
+    return (
+      <div className="space-y-0.5">
+        <div className="font-semibold tabular-nums">{money(price)}</div>
+        {diff !== 0 && (
+          <div className={`text-[11px] font-semibold ${diff > 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+            Inicial {money(start)} ({diff > 0 ? `+Bs ${diff}` : `-Bs ${Math.abs(diff)}`})
+          </div>
+        )}
+        {maxOffer > 0 && (
+          <div className="text-[11px] font-semibold text-gold-primary">
+            Oferta en curso: {money(maxOffer)}
+          </div>
+        )}
+      </div>
+    );
+  } },
   { label: 'Recojo', align: 'right', render: (d) => d.data.pickupFee != null ? <span>{money(d.data.pickupFee)}{d.data.pickupKm != null ? ` · ${Number(d.data.pickupKm).toFixed(1)} km` : ''}</span> : dim('—') },
   { label: 'Taxímetro', align: 'right', render: (d) => d.data.meter != null ? `${Number(d.data.meterKm || 0).toFixed(2)} km` : dim('—') },
   { label: 'Pedido', render: when('createdAtMs', 'createdAt') },
@@ -121,7 +142,28 @@ export const COLUMNS: Record<string, Col[]> = {
     { label: 'Pasajero', render: (d, n) => <Person name={d.data.passengerName} id={d.data.passengerId} names={n} /> },
     { label: 'Conductor', render: (d, n) => <Person name={d.data.driverName} id={d.data.driverId} names={n} /> },
     { label: 'Trayecto', wrap: true, render: route('pickup', 'destination') },
-    { label: 'Precio', align: 'right', render: (d) => money(d.data.price) },
+    { label: 'Precio', align: 'right', render: (d) => {
+    const price = Number(d.data.price);
+    const start = d.data.initialPrice ?? d.data.boostStartPrice;
+    const diff = start != null && Number.isFinite(Number(start)) ? Math.round((price - Number(start)) * 100) / 100 : 0;
+    const offers = d.data.driverOffers && typeof d.data.driverOffers === 'object' ? Object.values(d.data.driverOffers) as Array<{ total?: number }> : [];
+    const maxOffer = offers.reduce((m, o) => Math.max(m, Number(o?.total || 0)), 0);
+    return (
+      <div className="space-y-0.5">
+        <div className="font-semibold tabular-nums">{money(price)}</div>
+        {diff !== 0 && (
+          <div className={`text-[11px] font-semibold ${diff > 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+            Inicial {money(start)} ({diff > 0 ? `+Bs ${diff}` : `-Bs ${Math.abs(diff)}`})
+          </div>
+        )}
+        {maxOffer > 0 && (
+          <div className="text-[11px] font-semibold text-gold-primary">
+            Oferta en curso: {money(maxOffer)}
+          </div>
+        )}
+      </div>
+    );
+  } },
   ],
   messages: [
     { label: 'Hora', render: when('createdAtMs', 'createdAt') },
@@ -151,14 +193,56 @@ export const COLUMNS: Record<string, Col[]> = {
     { label: 'Ruta', render: (d) => d.data.route || '—' },
     { label: 'Sale', render: (d) => [d.data.date, d.data.time].filter(Boolean).join(' · ') || '—' },
     { label: 'Asiento', align: 'right', render: (d) => d.data.seatNumber ?? '—' },
-    { label: 'Precio', align: 'right', render: (d) => money(d.data.price) },
+    { label: 'Precio', align: 'right', render: (d) => {
+    const price = Number(d.data.price);
+    const start = d.data.initialPrice ?? d.data.boostStartPrice;
+    const diff = start != null && Number.isFinite(Number(start)) ? Math.round((price - Number(start)) * 100) / 100 : 0;
+    const offers = d.data.driverOffers && typeof d.data.driverOffers === 'object' ? Object.values(d.data.driverOffers) as Array<{ total?: number }> : [];
+    const maxOffer = offers.reduce((m, o) => Math.max(m, Number(o?.total || 0)), 0);
+    return (
+      <div className="space-y-0.5">
+        <div className="font-semibold tabular-nums">{money(price)}</div>
+        {diff !== 0 && (
+          <div className={`text-[11px] font-semibold ${diff > 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+            Inicial {money(start)} ({diff > 0 ? `+Bs ${diff}` : `-Bs ${Math.abs(diff)}`})
+          </div>
+        )}
+        {maxOffer > 0 && (
+          <div className="text-[11px] font-semibold text-gold-primary">
+            Oferta en curso: {money(maxOffer)}
+          </div>
+        )}
+      </div>
+    );
+  } },
     { label: 'Estado', render: (d) => <StatusChip status={d.data.status} /> },
   ],
   terminal_expresos: [
     { label: 'Pasajero', render: (d, n) => <Person name={d.data.passengerName} id={d.data.passengerId} names={n} /> },
     { label: 'Trayecto', wrap: true, render: (d) => (<span>{d.data.pickupAddress || '—'} <span className="text-text-secondary">→</span> {d.data.destinationAddress || '—'}</span>) },
     { label: 'Salida', render: (d) => [d.data.departureDate, d.data.departureTime].filter(Boolean).join(' · ') || '—' },
-    { label: 'Precio', align: 'right', render: (d) => money(d.data.price) },
+    { label: 'Precio', align: 'right', render: (d) => {
+    const price = Number(d.data.price);
+    const start = d.data.initialPrice ?? d.data.boostStartPrice;
+    const diff = start != null && Number.isFinite(Number(start)) ? Math.round((price - Number(start)) * 100) / 100 : 0;
+    const offers = d.data.driverOffers && typeof d.data.driverOffers === 'object' ? Object.values(d.data.driverOffers) as Array<{ total?: number }> : [];
+    const maxOffer = offers.reduce((m, o) => Math.max(m, Number(o?.total || 0)), 0);
+    return (
+      <div className="space-y-0.5">
+        <div className="font-semibold tabular-nums">{money(price)}</div>
+        {diff !== 0 && (
+          <div className={`text-[11px] font-semibold ${diff > 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+            Inicial {money(start)} ({diff > 0 ? `+Bs ${diff}` : `-Bs ${Math.abs(diff)}`})
+          </div>
+        )}
+        {maxOffer > 0 && (
+          <div className="text-[11px] font-semibold text-gold-primary">
+            Oferta en curso: {money(maxOffer)}
+          </div>
+        )}
+      </div>
+    );
+  } },
     { label: 'Estado', render: (d) => <StatusChip status={d.data.status} /> },
   ],
   terminal_encomiendas: [
@@ -166,7 +250,28 @@ export const COLUMNS: Record<string, Col[]> = {
     { label: 'Envía', render: (d, n) => <Person name={d.data.senderName} id={d.data.senderId} names={n} /> },
     { label: 'Recibe', render: (d) => d.data.recipientName || '—' },
     { label: 'Trayecto', wrap: true, render: (d) => (<span>{d.data.origin || '—'} <span className="text-text-secondary">→</span> {d.data.destination || '—'}</span>) },
-    { label: 'Precio', align: 'right', render: (d) => money(d.data.price) },
+    { label: 'Precio', align: 'right', render: (d) => {
+    const price = Number(d.data.price);
+    const start = d.data.initialPrice ?? d.data.boostStartPrice;
+    const diff = start != null && Number.isFinite(Number(start)) ? Math.round((price - Number(start)) * 100) / 100 : 0;
+    const offers = d.data.driverOffers && typeof d.data.driverOffers === 'object' ? Object.values(d.data.driverOffers) as Array<{ total?: number }> : [];
+    const maxOffer = offers.reduce((m, o) => Math.max(m, Number(o?.total || 0)), 0);
+    return (
+      <div className="space-y-0.5">
+        <div className="font-semibold tabular-nums">{money(price)}</div>
+        {diff !== 0 && (
+          <div className={`text-[11px] font-semibold ${diff > 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+            Inicial {money(start)} ({diff > 0 ? `+Bs ${diff}` : `-Bs ${Math.abs(diff)}`})
+          </div>
+        )}
+        {maxOffer > 0 && (
+          <div className="text-[11px] font-semibold text-gold-primary">
+            Oferta en curso: {money(maxOffer)}
+          </div>
+        )}
+      </div>
+    );
+  } },
     { label: 'Estado', render: (d) => <StatusChip status={d.data.status} /> },
   ],
   system_config: [

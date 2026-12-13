@@ -52,7 +52,7 @@ export const DEFAULT_FARES: FaresConfig = {
   tiers: null,
   tariffs: {
     MOTOTAXI: { start: 3, perKm: 1, min: 5 },
-    TAXI_AUTO: { start: 5, perKm: 3, min: 10 },
+    TAXI_AUTO: { start: 5, perKm: 3, min: 15 },
     MOTOCAR: { start: 15, perKm: 3, min: 25 },
   },
   remolcada: 15,

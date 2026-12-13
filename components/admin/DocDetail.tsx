@@ -17,7 +17,10 @@ const LABELS: Record<string, string> = {
   createdAt: 'Creado', updatedAt: 'Actualizado', createdAtMs: 'Creado', completedAt: 'Terminó',
   completedAtMs: 'Terminó', acceptedAt: 'Aceptado', acceptedAtMs: 'Aceptado', approvedAtMs: 'Aprobada',
   rejectedAtMs: 'Rechazada', lastActive: 'Última señal', formattedDate: 'Fecha',
-  status: 'Estado', serviceType: 'Servicio', pickup: 'Origen', destination: 'Destino', price: 'Precio',
+  status: 'Estado', serviceType: 'Servicio', pickup: 'Origen', destination: 'Destino', price: 'Precio actual / final',
+  initialPrice: 'Precio inicial', boostStartPrice: 'Precio antes de subir', proposedPrice: 'Precio ofertado',
+  priceOfferedBy: 'Última oferta de', baseFare: 'Tarifa base', pickupFee: 'Recojo lejano',
+  priceHistory: 'Historial de ofertas y precios', driverOffers: 'Ofertas activas de conductores',
   distanceKm: 'Distancia (km)', durationMin: 'Duración (min)', paymentMethod: 'Forma de pago',
   paymentStatus: 'Estado del pago', passengerId: 'Pasajero (código)', passengerName: 'Pasajero',
   passengerPhone: 'Teléfono del pasajero', driverId: 'Conductor (código)', driverName: 'Conductor',
@@ -41,7 +44,7 @@ const LABELS: Record<string, string> = {
   departureTime: 'Hora de salida', chatId: 'Chat de Telegram', adminName: 'Administrador',
 };
 
-const MONEY_KEYS = new Set(['price', 'amount', 'walletBalance', 'currentBalance', 'previousBalance', 'newBalance', 'todayIncome', 'totalIncome', 'pricePerSeat']);
+const MONEY_KEYS = new Set(['price', 'initialPrice', 'boostStartPrice', 'proposedPrice', 'baseFare', 'pickupFee', 'amount', 'walletBalance', 'currentBalance', 'previousBalance', 'newBalance', 'todayIncome', 'totalIncome', 'pricePerSeat']);
 const PERSON_KEYS = new Set(['passengerId', 'driverId', 'senderId', 'reporterId', 'reportedId']);
 
 function renderValue(key: string, v: any, names: Names): ReactNode {
@@ -49,6 +52,35 @@ function renderValue(key: string, v: any, names: Names): ReactNode {
   if (typeof v === 'boolean') return v ? 'Sí' : 'No';
   if (key === 'status') return <StatusChip status={v} />;
   if (key === 'role' || key === 'reporterRole' || key === 'reportedRole') return roleLabel(v);
+  if (key === 'priceHistory' && Array.isArray(v)) {
+    return v.length === 0 ? 'Sin cambios de precio' : (
+      <ol className="space-y-1.5">
+        {v.map((h: any, i: number) => (
+          <li key={i} className="rounded-lg border border-white/10 bg-background px-3 py-2 text-xs">
+            <span className="font-semibold text-gold-primary">{h.by === 'DRIVER' ? 'Conductor' : 'Pasajero'}</span>
+            {' · '}
+            <span className="font-semibold">{money(h.price)}</span>
+            {h.atMs ? <span className="text-text-secondary"> · {fmtDate(toMs(h.atMs), true)}</span> : null}
+            {h.label ? <p className="mt-0.5 text-text-secondary">{h.label}</p> : null}
+          </li>
+        ))}
+      </ol>
+    );
+  }
+  if (key === 'driverOffers' && v && typeof v === 'object' && !Array.isArray(v)) {
+    const entries = Object.values(v) as Array<{ name?: string; total?: number; increment?: number; createdAtMs?: number }>;
+    return entries.length === 0 ? 'Sin ofertas activas' : (
+      <ul className="space-y-1.5">
+        {entries.map((o, i) => (
+          <li key={i} className="rounded-lg border border-gold-primary/30 bg-background px-3 py-2 text-xs">
+            <span className="font-semibold">{o.name || 'Conductor'}</span> → <span className="font-bold text-gold-primary">{money(o.total)}</span>
+            {o.increment ? <span className="text-text-secondary"> (+Bs {o.increment})</span> : null}
+            {o.createdAtMs ? <span className="text-text-secondary"> · {fmtDate(toMs(o.createdAtMs), true)}</span> : null}
+          </li>
+        ))}
+      </ul>
+    );
+  }
   if ((key === 'messages' || key === 'lastMessages') && Array.isArray(v)) {
     return v.length === 0 ? 'Sin mensajes' : (
       <ol className="space-y-1.5">
