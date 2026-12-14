@@ -102,9 +102,12 @@ function getVehicleIcon(
   const strokeColor = active ? '#FFE885' : '#FCEA0D';
   const rotation = heading || 0;
   const vehicleSvg = getVehicleSvgString(vehicleType, strokeColor, 22);
-  const santaHatBadge = christmas
-    ? `<div style="position:absolute;top:-7px;right:-3px;font-size:14px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.9));pointer-events:none;">🎅</div>`
-    : '';
+  const santaImg = vehicleType === 'TAXI_AUTO'
+    ? '/christmas/map-santa-auto.png'
+    : vehicleType === 'MOTOCAR'
+      ? '/christmas/map-santa-motocar.png'
+      : '/christmas/map-santa-mototaxi.png';
+  const santaHatBadge = '';
   
   return new L.DivIcon({
     html: `
@@ -117,12 +120,15 @@ function getVehicleIcon(
         <!-- Ambient Golden Pulse Ring -->
         <div style="position: absolute; inset: -4px; border-radius: 50%; background: ${christmas ? 'rgba(239,68,68,0.24)' : 'rgba(252,234,13,0.25)'}; ${isMoving || active ? 'animation: ping 1.8s cubic-bezier(0,0,0.2,1) infinite;' : ''} pointer-events: none;"></div>
 
-        <!-- Inner Vehicle Bubble with native vector SVG icon -->
-        <div style="width: 38px; height: 38px; background: #0C0C0C; border: 2.5px solid ${christmas ? '#EF4444' : strokeColor}; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.85), 0 0 ${active ? '18px rgba(252,234,13,0.9)' : '10px rgba(252,234,13,0.45)'}; transform: scale(${active ? 1.15 : 1}); pointer-events: none;">
-          <div style="transform: rotate(${rotation}deg); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; align-items: center; justify-content: center; pointer-events: none; filter: drop-shadow(0 0 2px rgba(252,234,13,0.5));">
-            ${vehicleSvg}
-          </div>
-        </div>
+        <!-- Inner Vehicle Bubble with native vector SVG icon or Christmas Santa marker -->
+        ${christmas
+          ? `<img src="${santaImg}" alt="" style="width: 44px; height: 44px; object-fit: contain; transform: scale(${active ? 1.15 : 1}); pointer-events: none; filter: drop-shadow(0 3px 8px rgba(0,0,0,0.75));" />`
+          : `<div style="width: 38px; height: 38px; background: #0C0C0C; border: 2.5px solid ${strokeColor}; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.85), 0 0 ${active ? '18px rgba(252,234,13,0.9)' : '10px rgba(252,234,13,0.45)'}; transform: scale(${active ? 1.15 : 1}); pointer-events: none;">
+              <div style="transform: rotate(${rotation}deg); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; align-items: center; justify-content: center; pointer-events: none; filter: drop-shadow(0 0 2px rgba(252,234,13,0.5));">
+                ${vehicleSvg}
+              </div>
+            </div>`
+        }
 
         ${santaHatBadge}
         <!-- Online Green Status Indicator Dot -->

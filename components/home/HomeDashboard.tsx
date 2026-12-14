@@ -72,9 +72,9 @@ export function HomeDashboard({ onTaxi, onTerminal, onPickOnMap }: Props) {
   }, [restaurants, here]);
 
   const services = [
-    { label: 'Taxi', sub: surge.raining ? 'Lluvia: tarifa con recargo' : surge.night ? 'Tarifa nocturna activa' : 'Muévete por la ciudad', icon: Bike, go: () => { haptics.impact(); onTaxi(null); } },
-    { label: 'Delivery', sub: 'Comida de tus restaurantes favoritos', icon: UtensilsCrossed, go: () => { haptics.impact(); setActiveTab('DELIVERY'); } },
-    { label: 'Mandados', sub: 'Compras y favores', icon: ShoppingBag, go: () => { haptics.impact(); onTerminal(); } },
+    { label: 'Taxi', sub: surge.raining ? 'Lluvia: tarifa con recargo' : surge.night ? 'Tarifa nocturna activa' : 'Muévete por la ciudad', icon: Bike, christmasImg: '/christmas/icon-taxi-navidad.png', go: () => { haptics.impact(); onTaxi(null); } },
+    { label: 'Delivery', sub: 'Comida de tus restaurantes favoritos', icon: UtensilsCrossed, christmasImg: '/christmas/icon-delivery-navidad.png', go: () => { haptics.impact(); setActiveTab('DELIVERY'); } },
+    { label: 'Mandados', sub: 'Compras y favores', icon: ShoppingBag, christmasImg: '/christmas/icon-mandados-navidad.png', go: () => { haptics.impact(); onTerminal(); } },
   ];
 
   return (
@@ -106,9 +106,14 @@ export function HomeDashboard({ onTaxi, onTerminal, onPickOnMap }: Props) {
         />
 
         <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${services.length}, minmax(0, 1fr))` }}>
-          {services.map(({ label, sub, icon: Icon, go }) => (
-            <button key={label} type="button" onClick={go} className={`flex min-h-[132px] flex-col rounded-2xl border border-white/10 bg-surface p-3 text-left ${press}`}>
-              <Icon className="h-8 w-8 text-gold-primary" aria-hidden />
+          {services.map(({ label, sub, icon: Icon, christmasImg, go }) => (
+            <button key={label} type="button" onClick={go} className={`flex min-h-[132px] flex-col rounded-2xl border ${surge.christmasMode ? 'border-gold-primary/35 shadow-[0_0_16px_rgba(239,68,68,0.12)]' : 'border-white/10'} bg-surface p-3 text-left ${press}`}>
+              {surge.christmasMode ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src={christmasImg} alt="" className="h-10 w-10 object-contain" />
+              ) : (
+                <Icon className="h-8 w-8 text-gold-primary" aria-hidden />
+              )}
               <span className="mt-2 font-display text-[17px] font-extrabold leading-tight">{label}</span>
               <span className="mt-0.5 line-clamp-3 text-xs leading-snug text-text-secondary">{sub}</span>
               <span className="mt-auto grid h-7 w-7 place-items-center self-end rounded-full bg-gold-primary/15 text-gold-primary"><ChevronRight className="h-4 w-4" aria-hidden /></span>

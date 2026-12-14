@@ -1,4 +1,4 @@
-const CACHE_NAME = 'llamago-v4.72';
+const CACHE_NAME = 'llamago-v4.73';
 const ASSETS_TO_CACHE = [
   '/',
   '/manifest.json',
@@ -6,6 +6,9 @@ const ASSETS_TO_CACHE = [
   '/logo-navidad.png',
   '/logo-wide-dark.png',
   '/logo-wide-dark-navidad.png',
+  '/christmas/icon-taxi-navidad.png',
+  '/christmas/icon-delivery-navidad.png',
+  '/christmas/icon-mandados-navidad.png',
   '/wordmark.png',
   '/wordmark-dark.png',
   '/icon-192.png',
