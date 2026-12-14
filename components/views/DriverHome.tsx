@@ -20,6 +20,7 @@ import { QrTopupModal } from '@/components/modals/QrTopupModal';
 import { NegotiationChatModal } from '@/components/modals/NegotiationChatModal';
 import { useSurge } from '@/hooks/useSurge';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
+import { ChristmasLightsBar, ChristmasSnowOverlay, SantaSleighSky } from '@/components/shared/ChristmasOverlay';
 import { useTripMeter, clearTripMeter } from '@/hooks/useTripMeter';
 import { TaxiMeter } from '@/components/shared/TaxiMeter';
 import { fmtBs, meterRule, pickupFee } from '@/lib/fares';
@@ -869,6 +870,9 @@ export const DriverHome = () => {
       <div className="absolute inset-0 z-0">
         <MapView />
       </div>
+      <ChristmasLightsBar enabled={surge.christmasMode} />
+      <ChristmasSnowOverlay enabled={surge.christmasMode} />
+      <SantaSleighSky enabled={surge.christmasMode} />
 
       {congrats && (
         <div role="status" className="pointer-events-none absolute inset-x-0 top-0 z-50 flex justify-center px-4 pt-safe">
@@ -884,9 +888,9 @@ export const DriverHome = () => {
         <div className="flex items-center justify-between pointer-events-auto">
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-surface/90 border border-gold-primary/30 backdrop-blur-md shadow-lg">
             <img
-              src="/logo.png"
+              src={surge.christmasMode ? '/logo-navidad.png' : '/logo.png'}
               alt="LlamaGO Logo"
-              className="w-5 h-5 object-contain rounded-md"
+              className="w-6 h-6 object-contain rounded-md"
             />
             <div className={`w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-gold-primary animate-pulse' : 'bg-text-secondary'}`} />
             <span className="text-xs font-bold uppercase tracking-wider">

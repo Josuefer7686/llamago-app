@@ -76,6 +76,12 @@ export const STATUS: Record<string, { label: string; tone: Tone }> = {
   FAILED: { label: 'Falló el envío', tone: 'bad' },
   CONFIRMED: { label: 'Confirmado', tone: 'good' },
   ACCEPTED: { label: 'Aceptado', tone: 'good' },
+  AWAITING_BASE_QR: { label: 'Esperando QR base', tone: 'warn' },
+  VERIFYING_BASE: { label: 'Verificando comprobante', tone: 'warn' },
+  GOING_TO_PLACE: { label: 'Yendo al lugar', tone: 'info' },
+  AT_PLACE: { label: 'Comprando / en lugar', tone: 'info' },
+  DELIVERING: { label: 'En camino a entregar', tone: 'info' },
+  DELIVERED: { label: 'Entregado', tone: 'good' },
   EN_TRANSITO: { label: 'En tránsito', tone: 'info' },
   ENTREGADO: { label: 'Entregado', tone: 'good' },
 };

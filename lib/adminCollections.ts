@@ -3,7 +3,7 @@
  * en lenguaje sencillo. Es seguro importarlo desde el navegador (sin secretos).
  */
 
-export type CollectionGroupId = 'seguridad' | 'personas' | 'viajes' | 'delivery' | 'dinero' | 'terminal' | 'sistema';
+export type CollectionGroupId = 'seguridad' | 'personas' | 'viajes' | 'delivery' | 'mandados' | 'dinero' | 'sistema';
 
 export interface AdminCollection {
   /** Identificador estable que usa la URL del panel */
@@ -23,8 +23,8 @@ export const GROUP_LABELS: Record<CollectionGroupId, string> = {
   personas: 'Personas',
   viajes: 'Viajes',
   delivery: 'Delivery',
+  mandados: 'Mandados',
   dinero: 'Dinero',
-  terminal: 'Terminal interprovincial',
   sistema: 'Sistema',
 };
 
@@ -95,24 +95,14 @@ export const ADMIN_COLLECTIONS: AdminCollection[] = [
     description: 'Solicitudes de los conductores para cargar saldo por QR. Pendientes esperan tu aprobación en Telegram.',
   },
   {
-    id: 'terminal_departures', path: 'terminal_departures', kind: 'collection', group: 'terminal',
-    label: 'Salidas programadas',
-    description: 'Los viajes de vagoneta Riberalta ↔ Guayaramerín con su hora, precio y asientos ocupados.',
+    id: 'errand_orders', path: 'errand_orders', kind: 'collection', group: 'mandados',
+    label: 'Pedidos de mandados',
+    description: 'Compras en mercado, farmacia o tienda, envíos rápidos y favores: estado en vivo, pago base por QR al conductor, reloj de espera y total final.',
   },
   {
-    id: 'terminal_bookings', path: 'terminal_bookings', kind: 'collection', group: 'terminal',
-    label: 'Pasajes reservados',
-    description: 'Los asientos que reservaron los pasajeros en las salidas de la terminal.',
-  },
-  {
-    id: 'terminal_expresos', path: 'terminal_expresos', kind: 'collection', group: 'terminal',
-    label: 'Expresos puerta a puerta',
-    description: 'Pedidos de un auto privado que recoge al pasajero en su casa y lo lleva a Guayaramerín.',
-  },
-  {
-    id: 'terminal_encomiendas', path: 'terminal_encomiendas', kind: 'collection', group: 'terminal',
-    label: 'Encomiendas',
-    description: 'Paquetes enviados entre Riberalta y Guayaramerín, con su código de rastreo.',
+    id: 'errand_messages', path: 'messages', kind: 'group', group: 'mandados',
+    label: 'Mensajes y QR (todos)',
+    description: 'Historial en tiempo real de los mensajes, QRs y comprobantes enviados en chats.',
   },
   {
     id: 'system_config', path: 'system_config', kind: 'collection', group: 'sistema',

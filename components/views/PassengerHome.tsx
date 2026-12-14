@@ -21,7 +21,7 @@ import { motion, AnimatePresence } from 'motion/react';
 
 import { TerminalView } from '@/components/terminal/TerminalView';
 import { NegotiationChatModal } from '@/components/modals/NegotiationChatModal';
-import { Wrench, Bus, AlertTriangle, Info, Siren, ChevronLeft, Gauge } from 'lucide-react';
+import { Wrench, ShoppingBag, AlertTriangle, Info, Siren, ChevronLeft, Gauge } from 'lucide-react';
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { useSurge } from '@/hooks/useSurge';
 import { surgeAmount } from '@/lib/surge';
@@ -33,6 +33,7 @@ import { TaxiMeter } from '@/components/shared/TaxiMeter';
 import { fmtKm, distanceKm } from '@/lib/delivery';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
 import { MapPicker } from '@/components/passenger/MapPicker';
+import { ChristmasLightsBar, ChristmasSnowOverlay, SantaSleighSky } from '@/components/shared/ChristmasOverlay';
 import { WAVES, classAllows, etaMin } from '@/lib/dispatch';
 import { WaveStatus } from '@/components/passenger/WaveStatus';
 import { pushEvent } from '@/services/pushClient';
@@ -591,8 +592,8 @@ export const PassengerHome = () => {
               }}
               className="py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 bg-gold-primary text-background shadow-md shadow-gold-primary/20"
             >
-              <Bus className="w-4 h-4" />
-              <span>Terminal Interprovincial</span>
+              <ShoppingBag className="w-4 h-4" />
+              <span>Mandados</span>
             </button>
           </div>
         </div>
@@ -667,6 +668,9 @@ export const PassengerHome = () => {
       <div className="absolute inset-0 z-0">
         <MapView />
       </div>
+      <ChristmasLightsBar enabled={surge.christmasMode} />
+      <ChristmasSnowOverlay enabled={surge.christmasMode} />
+      <SantaSleighSky enabled={surge.christmasMode} />
 
       {/* Top: marca, notificaciones y buscador de destino */}
       <div className="relative z-30 px-4 pt-[max(1rem,env(safe-area-inset-top))] pointer-events-none space-y-3 max-w-[430px] mx-auto w-full">
@@ -677,7 +681,7 @@ export const PassengerHome = () => {
             </button>
           )}
           <div className="flex items-center min-w-0 py-1.5 px-3 rounded-2xl bg-gold-primary shadow-[0_8px_20px_-8px_rgba(252,234,13,0.6)]">
-            <img src="/logo-wide-dark.png" alt="LlamaGO: pide, viaja y disfruta" className="h-12 w-auto object-contain" />
+            <img src={surge.christmasMode ? '/logo-wide-dark-navidad.png' : '/logo-wide-dark.png'} alt="LlamaGO: pide, viaja y disfruta" className="h-12 w-auto object-contain" />
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -685,11 +689,11 @@ export const PassengerHome = () => {
                 haptics.selection();
                 setActiveTransportMode('TERMINAL_INTERPROVINCIAL');
               }}
-              aria-label="Terminal interprovincial"
-              title="Terminal interprovincial"
+              aria-label="Mandados y compras"
+              title="Mandados y compras"
               className="w-11 h-11 rounded-full bg-surface border border-white/10 flex items-center justify-center text-gold-primary active:scale-95 transition"
             >
-              <Bus className="w-5 h-5" />
+              <ShoppingBag className="w-5 h-5" />
             </button>
             <button
               onClick={() => {

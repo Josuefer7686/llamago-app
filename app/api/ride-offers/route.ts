@@ -67,14 +67,14 @@ export async function POST(req: NextRequest) {
         tx.update(rideRef, {
           [`driverOffers.${uid}`]: offer,
           ...(ride.initialPrice == null ? { initialPrice: Number(ride.price) } : {}),
-          priceHistory: FieldValue.arrayUnion([{
+          priceHistory: FieldValue.arrayUnion({
             by: 'DRIVER',
             driverId: uid,
             driverName: offer.name,
             price: offer.total,
             atMs: now,
             label: `${offer.name} ofertó Bs ${offer.total} (+Bs ${increment})`,
-          }]),
+          }),
         });
         tx.update(driverRef, { offeredRideId: rideId });
         return { offer, passengerId: ride.passengerId };
@@ -94,12 +94,12 @@ export async function POST(req: NextRequest) {
         if (action === 'reject') {
           tx.update(rideRef, {
             [`driverOffers.${driverId}`]: FieldValue.delete(),
-            priceHistory: FieldValue.arrayUnion([{
+            priceHistory: FieldValue.arrayUnion({
               by: 'PASSENGER',
               price: Number(ride.price),
               atMs: Date.now(),
               label: `Pasajero rechazó oferta de Bs ${offer.total}`,
-            }]),
+            }),
           });
           if (driver?.offeredRideId === rideId) tx.update(driverSnap.ref, { offeredRideId: FieldValue.delete() });
           return { accepted: false };
@@ -117,12 +117,12 @@ export async function POST(req: NextRequest) {
         if (active.docs.some(doc => ['GOING_TO_PASSENGER', 'TRIP_STARTED'].includes(doc.data().status))) throw new Error('El conductor ya tiene un viaje activo.');
         tx.update(rideRef, {
           ...fields,
-          priceHistory: FieldValue.arrayUnion([{
+          priceHistory: FieldValue.arrayUnion({
             by: 'PASSENGER',
             price: offer.total,
             atMs: Date.now(),
             label: `Pasajero aceptó Bs ${offer.total} con ${driver.name || 'conductor'}`,
-          }]),
+          }),
         });
         tx.update(driverSnap.ref, { offeredRideId: FieldValue.delete() });
         return { accepted: true, fields };

@@ -12,6 +12,7 @@ export const SURGE_BS: Record<string, number> = { MOTOTAXI: 4, TAXI_AUTO: 4, MOT
 export interface SurgeInfo {
   raining: boolean;
   night: boolean;
+  christmasMode?: boolean;
 }
 
 export const surgeAmount = (service: string, s: SurgeInfo) =>

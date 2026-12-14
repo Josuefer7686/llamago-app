@@ -16,6 +16,7 @@ import { usePlaces } from '@/hooks/usePlaces';
 import { useHotspots } from '@/hooks/useHotspots';
 import { usePassengersOnline } from '@/hooks/usePassengersOnline';
 import { placeIconHtml } from '@/lib/placeIcons';
+import { useSurge } from '@/hooks/useSurge';
 import type { DestinationOption } from '@/services/mockData';
 
 // Fix Leaflet default icon paths
@@ -95,30 +96,35 @@ function getVehicleIcon(
   active = false, 
   heading = 0, 
   isMoving = false, 
-  scale = 1.0
+  scale = 1.0,
+  christmas = false
 ) {
   const strokeColor = active ? '#FFE885' : '#FCEA0D';
   const rotation = heading || 0;
   const vehicleSvg = getVehicleSvgString(vehicleType, strokeColor, 22);
+  const santaHatBadge = christmas
+    ? `<div style="position:absolute;top:-7px;right:-3px;font-size:14px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.9));pointer-events:none;">🎅</div>`
+    : '';
   
   return new L.DivIcon({
     html: `
       <div style="position: relative; width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; cursor: pointer; transform: scale(${scale}); transform-origin: center center;">
         <!-- Directional Pointer Arrow -->
         <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; transform: rotate(${rotation}deg); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); pointer-events: none;">
-          <div style="position: absolute; top: -8px; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 11px solid #FCEA0D; filter: drop-shadow(0 0 6px rgba(252,234,13,0.95));"></div>
+          <div style="position: absolute; top: -8px; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 11px solid ${christmas ? '#EF4444' : '#FCEA0D'}; filter: drop-shadow(0 0 6px rgba(252,234,13,0.95));"></div>
         </div>
 
         <!-- Ambient Golden Pulse Ring -->
-        <div style="position: absolute; inset: -4px; border-radius: 50%; background: rgba(252,234,13,0.25); ${isMoving || active ? 'animation: ping 1.8s cubic-bezier(0,0,0.2,1) infinite;' : ''} pointer-events: none;"></div>
+        <div style="position: absolute; inset: -4px; border-radius: 50%; background: ${christmas ? 'rgba(239,68,68,0.24)' : 'rgba(252,234,13,0.25)'}; ${isMoving || active ? 'animation: ping 1.8s cubic-bezier(0,0,0.2,1) infinite;' : ''} pointer-events: none;"></div>
 
         <!-- Inner Vehicle Bubble with native vector SVG icon -->
-        <div style="width: 38px; height: 38px; background: #0C0C0C; border: 2.5px solid ${strokeColor}; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.85), 0 0 ${active ? '18px rgba(252,234,13,0.9)' : '10px rgba(252,234,13,0.45)'}; transform: scale(${active ? 1.15 : 1}); pointer-events: none;">
+        <div style="width: 38px; height: 38px; background: #0C0C0C; border: 2.5px solid ${christmas ? '#EF4444' : strokeColor}; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.85), 0 0 ${active ? '18px rgba(252,234,13,0.9)' : '10px rgba(252,234,13,0.45)'}; transform: scale(${active ? 1.15 : 1}); pointer-events: none;">
           <div style="transform: rotate(${rotation}deg); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; align-items: center; justify-content: center; pointer-events: none; filter: drop-shadow(0 0 2px rgba(252,234,13,0.5));">
             ${vehicleSvg}
           </div>
         </div>
 
+        ${santaHatBadge}
         <!-- Online Green Status Indicator Dot -->
         <div style="position: absolute; bottom: 1px; right: 1px; width: 11px; height: 11px; background: #10B981; border: 2px solid #0C0C0C; border-radius: 50%; box-shadow: 0 0 6px #10B981; pointer-events: none;"></div>
       </div>
@@ -369,6 +375,8 @@ export default function MapComponent() {
   // Service type: MOTOTAXI, MOTOCAR, TAXI_AUTO, REMOLCADA
   const serviceType = activeTrip?.serviceType || pendingRequest?.serviceType || urbanServiceType || 'MOTOTAXI';
   const isRescue = serviceType === 'REMOLCADA';
+  const surge = useSurge();
+  const xmas = Boolean(surge.christmasMode);
 
   // Subscribe to real-time online drivers from Hybrid SyncBus & Firestore
   useEffect(() => {
@@ -510,7 +518,7 @@ export default function MapComponent() {
         {currentLocation && (
           <Marker 
             position={[currentLocation.lat, currentLocation.lng]} 
-            icon={role === 'DRIVER' ? getVehicleIcon(user?.vehicleType || 'MOTOTAXI', true, currentLocation.heading || 0, true, markerScale) : getUserIcon(markerScale)} 
+            icon={role === 'DRIVER' ? getVehicleIcon(user?.vehicleType || 'MOTOTAXI', true, currentLocation.heading || 0, true, markerScale, xmas) : getUserIcon(markerScale)} 
           />
         )}
 
@@ -586,7 +594,7 @@ export default function MapComponent() {
           <Marker 
             key={liveAssignedDriver.id || 'assigned_driver'} 
             position={[liveAssignedDriver.currentLocation.lat, liveAssignedDriver.currentLocation.lng]} 
-            icon={getVehicleIcon(liveAssignedDriver.vehicleType || 'MOTOTAXI', true, liveAssignedDriver.heading || 0, (liveAssignedDriver.speed || 0) > 0, markerScale)} 
+            icon={getVehicleIcon(liveAssignedDriver.vehicleType || 'MOTOTAXI', true, liveAssignedDriver.heading || 0, (liveAssignedDriver.speed || 0) > 0, markerScale, xmas)} 
           />
         )}
         
@@ -618,7 +626,7 @@ export default function MapComponent() {
                   <Marker 
                     key={driver.id} 
                     position={[driver.currentLocation.lat, driver.currentLocation.lng]} 
-                    icon={getVehicleIcon(vType, isSelected || isAssigned, heading, isMoving, markerScale)}
+                    icon={getVehicleIcon(vType, isSelected || isAssigned, heading, isMoving, markerScale, xmas)}
                     eventHandlers={{
                       click: (e) => {
                         L.DomEvent.stopPropagation(e as any);

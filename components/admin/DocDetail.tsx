@@ -21,6 +21,12 @@ const LABELS: Record<string, string> = {
   initialPrice: 'Precio inicial', boostStartPrice: 'Precio antes de subir', proposedPrice: 'Precio ofertado',
   priceOfferedBy: 'Última oferta de', baseFare: 'Tarifa base', pickupFee: 'Recojo lejano',
   priceHistory: 'Historial de ofertas y precios', driverOffers: 'Ofertas activas de conductores',
+  categoryLabel: 'Tipo de mandado', description: 'Qué necesita', estimatedBudgetBs: 'Presupuesto aprox. compras',
+  storePlace: 'Lugar de compra / recojo', deliveryPlace: 'Lugar de entrega',
+  baseFeeBs: 'Base QR (Bs)', driverPayoutQr: 'QR personal del conductor', baseReceiptImg: 'Comprobante base enviado',
+  baseRejectReason: 'Motivo rechazo comprobante', routeKm: 'Recorrido GPS (km)', distanceFeeBs: 'Extra por distancia',
+  waitMinutes: 'Tiempo en el lugar (min)', waitFeeBs: 'Extra por espera', currentTotalBs: 'Total actual del servicio',
+  extraToCollectBs: 'Diferencia a cobrar al entregar', finalTotalBs: 'Total final del servicio',
   distanceKm: 'Distancia (km)', durationMin: 'Duración (min)', paymentMethod: 'Forma de pago',
   paymentStatus: 'Estado del pago', passengerId: 'Pasajero (código)', passengerName: 'Pasajero',
   passengerPhone: 'Teléfono del pasajero', driverId: 'Conductor (código)', driverName: 'Conductor',
@@ -44,7 +50,7 @@ const LABELS: Record<string, string> = {
   departureTime: 'Hora de salida', chatId: 'Chat de Telegram', adminName: 'Administrador',
 };
 
-const MONEY_KEYS = new Set(['price', 'initialPrice', 'boostStartPrice', 'proposedPrice', 'baseFare', 'pickupFee', 'amount', 'walletBalance', 'currentBalance', 'previousBalance', 'newBalance', 'todayIncome', 'totalIncome', 'pricePerSeat']);
+const MONEY_KEYS = new Set(['price', 'initialPrice', 'boostStartPrice', 'proposedPrice', 'baseFare', 'pickupFee', 'baseFeeBs', 'estimatedBudgetBs', 'distanceFeeBs', 'waitFeeBs', 'currentTotalBs', 'extraToCollectBs', 'finalTotalBs', 'amount', 'walletBalance', 'currentBalance', 'previousBalance', 'newBalance', 'todayIncome', 'totalIncome', 'pricePerSeat']);
 const PERSON_KEYS = new Set(['passengerId', 'driverId', 'senderId', 'reporterId', 'reportedId']);
 
 function renderValue(key: string, v: any, names: Names): ReactNode {
@@ -108,11 +114,11 @@ function renderValue(key: string, v: any, names: Names): ReactNode {
       </span>
     );
   }
-  // QR personal de delivery (base64 data URL) → mostrar como imagen
-  if (key === 'deliveryPayoutQr' && typeof v === 'string' && v.startsWith('data:image/')) {
+  // QR personal de delivery / comprobante de mandado (base64 data URL) → mostrar como imagen
+  if ((key === 'deliveryPayoutQr' || key === 'driverPayoutQr' || key === 'baseReceiptImg') && typeof v === 'string' && v.startsWith('data:image/')) {
     return (
       <div className="flex items-center gap-3">
-        <img src={v} alt="QR personal delivery" className="h-24 w-24 rounded-lg border border-white/10 object-contain bg-white" />
+        <img src={v} alt={LABELS[key] || 'Imagen'} className="h-28 w-28 rounded-lg border border-white/10 object-contain bg-white" />
         <a href={v} target="_blank" rel="noreferrer" className="text-xs text-gold-primary underline">Abrir imagen</a>
       </div>
     );
@@ -121,7 +127,7 @@ function renderValue(key: string, v: any, names: Names): ReactNode {
   if (ms && (typeof v === 'object' || key.endsWith('Ms') || key.endsWith('At'))) return fmtDate(ms, true);
   if (v && typeof v === 'object' && '__geo' in v) return `${v.__geo[0].toFixed(5)}, ${v.__geo[1].toFixed(5)}`;
   if (v && typeof v === 'object' && '__ref' in v) return <span className="font-mono text-xs">{v.__ref}</span>;
-  if (key === 'pickup' || key === 'destination') {
+  if (key === 'pickup' || key === 'destination' || key === 'storePlace' || key === 'deliveryPlace') {
     const lat = v?.lat, lng = v?.lng;
     return (
       <span>

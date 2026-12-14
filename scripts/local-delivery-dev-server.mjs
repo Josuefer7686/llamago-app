@@ -89,6 +89,8 @@ function deliveryFeeFor(km) {
 }
 
 const orders = new Map();
+const errands = new Map();
+const errandMessages = new Map();
 let driverQr = '';
 
 function readJson(req) {
@@ -314,6 +316,125 @@ const server = http.createServer(async (req, res) => {
     driverQr = String(b.qr || '');
     console.log(`[local-bridge] QR personal del repartidor guardado (${driverQr.length} chars)`);
     return sendJson(res, 200, { ok: true });
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/local-errands') {
+    const all = [...errands.values()];
+    const activeErrand = all.find((e) => !['DELIVERED', 'CANCELLED'].includes(e.status)) || null;
+    const openErrands = all
+      .filter((e) => e.status === 'SEARCHING_DRIVER')
+      .map((e) => ({
+        id: e.id,
+        category: e.category,
+        categoryLabel: e.categoryLabel,
+        description: e.description,
+        storeName: e.storePlace?.name || 'Donde quede más cerca',
+        isOpenLocation: e.storePlace?.isOpenLocation === true,
+        deliveryName: e.deliveryPlace?.name || 'Entrega',
+        baseFeeBs: e.baseFeeBs,
+        passengerName: e.passengerName,
+        estimatedBudgetBs: e.estimatedBudgetBs,
+        createdAtMs: e.createdAtMs,
+      }));
+    const msgs = activeErrand ? (errandMessages.get(activeErrand.id) || []) : [];
+    return sendJson(res, 200, {
+      ok: true,
+      activeErrand,
+      driverErrand: activeErrand && activeErrand.driverId ? activeErrand : null,
+      openErrands,
+      errandMessages: msgs,
+    });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/local-errands') {
+    const b = await readJson(req);
+    const act = String(b.action || '');
+    const id = String(b.errandId || '');
+    const now = Date.now();
+    if (act === 'create') {
+      const eid = `local-err-${now}`;
+      const ord = {
+        id: eid,
+        category: b.category || 'SHOPPING',
+        categoryLabel: b.category === 'PICKUP_DROP' ? 'Recoger o enviar' : b.category === 'CUSTOM' ? 'Otro mandado' : 'Comprar algo',
+        description: String(b.description || ''),
+        estimatedBudgetBs: b.estimatedBudgetBs || null,
+        storePlace: b.storePlace || { name: 'Donde quede más cerca', isOpenLocation: true },
+        deliveryPlace: b.deliveryPlace || { name: 'Tu ubicación', lat: -11.0061, lng: -66.0747 },
+        passengerId: 'local-pax',
+        passengerName: 'Pasajero Local',
+        driverId: '',
+        driverName: '',
+        driverPayoutQr: '',
+        status: 'SEARCHING_DRIVER',
+        fares: { baseBs: 12, includedKm: 2, perKmExtraBs: 2, freeWaitMin: 5, waitPerMinBs: 0.5, maxWaitFeeBs: 30, commissionBs: 1 },
+        baseFeeBs: 12,
+        routeKm: 0,
+        distanceFeeBs: 0,
+        waitMinutes: 0,
+        waitFeeBs: 0,
+        currentTotalBs: 12,
+        extraToCollectBs: 0,
+        createdAtMs: now,
+      };
+      errands.set(eid, ord);
+      errandMessages.set(eid, []);
+      return sendJson(res, 200, { ok: true, order: ord });
+    }
+    const o = errands.get(id);
+    if (!o) return sendJson(res, 404, { ok: false, error: 'Mandado no encontrado.' });
+    if (act === 'accept') {
+      if (!driverQr) return sendJson(res, 409, { ok: false, error: 'NEED_QR: Guarda tu QR personal primero.' });
+      o.driverId = 'local-drv';
+      o.driverName = 'Conductor Local';
+      o.driverPayoutQr = driverQr;
+      o.status = 'AWAITING_BASE_QR';
+      return sendJson(res, 200, { ok: true, order: o });
+    }
+    if (act === 'submit_base_receipt') {
+      o.baseReceiptImg = String(b.imageData || '');
+      o.baseRejectReason = '';
+      o.status = 'VERIFYING_BASE';
+      return sendJson(res, 200, { ok: true, order: o });
+    }
+    if (act === 'verify_base_receipt') {
+      if (b.approved) {
+        o.status = 'GOING_TO_PLACE';
+        o.baseRejectReason = '';
+      } else {
+        o.status = 'AWAITING_BASE_QR';
+        o.baseRejectReason = String(b.reason || 'Comprobante rechazado');
+      }
+      return sendJson(res, 200, { ok: true, order: o });
+    }
+    if (act === 'mark_at_place') {
+      o.status = 'AT_PLACE';
+      o.arrivedAtPlaceMs = now;
+      return sendJson(res, 200, { ok: true, order: o });
+    }
+    if (act === 'mark_delivering') {
+      o.status = 'DELIVERING';
+      return sendJson(res, 200, { ok: true, order: o });
+    }
+    if (act === 'update_location') {
+      o.driverLocation = { lat: Number(b.lat), lng: Number(b.lng) };
+      return sendJson(res, 200, { ok: true, order: o });
+    }
+    if (act === 'complete') {
+      o.status = 'DELIVERED';
+      return sendJson(res, 200, { ok: true, order: o });
+    }
+    if (act === 'cancel') {
+      o.status = 'CANCELLED';
+      return sendJson(res, 200, { ok: true, order: o });
+    }
+    if (act === 'chat') {
+      const list = errandMessages.get(id) || [];
+      list.push({ id: `m-${now}`, senderId: b.senderId, senderRole: b.senderRole, type: b.type || 'TEXT', text: b.text || '', imageData: b.imageData || '', createdAtMs: now });
+      errandMessages.set(id, list);
+      return sendJson(res, 200, { ok: true });
+    }
+    return sendJson(res, 400, { ok: false, error: 'Acción inválida.' });
   }
 
   sendJson(res, 404, { ok: false, error: 'Ruta no encontrada' });

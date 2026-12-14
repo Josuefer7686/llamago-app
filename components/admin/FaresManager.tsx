@@ -82,6 +82,7 @@ export function FaresManager({ onUnauthorized }: { onUnauthorized: () => void })
   const setTier = (id: TierId, k: 'mult' | 'enabled', val: number | boolean) =>
     setCfg({ ...cfg, tiers: cfg.tiers && { ...cfg.tiers, [id]: { ...cfg.tiers[id], [k]: val } } });
   const setPickup = (k: keyof FaresConfig['pickup'], val: number | boolean) => setCfg({ ...cfg, pickup: { ...cfg.pickup, [k]: val } });
+  const setErrand = (k: keyof FaresConfig['errands'], val: number) => setCfg({ ...cfg, errands: { ...cfg.errands, [k]: val } });
 
   return (
     <div className="min-w-0 max-w-5xl">
@@ -166,6 +167,25 @@ export function FaresManager({ onUnauthorized }: { onUnauthorized: () => void })
           </div>
           <p className="mt-3 text-sm tabular-nums text-text-secondary">
             Conductor a 1 km = <b className="text-white">{fmtBs(pickupFee(1, cfg.pickup))}</b> · 2 km = <b className="text-white">{fmtBs(pickupFee(2, cfg.pickup))}</b> · 3 km = <b className="text-white">{fmtBs(pickupFee(3, cfg.pickup))}</b> · 5 km = <b className="text-white">{fmtBs(pickupFee(5, cfg.pickup))}</b>
+          </p>
+        </section>
+
+        <section className="rounded-2xl border border-emerald-400/30 bg-surface p-5">
+          <h2 className="font-display text-lg font-extrabold">Mandados (compras, pagos y favores)</h2>
+          <p className="text-sm text-text-secondary">
+            El cliente paga la <b>Base por QR directo al conductor</b> apenas acepta. Incluye distancia y minutos base; si tarda o recorre más, el taxímetro suma en tiempo real y se cobra la diferencia al entregar.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-4">
+            <Field label="Base por adelantado (Bs)"><input type="number" min={5} step="1" inputMode="decimal" className={input} value={cfg.errands.baseBs} onChange={(e) => setErrand('baseBs', n(e.target.value))} /></Field>
+            <Field label="Km incluidos en base"><input type="number" min={0} step="0.5" inputMode="decimal" className={input} value={cfg.errands.includedKm} onChange={(e) => setErrand('includedKm', n(e.target.value))} /></Field>
+            <Field label="Bs por cada km extra"><input type="number" min={0} step="0.5" inputMode="decimal" className={input} value={cfg.errands.perKmExtraBs} onChange={(e) => setErrand('perKmExtraBs', n(e.target.value))} /></Field>
+            <Field label="Comisión LlamaGO (Bs)"><input type="number" min={0} step="0.5" inputMode="decimal" className={input} value={cfg.errands.commissionBs} onChange={(e) => setErrand('commissionBs', n(e.target.value))} /></Field>
+            <Field label="Min gratis en lugar"><input type="number" min={0} step="1" inputMode="numeric" className={input} value={cfg.errands.freeWaitMin} onChange={(e) => setErrand('freeWaitMin', n(e.target.value))} /></Field>
+            <Field label="Bs por min extra de espera"><input type="number" min={0} step="0.1" inputMode="decimal" className={input} value={cfg.errands.waitPerMinBs} onChange={(e) => setErrand('waitPerMinBs', n(e.target.value))} /></Field>
+            <Field label="Tope máx. espera (Bs)"><input type="number" min={0} step="1" inputMode="decimal" className={input} value={cfg.errands.maxWaitFeeBs} onChange={(e) => setErrand('maxWaitFeeBs', n(e.target.value))} /></Field>
+          </div>
+          <p className="mt-3 text-sm tabular-nums text-text-secondary">
+            Ejemplo: {cfg.errands.includedKm} km y {cfg.errands.freeWaitMin} min = <b className="text-white">{fmtBs(cfg.errands.baseBs)}</b> · 4 km y 10 min espera = <b className="text-white">{fmtBs(cfg.errands.baseBs + Math.max(0, 4 - cfg.errands.includedKm) * cfg.errands.perKmExtraBs + Math.max(0, 10 - cfg.errands.freeWaitMin) * cfg.errands.waitPerMinBs)}</b>
           </p>
         </section>
 

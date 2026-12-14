@@ -1,7 +1,7 @@
 'use client';
 
 import { useAppStore } from '@/store/useAppStore';
-import { Bus, Sparkles, Clock, ArrowLeft, ShieldCheck, Construction } from 'lucide-react';
+import { ShoppingBag, Sparkles, Clock, ArrowLeft, ShieldCheck } from 'lucide-react';
 import { motion } from 'motion/react';
 import { haptics } from '@/utils/haptics';
 
@@ -23,7 +23,7 @@ export const TerminalView = () => {
         {/* Icon Header */}
         <div className="relative inline-flex items-center justify-center">
           <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-gold-primary/20 via-surface-3 to-gold-primary/10 border border-gold-primary/40 flex items-center justify-center text-gold-primary shadow-xl shadow-gold-primary/10">
-            <Bus className="w-10 h-10" />
+            <ShoppingBag className="w-10 h-10" />
           </div>
           <div className="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-gold-primary text-background flex items-center justify-center font-black text-xs shadow-lg animate-pulse">
             <Sparkles className="w-4 h-4 fill-background" />
@@ -34,22 +34,22 @@ export const TerminalView = () => {
         <div className="space-y-2">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-gold-primary/10 border border-gold-primary/30 text-gold-primary text-[10px] font-black uppercase tracking-widest">
             <Clock className="w-3.5 h-3.5" />
-            <span>Próximamente en LlamaGO</span>
+            <span>LlamaGO Mandados</span>
           </div>
           <h2 className="text-2xl font-black text-white tracking-tight">
-            Terminal Interprovincial <br />
-            <span className="text-gold-primary">(Riberalta ⇄ Guayaramerín)</span>
+            Mandados y Compras <br />
+            <span className="text-gold-primary">en toda tu ciudad</span>
           </h2>
         </div>
 
         {/* Message Description */}
         <div className="p-4 rounded-2xl bg-surface/60 border border-border-custom/50 text-xs text-text-secondary leading-relaxed space-y-2.5 text-left">
           <p className="flex items-start gap-2.5 text-white/90 font-medium">
-            <Construction className="w-4 h-4 text-gold-primary shrink-0 mt-0.5" />
-            <span>Estamos trabajando en grandes mejoras para brindarte el servicio de transporte interprovincial más rápido, cómodo y seguro de la región.</span>
+            <ShoppingBag className="w-4 h-4 text-gold-primary shrink-0 mt-0.5" />
+            <span>Pide compras del mercado, farmacia, tienda o el favor que necesites. Pagas Bs 12 de base directo al QR del conductor cuando acepta y sigues todo en vivo con chat e imágenes.</span>
           </p>
           <p className="text-text-secondary text-[11px] pt-2 border-t border-border-custom/30">
-            Muy pronto podrás reservar pasajes en Autos Noah/Ipsum, contratar Expresos y realizar envíos de Encomiendas en tiempo real desde LlamaGO.
+            Disponible directamente desde la app móvil oficial de LlamaGO.
           </p>
         </div>
 

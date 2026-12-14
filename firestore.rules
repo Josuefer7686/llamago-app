@@ -198,6 +198,37 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ───────── Mandados ─────────
+    // Todo cambio de estado, QR o cobro pasa por el servidor. Solo cliente y conductor ven el pedido completo.
+    match /errand_orders/{errandId} {
+      allow read: if signedIn() && (
+        resource.data.get('passengerId', '') == request.auth.uid
+        || resource.data.get('driverId', '') == request.auth.uid
+      );
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if signedIn() && (
+          get(/databases/$(database)/documents/errand_orders/$(errandId)).data.passengerId == request.auth.uid
+          || get(/databases/$(database)/documents/errand_orders/$(errandId)).data.get('driverId', '') == request.auth.uid
+        );
+        allow create: if signedIn()
+          && request.resource.data.senderId == request.auth.uid
+          && !(get(/databases/$(database)/documents/errand_orders/$(errandId)).data.status in ['DELIVERED', 'CANCELLED'])
+          && (
+            get(/databases/$(database)/documents/errand_orders/$(errandId)).data.passengerId == request.auth.uid
+            || get(/databases/$(database)/documents/errand_orders/$(errandId)).data.get('driverId', '') == request.auth.uid
+          );
+        allow update, delete: if false;
+      }
+    }
+    // Mandados por tomar (sin teléfono ni comprobante): solo conductores.
+    match /errand_open/{errandId} {
+      allow read: if signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'DRIVER';
+      allow write: if false;
+    }
+
     // ───────── Terminal interprovincial ─────────
     match /terminal_departures/{departureId} {
       allow read: if signedIn();

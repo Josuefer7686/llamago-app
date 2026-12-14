@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Bike, ChevronRight, MapPin, Tag, UtensilsCrossed, Bus, ArrowRight } from 'lucide-react';
+import { Bell, Bike, ChevronRight, MapPin, Tag, UtensilsCrossed, ShoppingBag, ArrowRight } from 'lucide-react';
+import { ChristmasLightsBar, ChristmasSnowOverlay } from '@/components/shared/ChristmasOverlay';
 import { useAppStore } from '@/store/useAppStore';
 import { deliveryService } from '@/services/deliveryService';
 import { setPendingRestaurant, trackClick } from '@/services/adClient';
@@ -73,17 +74,18 @@ export function HomeDashboard({ onTaxi, onTerminal, onPickOnMap }: Props) {
   const services = [
     { label: 'Taxi', sub: surge.raining ? 'Lluvia: tarifa con recargo' : surge.night ? 'Tarifa nocturna activa' : 'Muévete por la ciudad', icon: Bike, go: () => { haptics.impact(); onTaxi(null); } },
     { label: 'Delivery', sub: 'Comida de tus restaurantes favoritos', icon: UtensilsCrossed, go: () => { haptics.impact(); setActiveTab('DELIVERY'); } },
-    // La terminal Riberalta ↔ Guayaramerín solo existe en el Beni
-    ...(region.id === 'RIBERALTA' ? [{ label: 'Viajes', sub: 'Riberalta – Guayaramerín', icon: Bus, go: () => { haptics.impact(); onTerminal(); } }] : []),
+    { label: 'Mandados', sub: 'Compras y favores', icon: ShoppingBag, go: () => { haptics.impact(); onTerminal(); } },
   ];
 
   return (
-    <div className="h-full overflow-y-auto overscroll-contain bg-background">
+    <div className="relative h-full overflow-y-auto overscroll-contain bg-background">
+      <ChristmasLightsBar enabled={surge.christmasMode} />
+      <ChristmasSnowOverlay enabled={surge.christmasMode} />
       <div className="mx-auto w-full max-w-[430px] space-y-5 px-4 pb-8 pt-[max(1rem,env(safe-area-inset-top))]">
         <header className="flex items-center justify-between gap-3">
           <div className="rounded-2xl bg-gold-primary px-3 py-1.5 shadow-[0_8px_20px_-8px_rgba(252,234,13,0.6)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo-wide-dark.png" alt="LlamaGO: pide, viaja y disfruta" className="h-12 w-auto object-contain" />
+            <img src={surge.christmasMode ? '/logo-wide-dark-navidad.png' : '/logo-wide-dark.png'} alt="LlamaGO: pide, viaja y disfruta" className="h-12 w-auto object-contain" />
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <button type="button" aria-label="Notificaciones y mensajes" onClick={() => { haptics.selection(); setActiveTab('MESSAGES'); }} className={`grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-surface ${press}`}>

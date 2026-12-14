@@ -9,6 +9,6 @@ export async function GET() {
   try {
     return NextResponse.json(await readWeatherMode(), { headers: { 'Cache-Control': 'public, s-maxage=20' } });
   } catch {
-    return NextResponse.json({ mode: 'auto', untilMs: null });
+    return NextResponse.json({ mode: 'auto', untilMs: null, christmasMode: true });
   }
 }

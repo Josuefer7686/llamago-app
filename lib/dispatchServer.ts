@@ -13,7 +13,7 @@ const MAX_SEARCH_MS = 8 * 60 * 1000;
 const PASSENGER_ALIVE_MS = 150 * 1000;
 const snippet = (t: unknown) => String(t || '').replace(/\s+/g, ' ').slice(0, 80);
 
-async function canReceiveRide(db: Firestore, uid: string, driver: Record<string, any>, service: string) {
+export async function canReceiveRide(db: Firestore, uid: string, driver: Record<string, any>, service: string) {
   // Older clients only understand the currently active vehicle.
   if (driver.multiVehicleRequests !== true) return canServe(driver.vehicleType, service);
   const [person, vehicles] = await Promise.all([

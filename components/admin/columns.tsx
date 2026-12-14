@@ -180,6 +180,45 @@ export const COLUMNS: Record<string, Col[]> = {
     { label: 'Pidió', render: when('createdAtMs', 'createdAt') },
     { label: 'Se resolvió', render: when('approvedAtMs', 'rejectedAtMs') },
   ],
+  errand_orders: [
+    { label: 'Estado', render: (d) => <StatusChip status={d.data.status} /> },
+    { label: 'Tipo', render: (d) => <span className="font-semibold text-gold-primary">{d.data.categoryLabel || d.data.category || 'Mandado'}</span> },
+    { label: 'Cliente', render: (d, n) => <Person name={d.data.passengerName} id={d.data.passengerId} names={n} /> },
+    { label: 'Conductor', render: (d, n) => (d.data.driverId ? <Person name={d.data.driverName} id={d.data.driverId} names={n} /> : dim('Sin asignar')) },
+    { label: 'Mandado', wrap: true, render: (d) => (
+      <div className="space-y-0.5">
+        <div className="line-clamp-2 font-medium">{d.data.description || '—'}</div>
+        <div className="text-[11px] text-text-secondary">
+          {d.data.storePlace?.name || 'Donde quede más cerca'} → {d.data.deliveryPlace?.name || 'Entrega'}
+        </div>
+      </div>
+    ) },
+    { label: 'Espera / Km', align: 'right', render: (d) => (
+      <span className="tabular-nums text-xs">
+        {Number(d.data.waitMinutes || 0)} min · {Number(d.data.routeKm || 0).toFixed(1)} km
+      </span>
+    ) },
+    { label: 'Total vivo', align: 'right', render: (d) => {
+      const total = Number(d.data.currentTotalBs ?? d.data.baseFeeBs ?? 12);
+      const base = Number(d.data.baseFeeBs ?? 12);
+      const extra = Math.round((total - base) * 100) / 100;
+      return (
+        <div className="space-y-0.5">
+          <div className="font-semibold tabular-nums">{money(total)}</div>
+          {extra > 0
+            ? <div className="text-[11px] font-semibold text-emerald-300">Base {money(base)} +Bs {extra}</div>
+            : <div className="text-[11px] text-text-secondary">Base {money(base)}</div>}
+        </div>
+      );
+    } },
+    { label: 'Pedido', render: when('updatedAtMs', 'createdAtMs') },
+  ],
+  errand_messages: [
+    { label: 'Hora', render: when('createdAtMs', 'createdAt') },
+    { label: 'Quién', render: (d) => <Chip tone={d.data.sender === 'DRIVER' || d.data.senderRole === 'DRIVER' ? 'warn' : 'info'}>{d.data.sender === 'DRIVER' || d.data.senderRole === 'DRIVER' ? 'Conductor' : 'Pasajero'}</Chip> },
+    { label: 'Mensaje', wrap: true, render: (d) => <span className="whitespace-normal break-words">{d.data.text || (d.data.imageData ? `[Imagen ${d.data.type || 'foto'}]` : '—')}</span> },
+    { label: 'Pedido', render: (d) => <span className="font-mono text-xs text-text-secondary">{d.path.split('/')[1]?.slice(0, 14) ?? '—'}</span> },
+  ],
   terminal_departures: [
     { label: 'Ruta', render: (d) => <span className="font-semibold">{d.data.route || '—'}</span> },
     { label: 'Sale', render: (d) => [d.data.date, d.data.time].filter(Boolean).join(' · ') || '—' },

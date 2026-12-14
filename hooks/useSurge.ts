@@ -15,6 +15,7 @@ export function useSurge(): SurgeInfo {
   const region = useRegion();
   const [night, setNight] = useState(false);
   const [raining, setRaining] = useState(false);
+  const [christmasMode, setChristmasMode] = useState(true);
 
   useEffect(() => {
     const tick = () => setNight(isNightHour(boliviaHour()));
@@ -27,9 +28,12 @@ export function useSurge(): SurgeInfo {
     let dead = false;
     const check = async () => {
       try {
-        // el botón "Está lloviendo" del panel es de Riberalta; cada ciudad mira su propio clima
-        const o = region.id === 'RIBERALTA' ? await fetch('/api/weather', { cache: 'no-store' }).then((r) => r.json()).catch(() => null) : null;
-        if (o?.mode === 'rain' || o?.mode === 'dry') { if (!dead) setRaining(o.mode === 'rain'); return; }
+        const o = await fetch('/api/weather', { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+        if (!dead && typeof o?.christmasMode === 'boolean') setChristmasMode(o.christmasMode);
+        if (region.id === 'RIBERALTA' && (o?.mode === 'rain' || o?.mode === 'dry')) {
+          if (!dead) setRaining(o.mode === 'rain');
+          return;
+        }
         const j = await fetch(rainUrl(region.center.lat, region.center.lng), { cache: 'no-store' }).then((r) => r.json());
         if (!dead) setRaining(rainFromWeather(j?.current));
       } catch { /* sin internet o sin clima: sin recargo por lluvia */ }
@@ -39,5 +43,5 @@ export function useSurge(): SurgeInfo {
     return () => { dead = true; clearInterval(t); };
   }, [region]);
 
-  return { raining, night };
+  return { raining, night, christmasMode };
 }

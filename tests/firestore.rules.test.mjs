@@ -270,3 +270,32 @@ test('recojo lejano: el conductor lo escribe al aceptar un viaje sin conductor',
     pickupKm: 2.4, pickupFee: 1, baseFare: 10, price: 11,
   }));
 });
+
+test('MANDADOS: seguridad de errand_orders, errand_open y chat', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'errand_orders/e1'), {
+      passengerId: 'pax1', driverId: 'driver1', status: 'AT_PLACE', currentTotalBs: 15,
+    });
+    await setDoc(doc(db, 'errand_orders/e_done'), {
+      passengerId: 'pax1', driverId: 'driver1', status: 'DELIVERED', currentTotalBs: 18,
+    });
+    await setDoc(doc(db, 'errand_open/e_open'), { passengerId: 'pax1', baseFeeBs: 12 });
+  });
+
+  // Pasajero y conductor leen su mandado, nadie de afuera puede leer ni escribir directamente en errand_orders
+  await assertSucceeds(getDoc(doc(as('pax1'), 'errand_orders/e1')));
+  await assertSucceeds(getDoc(doc(as('driver1'), 'errand_orders/e1')));
+  await assertFails(getDoc(doc(as('intruso'), 'errand_orders/e1')));
+  await assertFails(updateDoc(doc(as('pax1'), 'errand_orders/e1'), { currentTotalBs: 1 }));
+  await assertFails(updateDoc(doc(as('driver1'), 'errand_orders/e1'), { currentTotalBs: 999 }));
+
+  // errand_open solo lo leen conductores
+  await assertSucceeds(getDoc(doc(as('driver1'), 'errand_open/e_open')));
+  await assertFails(getDoc(doc(as('pax1'), 'errand_open/e_open')));
+
+  // Chat activo funciona para pasajero y conductor, bloqueado al terminar y para intrusos
+  await assertSucceeds(setDoc(doc(as('pax1'), 'errand_orders/e1/messages/m1'), { senderId: 'pax1', text: 'Trae café' }));
+  await assertFails(setDoc(doc(as('intruso'), 'errand_orders/e1/messages/m2'), { senderId: 'intruso', text: 'Hola' }));
+  await assertFails(setDoc(doc(as('pax1'), 'errand_orders/e_done/messages/m3'), { senderId: 'pax1', text: 'Tarde' }));
+});

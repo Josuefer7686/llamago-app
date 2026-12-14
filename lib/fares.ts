@@ -27,6 +27,16 @@ export interface TierDef { label: string; desc: string; mult: number; enabled: b
  * - pickup: recojo lejano. Desde `freeKm` km de distancia conductor→pasajero se suma `perKm` Bs por km, hasta `maxFee`.
  *   Va ENTERO al conductor (la comisión de LlamaGO sigue siendo la misma de siempre).
  */
+export interface ErrandsFareConfig {
+  baseBs: number;
+  includedKm: number;
+  perKmExtraBs: number;
+  freeWaitMin: number;
+  waitPerMinBs: number;
+  maxWaitFeeBs: number;
+  commissionBs: number;
+}
+
 export interface FaresConfig {
   /** 'KM' = bandera + Bs por km (Riberalta). 'MIN' = bandera + Bs por minuto estimado (Santa Cruz). */
   mode: 'KM' | 'MIN';
@@ -39,6 +49,7 @@ export interface FaresConfig {
   tariffs: Record<FareVehicle, Tariff>;
   remolcada: number;
   pickup: { enabled: boolean; freeKm: number; perKm: number; maxFee: number };
+  errands: ErrandsFareConfig;
 }
 
 /** Riberalta conserva su documento de siempre; cada ciudad nueva tiene el suyo (cajones separados). */
@@ -57,6 +68,7 @@ export const DEFAULT_FARES: FaresConfig = {
   },
   remolcada: 15,
   pickup: { enabled: true, freeKm: 1, perKm: 0.5, maxFee: 3 },
+  errands: { baseBs: 12, includedKm: 2, perKmExtraBs: 2, freeWaitMin: 5, waitPerMinBs: 0.5, maxWaitFeeBs: 30, commissionBs: 1 },
 };
 
 /**
@@ -84,6 +96,7 @@ export const SANTA_CRUZ_FARES: FaresConfig = {
   },
   remolcada: 15,
   pickup: { enabled: true, freeKm: 1, perKm: 0.5, maxFee: 3 },
+  errands: { baseBs: 15, includedKm: 2, perKmExtraBs: 2.5, freeWaitMin: 5, waitPerMinBs: 0.6, maxWaitFeeBs: 35, commissionBs: 1 },
 };
 
 export const DEFAULT_FARES_BY_REGION: Record<RegionId, FaresConfig> = { RIBERALTA: DEFAULT_FARES, SANTA_CRUZ: SANTA_CRUZ_FARES };
@@ -102,7 +115,7 @@ export function mergeFares(raw: any, region: RegionId = 'RIBERALTA'): FaresConfi
     min: num(r?.min, def.min, 1, 500),
     ...(def.perMin != null || r?.perMin != null ? { perMin: num(r?.perMin, def.perMin ?? 0, 0, 50) } : {}),
   });
-  const p = raw?.pickup || {}, c = raw?.cancel || {};
+  const p = raw?.pickup || {}, e = raw?.errands || {};
   return {
     mode: raw?.mode === 'MIN' || raw?.mode === 'KM' ? raw.mode : d.mode,
     speedKmh: num(raw?.speedKmh, d.speedKmh, 5, 80),
@@ -125,6 +138,15 @@ export function mergeFares(raw: any, region: RegionId = 'RIBERALTA'): FaresConfi
       freeKm: num(p.freeKm, d.pickup.freeKm, 0, 20),
       perKm: num(p.perKm, d.pickup.perKm, 0, 20),
       maxFee: num(p.maxFee, d.pickup.maxFee, 0, 50),
+    },
+    errands: {
+      baseBs: num(e.baseBs, d.errands.baseBs, 5, 100),
+      includedKm: num(e.includedKm, d.errands.includedKm, 0, 15),
+      perKmExtraBs: num(e.perKmExtraBs, d.errands.perKmExtraBs, 0, 20),
+      freeWaitMin: num(e.freeWaitMin, d.errands.freeWaitMin, 0, 30),
+      waitPerMinBs: num(e.waitPerMinBs, d.errands.waitPerMinBs, 0, 10),
+      maxWaitFeeBs: num(e.maxWaitFeeBs, d.errands.maxWaitFeeBs, 0, 100),
+      commissionBs: num(e.commissionBs, d.errands.commissionBs, 0, 20),
     },
   };
 }
