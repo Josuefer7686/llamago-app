@@ -59,12 +59,18 @@ export async function GET(req: NextRequest) {
           .filter((h: { title: string }) => h.title.length > 0)
           .slice(0, 6)
       : [];
+    const minSupported = Number(entry.minSupportedVersionCode) || 0;
+    const latestName = String(entry.versionName || '');
+    const clientVer = Number(req.headers.get('x-app-version') || 0);
+    const forceUpgradeGate =
+      entry.force === true && minSupported > 0 && clientVer > 0 && clientVer < minSupported;
+
     return NextResponse.json(
       {
         ok: true,
         versionCode: Number(entry.versionCode) || 0,
-        minSupportedVersionCode: Number(entry.minSupportedVersionCode) || 0,
-        versionName: String(entry.versionName || ''),
+        minSupportedVersionCode: minSupported,
+        versionName: latestName,
         apkUrl: String(entry.apkUrl || ''),
         apkSizeMb: Number(entry.apkSizeMb) > 0 ? Number(entry.apkSizeMb) : 0,
         notes: String(entry.notes || ''),
@@ -73,8 +79,10 @@ export async function GET(req: NextRequest) {
         config: {
           configVersion: Number(cfg.configVersion) || 1,
           announcement: String(cfg.announcement || ''),
-          maintenance: cfg.maintenance === true,
-          maintenanceMessage: String(cfg.maintenanceMessage || ''),
+          maintenance: cfg.maintenance === true || forceUpgradeGate,
+          maintenanceMessage: forceUpgradeGate
+            ? `Hay una nueva versión obligatoria de LlamaGO (${latestName ? `v${latestName}` : 'actualizada'}) en Google Play Store. Actualízala ahora para continuar usando la app.`
+            : String(cfg.maintenanceMessage || ''),
           countdownSeconds: Number(cfg.countdownSeconds) >= 10 && Number(cfg.countdownSeconds) <= 60 ? Number(cfg.countdownSeconds) : 15,
           alarmSoundUrl: String(cfg.alarmSoundUrl || ''),
           terminalEnabled: cfg.terminalEnabled === true,
