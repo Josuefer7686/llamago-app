@@ -57,11 +57,11 @@ export function ChristmasSnowOverlay({ enabled }: { enabled?: boolean }) {
 export function SantaSleighSky({ enabled }: { enabled?: boolean }) {
   if (!enabled) return null;
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-16 z-20 h-14 overflow-hidden">
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-36 z-20 h-14 overflow-hidden">
       <motion.div
         initial={{ x: '-180px', opacity: 0 }}
         animate={{ x: '115vw', opacity: [0, 0.95, 0.95, 0] }}
-        transition={{ duration: 10, repeat: Infinity, repeatDelay: 5, ease: 'easeInOut' }}
+        transition={{ duration: 9, repeat: Infinity, repeatDelay: 16, ease: 'easeInOut' }}
         className="relative inline-flex items-center"
       >
         <div className="pointer-events-none -mr-8 h-11 w-24">
