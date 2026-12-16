@@ -27,6 +27,7 @@ import { fmtBs, meterRule, pickupFee } from '@/lib/fares';
 import { useFares } from '@/hooks/useFares';
 import { fmtDist, rideVisibility } from '@/lib/dispatch';
 import { HuntCard } from '@/components/driver/HuntCard';
+import { DriverHomeJobsCard } from '@/components/driver/DriverHomeJobsCard';
 import { usePassengersOnline } from '@/hooks/usePassengersOnline';
 import { startNav } from '@/lib/nav/store';
 import { VehicleIcon } from '@/components/ui/VehicleIcon';
@@ -66,6 +67,7 @@ export const DriverHome = () => {
     return () => clearTimeout(t);
   }, [congrats]);
   const [accepting, setAccepting] = useState(false);
+  const [hasHomeJobCard, setHasHomeJobCard] = useState(false);
   const [priceTrend, setPriceTrend] = useState<'up' | 'down' | null>(null);
   const [requestNotice, setRequestNotice] = useState<string | null>(null);
 
@@ -981,9 +983,14 @@ export const DriverHome = () => {
 
       {/* Bottom Floating Cards */}
       <div className="relative z-10 pb-safe px-4 pb-4 w-full max-w-[430px] mx-auto">
+        <DriverHomeJobsCard
+          isOnline={isOnline}
+          hasActiveTaxi={driverState !== 'ONLINE' && driverState !== 'OFFLINE'}
+          onJobStateChange={setHasHomeJobCard}
+        />
         <AnimatePresence>
           {/* OFFLINE */}
-          {driverState === 'OFFLINE' && (
+          {driverState === 'OFFLINE' && !hasHomeJobCard && (
             <motion.div
               key="offline"
               initial={{ y: 50, opacity: 0 }}
@@ -1015,7 +1022,7 @@ export const DriverHome = () => {
           )}
 
           {/* ONLINE - SEARCHING */}
-          {driverState === 'ONLINE' && (
+          {driverState === 'ONLINE' && !hasHomeJobCard && (
             <motion.div
               key="online"
               initial={{ y: 50, opacity: 0 }}
@@ -1031,7 +1038,7 @@ export const DriverHome = () => {
                   <h3 className="text-xs font-bold text-gold-primary uppercase tracking-wider">
                     {user?.vehicleType === 'MOTOCAR' ? 'Buscando cargas...' : user?.vehicleType === 'TAXI_AUTO' ? 'Buscando viajes en auto...' : 'Buscando viajes...'}
                   </h3>
-                  <p className="text-xs text-text-secondary">Conectado y listo para recibir pasajeros.</p>
+                  <p className="text-xs text-text-secondary">Conectado para recibir taxis, deliveries y mandados.</p>
                 </div>
               </div>
 

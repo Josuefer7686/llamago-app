@@ -143,6 +143,7 @@ export async function createErrand(db: Firestore, uid: string, input: CreateErra
     description: snippet(description, 120),
     estimatedBudgetBs,
     storeName,
+    storePlace,
     isOpenLocation: isOpen,
     deliveryName,
     deliveryPlace,
