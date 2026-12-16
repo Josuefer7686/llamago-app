@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
+import { isBusinessOpenNow } from '@/lib/businessHours';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,7 +34,7 @@ export async function GET() {
         hours: String(r.hours || ''),
         lat: Number(r.lat) || -11.0061,
         lng: Number(r.lng) || -66.0747,
-        open: r.open !== false,
+        open: isBusinessOpenNow(String(r.hours || ''), r.open !== false),
         active: true,
         prepMinutes: Number(r.prepMinutes) || 20,
         kind: String(r.kind || 'RESTAURANT'),
@@ -64,7 +65,7 @@ export async function GET() {
 
     return NextResponse.json(
       { ok: true, restaurants, menu },
-      { headers: { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=45' } },
+      { headers: { 'Cache-Control': 'no-store' } },
     );
   } catch {
     return NextResponse.json({ ok: true, restaurants: [], menu: [] });

@@ -18,6 +18,7 @@ function Fit({ center }: { center: [number, number] }) {
 /** Puntos de conductores (dorado) y pasajeros (azul) con su nombre. Solo se ven, no se pueden tocar para pedir nada. */
 export default function LiveMap({ people, center }: { people: LivePerson[]; center: [number, number] }) {
   return (
+    <div className="relative h-full w-full [&_.leaflet-overlay-pane_path]:transition-all [&_.leaflet-overlay-pane_path]:duration-700 [&_.leaflet-tooltip-pane_.leaflet-tooltip]:transition-transform [&_.leaflet-tooltip-pane_.leaflet-tooltip]:duration-700">
     <MapContainer center={center} zoom={13} minZoom={8} maxZoom={18} className="h-full w-full">
       <TileLayer attribution="&copy; OpenStreetMap" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Fit center={center} />
@@ -34,5 +35,6 @@ export default function LiveMap({ people, center }: { people: LivePerson[]; cent
         );
       })}
     </MapContainer>
+    </div>
   );
 }
