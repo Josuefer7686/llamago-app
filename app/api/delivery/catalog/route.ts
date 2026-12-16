@@ -65,7 +65,7 @@ export async function GET() {
 
     return NextResponse.json(
       { ok: true, restaurants, menu },
-      { headers: { 'Cache-Control': 'no-store' } },
+      { headers: { 'Cache-Control': 'public, s-maxage=45, stale-while-revalidate=120' } },
     );
   } catch {
     return NextResponse.json({ ok: true, restaurants: [], menu: [] });

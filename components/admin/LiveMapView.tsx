@@ -29,9 +29,9 @@ export function LiveMapView({ onUnauthorized }: { onUnauthorized: () => void }) 
   }, [onUnauthorized]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial y cada 4 s con la pestaña visible
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial y cada 12 s con la pestaña visible
     void load();
-    const t = setInterval(() => { if (!document.hidden) void load(); }, 4_000);
+    const t = setInterval(() => { if (!document.hidden) void load(); }, 12_000);
     return () => clearInterval(t);
   }, [load]);
 
@@ -62,7 +62,7 @@ export function LiveMapView({ onUnauthorized }: { onUnauthorized: () => void }) 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-white">Mapa en vivo</h2>
-          <p className="text-sm text-text-secondary">Quién tiene la app abierta ahora (últimos 3 min). Se actualiza en vivo cada 4 s.</p>
+          <p className="text-sm text-text-secondary">Quién tiene la app abierta ahora (últimos 3 min). Se actualiza cada 12 s.</p>
         </div>
         <div className="flex gap-1 rounded-xl bg-white/[0.06] p-1">
           {(Object.keys(REGIONS) as RegionId[]).map((id) => (
