@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 export const config = {
-  matcher: ['/api/:path*', '/((?!_next|favicon.ico|.*\\..*).*)'],
+  // Solo corre en '/' (redirección Android web -> /descargar-apk); ahorra ~95 % de CPU de middleware en Vercel.
+  // El bloqueo de APKs viejas (< 13) sigue vigente en firestore.rules (`clientVer >= 13`).
+  matcher: ['/'],
 };
 
 const MIN_APK_VERSION_CODE = 13;

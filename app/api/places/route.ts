@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 export async function GET() {
   try {
     const places = (await listPlaces(true)).map(({ id, name, category, kind, source, rank, address, lat, lng, aliases }) => ({ id, name, category, kind, source, rank, address, lat, lng, aliases }));
-    return NextResponse.json({ places }, { headers: { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=45' } });
+    return NextResponse.json({ places }, { headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=900' } });
   } catch {
     return NextResponse.json({ places: [] });
   }
