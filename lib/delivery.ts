@@ -233,13 +233,12 @@ export function deliveryMeterFeeFor(pickupKm: number, dropKm: number, waitMinute
 }
 
 /**
- * Promoción de bienvenida: descuento simbólico de Bs 1 en el envío de los primeros pedidos.
- * Ese Bs 1 se acredita al repartidor como CRÉDITO en su billetera (para comisiones).
+ * Promoción de bienvenida desactivada: el cliente paga el 100 % del envío y no se otorga crédito en billetera.
  */
-export const PROMO_ORDERS = 5;
-export const PROMO_MAX_GIFT = 1;
-export const promoGift = (fee: number) => (fee >= 10 ? PROMO_MAX_GIFT : 0);
-export const promoCustomerFee = (fee: number) => Math.max(0, fee - promoGift(fee));
+export const PROMO_ORDERS = 0;
+export const PROMO_MAX_GIFT = 0;
+export const promoGift = (_fee: number) => 0;
+export const promoCustomerFee = (fee: number) => fee;
 
 export const bs = (n: number) => `Bs ${Number.isInteger(n) ? n : n.toFixed(2)}`;
 
