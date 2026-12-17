@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
       hasSelectedRole: true,
       hasCompletedDriverTutorial: user?.hasCompletedDriverTutorial === true,
       walletBalance: user?.walletBalance ?? 0,
-      freeTripsRemaining: typeof user?.freeTripsRemaining === 'number' && user.freeTripsRemaining > 0 ? user.freeTripsRemaining : 5,
+      freeTripsRemaining: typeof user?.freeTripsRemaining === 'number' && user.freeTripsRemaining > 0 ? user.freeTripsRemaining : 0,
     };
     await userRef.set(grant, { merge: true });
     user = { ...(user || {}), ...grant };

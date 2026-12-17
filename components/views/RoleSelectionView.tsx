@@ -46,7 +46,7 @@ export const RoleSelectionView = () => {
       role: 'DRIVER' as const,
       hasSelectedRole: true,
       walletBalance: user?.walletBalance ?? 0,
-      freeTripsRemaining: 5, // 5 viajes de bienvenida sin comisión
+      freeTripsRemaining: 0,
       hasCompletedDriverTutorial: false,
     };
     updateUserProfile(driverData);

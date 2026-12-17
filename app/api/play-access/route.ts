@@ -24,9 +24,9 @@ export async function POST(req: NextRequest) {
         const hasPhone = String(existing?.phone || '').replace(/\D/g, '').length >= 8 && existing?.phone !== '59170000000';
         const chosenRole = existing && (existing.hasSelectedRole === true || (existing.role && hasPhone)) ? existing.role : body.role;
         if (!user.exists) {
-          tx.set(userRef, { id: identity.uid, name: identity.name || identity.email!.split('@')[0], email: identity.email, phone: '', avatar: identity.picture || null, rating: null, ratingsCount: 0, trips: 0, role: chosenRole, hasSelectedRole: true, createdAt: FieldValue.serverTimestamp(), ...(chosenRole === 'DRIVER' ? { walletBalance: 0, freeTripsRemaining: 5, hasCompletedDriverTutorial: false } : {}) });
+          tx.set(userRef, { id: identity.uid, name: identity.name || identity.email!.split('@')[0], email: identity.email, phone: '', avatar: identity.picture || null, rating: null, ratingsCount: 0, trips: 0, role: chosenRole, hasSelectedRole: true, createdAt: FieldValue.serverTimestamp(), ...(chosenRole === 'DRIVER' ? { walletBalance: 0, freeTripsRemaining: 0, hasCompletedDriverTutorial: false } : {}) });
         } else if (!existing?.hasSelectedRole && !hasPhone) {
-          tx.update(userRef, { role: chosenRole, hasSelectedRole: true, ...(chosenRole === 'DRIVER' ? { walletBalance: existing?.walletBalance ?? 0, freeTripsRemaining: existing?.freeTripsRemaining ?? 5, hasCompletedDriverTutorial: false } : {}) });
+          tx.update(userRef, { role: chosenRole, hasSelectedRole: true, ...(chosenRole === 'DRIVER' ? { walletBalance: existing?.walletBalance ?? 0, freeTripsRemaining: existing?.freeTripsRemaining ?? 0, hasCompletedDriverTutorial: false } : {}) });
         }
         tx.set(ref, { email: identity.email, name: identity.name || '', role: chosenRole, updatedAt: FieldValue.serverTimestamp(), ...(!tester.exists ? { createdAt: FieldValue.serverTimestamp() } : {}) }, { merge: true });
       });

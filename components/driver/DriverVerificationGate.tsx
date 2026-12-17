@@ -589,7 +589,7 @@ function Intro() {
         ))}
       </ul>
       <p className="text-center text-xs font-semibold text-gold-light flex items-center justify-center gap-1.5">
-        <Plus className="w-3.5 h-3.5" />Te esperan 5 viajes de regalo sin comisión
+        <Plus className="w-3.5 h-3.5" />Recarga desde Bs 10 al aprobarte y empieza a ganar
       </p>
     </>
   );

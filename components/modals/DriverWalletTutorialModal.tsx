@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, animate, motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, Check, ChevronLeft, Gift, HandCoins, QrCode, ShieldCheck, Siren, Ticket, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, HandCoins, QrCode, ShieldCheck, Siren, Wallet, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { apiService } from '@/services/apiService';
 import { haptics } from '@/utils/haptics';
@@ -54,24 +54,28 @@ function GiftSlide() {
           transition={{ type: 'spring', stiffness: 240, damping: 14 }}
           className="relative w-28 h-28 rounded-[32px] bg-gold-primary text-background flex items-center justify-center shadow-[0_16px_40px_-10px_rgba(252,234,13,0.7)]"
         >
-          <Gift className="w-14 h-14" />
+          <Wallet className="w-14 h-14" />
         </motion.div>
       </div>
       <div className="space-y-2">
         <h2 className="font-display text-3xl font-extrabold leading-tight">¡Bienvenido a LlamaGO!</h2>
-        <p className="text-base text-text-secondary leading-relaxed">Para empezar con fuerza te regalamos <strong className="text-white">5 viajes sin comisión</strong>. Lo que cobres es todo tuyo.</p>
+        <p className="text-base text-text-secondary leading-relaxed">Haz tu <strong className="text-white">primera recarga desde Bs 10</strong> en tu billetera para activarte y empezar a ganar dinero con nosotros.</p>
       </div>
-      <div className="flex justify-center gap-2" aria-label="5 viajes de regalo">
-        {[1, 2, 3, 4, 5].map((n) => (
+      <div className="flex justify-center gap-2" aria-label="Recarga mínima desde 10 Bs">
+        {[10, 20, 50, 100].map((amount, idx) => (
           <motion.div
-            key={n}
+            key={amount}
             initial={{ opacity: 0, y: 16, scale: 0.7 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ delay: 0.4 + n * 0.12, type: 'spring', stiffness: 300, damping: 16 }}
-            className="w-12 h-16 rounded-xl bg-gold-primary/15 border-2 border-gold-primary/60 text-gold-primary flex flex-col items-center justify-center"
+            transition={{ delay: 0.4 + idx * 0.12, type: 'spring', stiffness: 300, damping: 16 }}
+            className={`w-16 h-16 rounded-xl border-2 text-gold-primary flex flex-col items-center justify-center ${
+              amount === 10
+                ? 'bg-gold-primary/25 border-gold-primary'
+                : 'bg-gold-primary/10 border-gold-primary/45'
+            }`}
           >
-            <Ticket className="w-5 h-5" />
-            <span className="text-sm font-black">{n}</span>
+            <span className="text-sm font-black">{amount} Bs</span>
+            <span className="text-[10px] font-semibold text-white/80">{amount === 10 ? 'Mínimo' : `${amount} viajes`}</span>
           </motion.div>
         ))}
       </div>
@@ -122,16 +126,16 @@ function OfferSlide() {
 }
 
 function CommissionSlide() {
-  const [trips, setTrips] = useState(8);
+  const [trips, setTrips] = useState(10);
   const fare = 10;
-  const commission = Math.max(0, trips - 5);
+  const commission = trips;
   const gross = trips * fare;
   const net = gross - commission;
   return (
     <div className="space-y-5">
       <div className="text-center space-y-2">
         <h2 className="font-display text-3xl font-extrabold leading-tight">Comisión justa: solo 1 Bs</h2>
-        <p className="text-base text-text-secondary leading-relaxed">Después de tus 5 viajes de regalo, la app descuenta <strong className="text-white">1 Bs por viaje</strong> de tu saldo. Sin mensualidades. Mueve la barra para calcular:</p>
+        <p className="text-base text-text-secondary leading-relaxed">La app descuenta solo <strong className="text-white">1 Bs por viaje</strong> de tu saldo. Sin mensualidades. Con tu recarga mínima de Bs 10 cubres tus primeros 10 viajes:</p>
       </div>
       <Card className="space-y-4">
         <div className="flex items-baseline justify-between">
@@ -162,7 +166,7 @@ function CommissionSlide() {
             <dd className="font-display text-xl font-extrabold text-gold-primary"><CountUp value={net} /> Bs</dd>
           </div>
         </dl>
-        <p className="text-xs text-text-secondary text-center">{trips <= 5 ? 'Todos tus viajes caen dentro del regalo: comisión cero.' : `Los primeros 5 son gratis; se cobra comisión en ${commission}.`}</p>
+        <p className="text-xs text-text-secondary text-center">{`Con ${commission} Bs de saldo cubres estos ${trips} viaje${trips === 1 ? '' : 's'} (solo 1 Bs por viaje).`}</p>
       </Card>
     </div>
   );

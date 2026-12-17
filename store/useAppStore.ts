@@ -335,7 +335,7 @@ export const useAppStore = create<AppState>()(
           ...user,
           walletBalance: typeof user.walletBalance === 'number' ? user.walletBalance : 0.00,
           accountNumber: user.accountNumber || `RBT-4820-${Math.floor(1000 + Math.random() * 9000)}`,
-          freeTripsRemaining: typeof user.freeTripsRemaining === 'number' ? user.freeTripsRemaining : (user.role === 'DRIVER' ? 5 : 0),
+          freeTripsRemaining: typeof user.freeTripsRemaining === 'number' ? user.freeTripsRemaining : 0,
         };
         set({ user: updatedUser, role: updatedUser.role || 'PASSENGER', currentView: targetView, activeTab: 'HOME' });
       },
