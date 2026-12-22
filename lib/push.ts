@@ -48,7 +48,7 @@ export async function sendPush(uids: string[], payload: PushPayload): Promise<nu
   const messaging = getAdminMessaging();
   const targets = [...new Set(uids.filter(Boolean))].slice(0, 80);
   if (!db || !targets.length) return 0;
-  if (keys) webpush.setVapidDetails('https://llamago.vercel.app', keys.publicKey, keys.privateKey);
+  if (keys) webpush.setVapidDetails('https://llamago-bo.web.app', keys.publicKey, keys.privateKey);
   const body = JSON.stringify({ icon: '/icon-192.png', badge: '/icon-192.png', url: '/', ...payload });
   let sent = 0;
   try {

@@ -7,7 +7,7 @@ import http from 'node:http';
 
 const PORT = Number(process.env.LOCAL_BRIDGE_PORT || 4199);
 const HOST = '127.0.0.1';
-const PROD_CATALOG_URL = 'https://llamago.vercel.app/api/delivery/catalog';
+const PROD_CATALOG_URL = 'https://llamago-bo.web.app/api/delivery/catalog';
 
 const FALLBACK_CATALOG = {
   restaurants: [

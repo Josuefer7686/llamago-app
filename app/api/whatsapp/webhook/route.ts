@@ -77,14 +77,14 @@ function fastPathReply(text: string, onlineDrivers: number): string | null {
   if (/^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|ola)[!.?\s]*$/.test(t)) {
     return (
       '¡Hola! 👋 Soy el asistente de *LlamaGO*.\n' +
-      'Puedes pedir taxi, delivery o mandados directo en la app: https://llamago.vercel.app\n' +
+      'Puedes pedir taxi, delivery o mandados directo en la app: https://llamago-bo.web.app\n' +
       '¿En qué te puedo ayudar?'
     );
   }
   if (/^(hay taxis?|estan atendiendo|atienden|hay conductores?|tiene taxi)[?.!\s]*$/.test(t)) {
     return onlineDrivers > 0
-      ? `¡Sí! Ahora mismo hay *${onlineDrivers} ${onlineDrivers === 1 ? 'conductor conectado' : 'conductores conectados'}* en la app. Pide tu viaje aquí: https://llamago.vercel.app 🚖`
-      : 'Por el momento no hay conductores conectados en el mapa, pero suelen conectarse durante el día. Puedes revisar aquí: https://llamago.vercel.app';
+      ? `¡Sí! Ahora mismo hay *${onlineDrivers} ${onlineDrivers === 1 ? 'conductor conectado' : 'conductores conectados'}* en la app. Pide tu viaje aquí: https://llamago-bo.web.app 🚖`
+      : 'Por el momento no hay conductores conectados en el mapa, pero suelen conectarse durante el día. Puedes revisar aquí: https://llamago-bo.web.app';
   }
   if (/(descargar|link de la app|play store|instalar)/.test(t) && t.length <= 50) {
     return (

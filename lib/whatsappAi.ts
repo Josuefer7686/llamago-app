@@ -149,7 +149,7 @@ export async function buildLlamaGoContext(): Promise<{
     'Datos reales de LlamaGO (no inventes nada fuera de esto):',
     '- Qué es LlamaGO: app de taxis (mototaxi, taxi auto, motocar, remolcada), delivery (comida y tiendas) y mandados (compras y encargos) en Riberalta (y soporte en Santa Cruz).',
     '- Cómo pedir un taxi, delivery o mandado: se pide **directo desde la aplicación**, no por WhatsApp.',
-    `- Enlace web / app: https://llamago.vercel.app`,
+    `- Enlace web / app: https://llamago-bo.web.app`,
     `- Enlace Google Play (acceso anticipado / prueba cerrada): https://play.google.com/store/apps/details?id=bo.llamago.app (si alguien no puede entrar porque su correo aún no está agregado, dile que nos deje su Gmail para habilitarlo).`,
     `- Disponibilidad en tiempo real: ${availability}`,
     `- Tarifas actuales en Riberalta (por km de calle): ${faresText}`,

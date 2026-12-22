@@ -44,8 +44,8 @@ export function LiveBalance({ onUnauthorized }: { onUnauthorized: () => void }) 
   if (!p) return <p className="mb-8 text-sm text-text-secondary">{err ? `Error: ${err}` : 'Cargando pasajeros en línea…'}</p>;
 
   const waText = p.searchingNow > 0
-    ? `🚖 *LlamaGO*: ahora mismo ${p.searchingNow === 1 ? 'hay 1 pasajero esperando' : `hay ${p.searchingNow} pasajeros esperando`} un viaje. ¡Conéctense a la app y tómenlo! 👉 https://llamago.vercel.app`
-    : `🚖 *LlamaGO*: hay ${p.passengersOnline} ${p.passengersOnline === 1 ? 'pasajero conectado' : 'pasajeros conectados'} en la app buscando taxi. ¡Conéctense! 👉 https://llamago.vercel.app`;
+    ? `🚖 *LlamaGO*: ahora mismo ${p.searchingNow === 1 ? 'hay 1 pasajero esperando' : `hay ${p.searchingNow} pasajeros esperando`} un viaje. ¡Conéctense a la app y tómenlo! 👉 https://llamago-bo.web.app`
+    : `🚖 *LlamaGO*: hay ${p.passengersOnline} ${p.passengersOnline === 1 ? 'pasajero conectado' : 'pasajeros conectados'} en la app buscando taxi. ¡Conéctense! 👉 https://llamago-bo.web.app`;
 
   const alertDrivers = async () => {
     if (!window.confirm(`¿Mandar el aviso al celular de los conductores de ${REGIONS[region].name}?`)) return;

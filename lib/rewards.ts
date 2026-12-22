@@ -161,6 +161,6 @@ export function progressFor(m: RewardMission, p: MissionProgress | undefined, ms
   return { progress: Math.min(m.target, p.progress), done: !!p.doneAtMs };
 }
 
-export const inviteLink = (code: string, origin = 'https://llamago.vercel.app') => `${origin}/?ref=${encodeURIComponent(code)}`;
+export const inviteLink = (code: string, origin = 'https://llamago-bo.web.app') => `${origin}/?ref=${encodeURIComponent(code)}`;
 
 export const REF_STORAGE_KEY = 'llamago_ref';

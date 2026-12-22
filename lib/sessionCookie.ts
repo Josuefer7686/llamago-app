@@ -5,8 +5,8 @@ import type { NextRequest, NextResponse } from 'next/server';
  * antes de reenviar la petición a Cloud Run.
  *
  * Guardamos aquí ambos tokens por separado (`a=<admin>|r=<rest>`) dentro de `__session`
- * para que `/admin` y `/restaurante` funcionen idéntico tanto en `llamago-bo.web.app`
- * como en `llamago.vercel.app`, sin que una sesión pise a la otra.
+ * para que `/admin` y `/restaurante` funcionen en `llamago-bo.web.app`
+ * sin que una sesión pise a la otra.
  */
 export const SESSION_COOKIE = '__session';
 

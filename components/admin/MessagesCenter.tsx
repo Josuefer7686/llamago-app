@@ -24,7 +24,7 @@ const SERVICE: Record<string, string> = { MOTOTAXI: 'Mototaxi', TAXI_AUTO: 'Taxi
 const waLink = (phone: string, name: string) => {
   const d = phone.replace(/\D/g, '');
   const first = name.trim().split(/\s+/)[0] || '';
-  const t = `Hola ${first.charAt(0).toUpperCase() + first.slice(1).toLowerCase()} 👋, te escribimos de LlamaGO 🚖. Vimos que pediste un viaje y no encontraste conductor, perdón por eso 🙏. Ya hay conductores disponibles: vuelve a pedir tu mototaxi aquí 👉 https://llamago.vercel.app`;
+  const t = `Hola ${first.charAt(0).toUpperCase() + first.slice(1).toLowerCase()} 👋, te escribimos de LlamaGO 🚖. Vimos que pediste un viaje y no encontraste conductor, perdón por eso 🙏. Ya hay conductores disponibles: vuelve a pedir tu mototaxi aquí 👉 https://llamago-bo.web.app`;
   return d ? `https://wa.me/${d}?text=${encodeURIComponent(t)}` : '';
 };
 

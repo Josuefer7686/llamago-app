@@ -50,7 +50,7 @@ export default function PrivacidadPage() {
         </p>
         <p>
           Puedes solicitar la eliminación de tu cuenta y datos asociados en{' '}
-          <a href="/eliminar-cuenta" style={{ color: '#ffe500' }}>https://llamago.vercel.app/eliminar-cuenta</a>{' '}
+          <a href="/eliminar-cuenta" style={{ color: '#ffe500' }}>https://llamago-bo.web.app/eliminar-cuenta</a>{' '}
           o escribiendo a <a href="mailto:jefar612@gmail.com" style={{ color: '#ffe500' }}>jefar612@gmail.com</a>.
           El proceso requiere verificación de identidad antes de ejecutarse.
         </p>

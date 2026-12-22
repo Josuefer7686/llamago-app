@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     referral: { ...cfg.referral, open: referralOpen(cfg) },
     pointsPerRide: cfg.pointsPerRide,
     pointsPerDelivery: cfg.pointsPerDelivery,
-    link: inviteLink(state.code, origin.includes('localhost') || origin.includes('127.0.0.1') ? origin : 'https://llamago.vercel.app'),
+    link: inviteLink(state.code, origin.includes('localhost') || origin.includes('127.0.0.1') ? origin : 'https://llamago-bo.web.app'),
     freeTripsRemaining: Number(user.data()?.freeTripsRemaining || 0),
   });
 }
