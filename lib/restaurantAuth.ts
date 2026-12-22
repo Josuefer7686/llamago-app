@@ -2,6 +2,7 @@ import 'server-only';
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
+import { getSessionSlot } from '@/lib/sessionCookie';
 
 /**
  * Cuentas de negocios (restaurantes, tiendas…). No usan Firebase Auth para no mezclarse con
@@ -48,7 +49,7 @@ export interface RestSession { accountId: string; restaurantId: string; phone: s
 
 /** La cuenta que hace la llamada (según su cookie), o null. */
 export async function getRestSession(req: NextRequest): Promise<RestSession | null> {
-  const accountId = verifyRestToken(req.cookies.get(REST_COOKIE)?.value);
+  const accountId = verifyRestToken(getSessionSlot(req, 'r', REST_COOKIE));
   const db = getAdminDb();
   if (!accountId || !db) return null;
   const snap = await db.collection('restaurant_accounts').doc(accountId).get();

@@ -3,6 +3,7 @@ import {
   ADMIN_COOKIE, SESSION_HOURS, adminAuthConfigured, checkPassword, clearFailures,
   createSessionToken, isAdminRequest, rateLimited, registerFailure,
 } from '@/lib/adminAuth';
+import { clearSessionSlot, setSessionSlot } from '@/lib/sessionCookie';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,18 +38,12 @@ export async function POST(req: NextRequest) {
 
   clearFailures(ip);
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(ADMIN_COOKIE, createSessionToken(), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
-    path: '/',
-    maxAge: SESSION_HOURS * 60 * 60,
-  });
+  setSessionSlot(req, res, 'a', createSessionToken(), ADMIN_COOKIE, SESSION_HOURS * 60 * 60, 'lax');
   return res;
 }
 
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(ADMIN_COOKIE, '', { httpOnly: true, sameSite: 'strict', path: '/', maxAge: 0 });
+  clearSessionSlot(req, res, 'a', ADMIN_COOKIE);
   return res;
 }

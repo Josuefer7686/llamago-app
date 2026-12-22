@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { NextRequest } from 'next/server';
+import { getSessionSlot } from '@/lib/sessionCookie';
 
 /**
  * Sesión del panel de administración.
@@ -45,7 +46,7 @@ export function verifySessionToken(token: string | undefined | null): boolean {
 }
 
 export const isAdminRequest = (req: NextRequest) =>
-  verifySessionToken(req.cookies.get(ADMIN_COOKIE)?.value);
+  verifySessionToken(getSessionSlot(req, 'a', ADMIN_COOKIE));
 
 // ── Freno a los intentos de contraseña (por IP, en memoria de cada instancia) ──
 const attempts = new Map<string, { count: number; resetAt: number }>();

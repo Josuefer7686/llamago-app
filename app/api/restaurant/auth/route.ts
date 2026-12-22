@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { normalizePhone } from '@/lib/business';
 import { REST_COOKIE, REST_COOKIE_MAX_AGE, checkPassword, countTry, createRestToken, getRestSession, hashPassword, restAuthConfigured, tooManyTries } from '@/lib/restaurantAuth';
+import { clearSessionSlot, setSessionSlot } from '@/lib/sessionCookie';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -10,10 +11,8 @@ export const dynamic = 'force-dynamic';
 const clean = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const ipOf = (req: NextRequest) => (req.headers.get('x-forwarded-for') || 'local').split(',')[0].trim();
 
-function withCookie(res: NextResponse, accountId: string) {
-  res.cookies.set(REST_COOKIE, createRestToken(accountId), {
-    httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: REST_COOKIE_MAX_AGE,
-  });
+function withCookie(req: NextRequest, res: NextResponse, accountId: string) {
+  setSessionSlot(req, res, 'r', createRestToken(accountId), REST_COOKIE, REST_COOKIE_MAX_AGE, 'lax');
   return res;
 }
 
@@ -32,7 +31,7 @@ export async function POST(req: NextRequest) {
 
   if (b.action === 'logout') {
     const res = NextResponse.json({ ok: true });
-    res.cookies.set(REST_COOKIE, '', { httpOnly: true, path: '/', maxAge: 0 });
+    clearSessionSlot(req, res, 'r', REST_COOKIE);
     return res;
   }
 
@@ -61,7 +60,7 @@ export async function POST(req: NextRequest) {
       status: 'DRAFT', ownerId: accountId, ownerName, createdAtMs: now, photoStates: {},
     });
     try { await batch.commit(); } catch { return bad('Ese número ya tiene una cuenta. Toca "Ya tengo cuenta" para entrar.'); }
-    return withCookie(NextResponse.json({ ok: true }), accountId);
+    return withCookie(req, NextResponse.json({ ok: true }), accountId);
   }
 
   if (b.action === 'login') {
@@ -71,7 +70,7 @@ export async function POST(req: NextRequest) {
       countTry(ip);
       return bad('Número o contraseña incorrectos.', 401);
     }
-    return withCookie(NextResponse.json({ ok: true }), accountId);
+    return withCookie(req, NextResponse.json({ ok: true }), accountId);
   }
 
   return bad('Acción inválida.');
