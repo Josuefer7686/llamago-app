@@ -1,5 +1,15 @@
 {
   "crons": [
     { "path": "/api/cron/cleanup", "schedule": "0 9 * * *" }
+  ],
+  "redirects": [
+    { "source": "/", "destination": "https://llamago-bo.web.app/", "permanent": false },
+    { "source": "/admin", "destination": "https://llamago-bo.web.app/admin", "permanent": false },
+    { "source": "/admin/:path*", "destination": "https://llamago-bo.web.app/admin/:path*", "permanent": false },
+    { "source": "/restaurante", "destination": "https://llamago-bo.web.app/restaurante", "permanent": false },
+    { "source": "/restaurantes", "destination": "https://llamago-bo.web.app/restaurante", "permanent": false },
+    { "source": "/descargar-apk", "destination": "https://llamago-bo.web.app/descargar-apk", "permanent": false },
+    { "source": "/privacidad", "destination": "https://llamago-bo.web.app/privacidad", "permanent": false },
+    { "source": "/eliminar-cuenta", "destination": "https://llamago-bo.web.app/eliminar-cuenta", "permanent": false }
   ]
 }
