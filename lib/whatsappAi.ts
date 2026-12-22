@@ -9,8 +9,8 @@ interface ServiceAccount {
   private_key: string;
 }
 
-const DEFAULT_MODEL = process.env.VERTEX_MODEL || 'gemini-2.5-flash-lite';
-const DEFAULT_LOCATION = process.env.VERTEX_LOCATION || 'us-central1';
+const DEFAULT_MODEL = process.env.VERTEX_MODEL || 'gemini-3-flash-preview';
+const DEFAULT_LOCATION = process.env.VERTEX_LOCATION || 'global';
 
 let cachedToken: { token: string; expMs: number } | null = null;
 let cachedSystemExtra: { text: string; at: number } | null = null;
@@ -181,8 +181,12 @@ export async function generateWhatsAppReply(params: {
   if (!sa) throw new Error('Falta FIREBASE_SERVICE_ACCOUNT_B64 para Vertex AI');
 
   const accessToken = await getAccessToken(sa);
+  const host =
+    DEFAULT_LOCATION === 'global'
+      ? 'aiplatform.googleapis.com'
+      : `${DEFAULT_LOCATION}-aiplatform.googleapis.com`;
   const url =
-    `https://${DEFAULT_LOCATION}-aiplatform.googleapis.com/v1/projects/${sa.project_id}` +
+    `https://${host}/v1/projects/${sa.project_id}` +
     `/locations/${DEFAULT_LOCATION}/publishers/google/models/${DEFAULT_MODEL}:generateContent`;
 
   const contents = [
