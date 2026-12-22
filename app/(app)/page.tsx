@@ -22,6 +22,15 @@ export default function App() {
   // Link de invitación de un conductor (?ref=...): se guarda para cuando el pasajero se registre
   useEffect(() => { captureRefFromUrl(); }, []);
 
+  // Respaldo en cliente: si el CDN o el proxy no redirigen en el servidor, los navegadores Android
+  // van directo a /descargar-apk (iOS y escritorio siguen en la PWA).
+  useEffect(() => {
+    const ua = (navigator.userAgent || '').toLowerCase();
+    if (ua.includes('android') && !ua.startsWith('dart/')) {
+      window.location.replace('/descargar-apk');
+    }
+  }, []);
+
   useEffect(() => {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').then((registration) => {
