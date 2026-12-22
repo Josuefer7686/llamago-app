@@ -2,6 +2,24 @@
   "firestore": {
     "rules": "firestore.rules"
   },
+  "hosting": {
+    "site": "llamago-bo",
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "run": {
+          "serviceId": "llamago",
+          "region": "us-central1"
+        }
+      }
+    ]
+  },
   "emulators": {
     "firestore": { "port": 8080 },
     "ui": { "enabled": false }
