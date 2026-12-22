@@ -13,6 +13,7 @@ import { haptics } from '@/utils/haptics';
 import { openRewards } from '@/components/rewards/rewardsStore';
 import { audio } from '@/utils/audio';
 import { calculateBearing, calculateDistanceMeters } from '@/utils/geo';
+import { GpsSpeedometer } from '@/lib/gpsSpeed';
 
 import { apiService, realtimeSyncBus, DRIVER_HEARTBEAT_MS } from '@/services/apiService';
 import { DriverWalletTutorialModal } from '@/components/modals/DriverWalletTutorialModal';
@@ -72,6 +73,10 @@ export const DriverHome = () => {
   const [requestNotice, setRequestNotice] = useState<string | null>(null);
 
   const lastLocationRef = useRef<LocationPoint | null>(currentLocation);
+  const speedometerRef = useRef(new GpsSpeedometer());
+  const lastUploadOkRef = useRef<number>(0);
+  const [liveSpeedKmh, setLiveSpeedKmh] = useState(0);
+  const [networkSlow, setNetworkSlow] = useState(false);
   const isAcceptingRef = useRef(false);
   const driverStateRef = useRef(driverState);
   const activeTripRef = useRef(activeTrip);
@@ -389,8 +394,22 @@ export const DriverHome = () => {
 
         lastLocationRef.current = newCoords;
         setCurrentLocation(newCoords);
-        const speedKmh = pos.coords.speed ? Math.round(pos.coords.speed * 3.6) : 0;
-        apiService.updateDriverLocation(driverId, newCoords, heading, speedKmh);
+        const speedKmh = speedometerRef.current.update({
+          lat: newCoords.lat,
+          lng: newCoords.lng,
+          speedMps: pos.coords.speed,
+          accuracyMeters: pos.coords.accuracy,
+          timestampMs: pos.timestamp,
+        });
+        setLiveSpeedKmh(speedKmh);
+        void apiService.updateDriverLocation(driverId, newCoords, heading, Math.round(speedKmh)).then((ok) => {
+          if (ok) {
+            lastUploadOkRef.current = Date.now();
+            setNetworkSlow(false);
+          } else if (lastUploadOkRef.current > 0 && Date.now() - lastUploadOkRef.current > 25_000) {
+            setNetworkSlow(true);
+          }
+        });
       },
       (err) => console.warn('Driver geolocation watch error:', err),
       { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 }
@@ -416,7 +435,12 @@ export const DriverHome = () => {
       }
     };
     beat();
-    const t = setInterval(beat, DRIVER_HEARTBEAT_MS);
+    const t = setInterval(() => {
+      beat();
+      if (lastUploadOkRef.current > 0) {
+        setNetworkSlow(Date.now() - lastUploadOkRef.current > 25_000);
+      }
+    }, DRIVER_HEARTBEAT_MS);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearInterval(t);
@@ -940,6 +964,13 @@ export const DriverHome = () => {
           <div role="status" className="pointer-events-none inline-flex items-center gap-2 rounded-2xl border border-blue-400/40 bg-surface/90 px-3 py-1.5 text-xs font-bold shadow-lg backdrop-blur-md">
             <span className="h-2.5 w-2.5 rounded-full bg-blue-500" aria-hidden />
             {passengersOnline.count === 0 ? 'Ningún pasajero en línea ahora' : passengersOnline.count === 1 ? '1 pasajero en línea' : `${passengersOnline.count} pasajeros en línea`}
+          </div>
+        )}
+        {isOnline && (driverState === 'GOING_TO_PASSENGER' || driverState === 'TRIP_STARTED' || hasHomeJobCard || liveSpeedKmh >= 2.5 || networkSlow) && (
+          <div className={`pointer-events-none inline-flex items-center gap-1.5 rounded-2xl border bg-surface/90 px-2.5 py-1 text-[11px] font-bold backdrop-blur-md ${networkSlow ? 'border-gold-primary/45 text-gold-light' : 'border-white/10 text-white'}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${networkSlow ? 'bg-gold-primary' : 'bg-emerald-400'}`} aria-hidden />
+            <span className="tabular-nums">{liveSpeedKmh >= 2.5 ? `${Math.round(liveSpeedKmh)} km/h` : '0 km/h'}</span>
+            {networkSlow && <span className="text-[10px] font-semibold text-gold-light">· Internet lento (GPS local)</span>}
           </div>
         )}
         {(surge.raining || surge.night) && (

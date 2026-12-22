@@ -857,7 +857,7 @@ export const apiService = {
     location: LocationPoint,
     heading: number = 0,
     speed: number = 0
-  ) {
+  ): Promise<boolean> {
     // 1. Broadcast immediately to RealtimeSyncBus for 0ms multi-tab/local reflection
     realtimeSyncBus.updateDriverLocation(driverId, location, heading, speed);
 
@@ -872,8 +872,12 @@ export const apiService = {
           clientVer: 999,
           lastActive: serverTimestamp(),
         }, { merge: true });
-      } catch (err) {}
+        return true;
+      } catch {
+        return false;
+      }
     }
+    return true;
   },
 
   /**
@@ -915,6 +919,8 @@ export const apiService = {
               return lastMs > 0 && nowMs - lastMs <= DRIVER_PRESENCE_TTL_MS;
             }).map((docSnap) => {
               const data = docSnap.data();
+              const lastRaw = data.lastActive;
+              const lastMs = typeof lastRaw?.toMillis === 'function' ? lastRaw.toMillis() : (Number(data.connectedAtMs) || 0);
               return {
                 id: docSnap.id,
                 name: data.name || 'Conductor',
@@ -929,6 +935,7 @@ export const apiService = {
                 currentLocation: data.currentLocation || { lat: -11.0061, lng: -66.0747 },
                 heading: data.heading || 0,
                 speed: data.speed || 0,
+                lastActiveMs: lastMs,
               } as DriverData;
             });
 

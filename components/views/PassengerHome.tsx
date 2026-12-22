@@ -28,6 +28,7 @@ import { surgeAmount } from '@/lib/surge';
 import { type TierId, estMinutes, fmtBs, getFares, maxPickupFee, meterRule, meterTariff, rideFare, tripKm } from '@/lib/fares';
 import { useFares } from '@/hooks/useFares';
 import { useRegion } from '@/hooks/useRegion';
+import { evaluateDriverSignal } from '@/lib/gpsSpeed';
 import { regionAt } from '@/lib/regions';
 import { TaxiMeter } from '@/components/shared/TaxiMeter';
 import { fmtKm, distanceKm } from '@/lib/delivery';
@@ -71,6 +72,28 @@ export const PassengerHome = () => {
   } = useAppStore();
 
   const { locationError, requestLocation } = useAutoLocation();
+  const [signalNowMs, setSignalNowMs] = useState(() => Date.now());
+  const trackedDriverId = assignedDriver?.id || activeTrip?.driver?.id || selectedDriverId;
+  const liveDriverSignalPin = trackedDriverId
+    ? onlineDrivers.find((d) => d.id === trackedDriverId) ?? null
+    : null;
+  useEffect(() => {
+    const active = passengerState === 'DRIVER_FOUND' || passengerState === 'TRIP_STARTED' || Boolean(selectedDriverId);
+    if (!active) return;
+    const t = setInterval(() => setSignalNowMs(Date.now()), 2000);
+    return () => clearInterval(t);
+  }, [passengerState, selectedDriverId]);
+  const liveSignalInfo = liveDriverSignalPin
+    ? evaluateDriverSignal(liveDriverSignalPin.lastActiveMs, signalNowMs, liveDriverSignalPin.speed || 0)
+    : null;
+  const signalToneClass = (level: 'live' | 'slow' | 'stale') =>
+    level === 'live'
+      ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-400'
+      : level === 'slow'
+      ? 'bg-gold-primary/12 border-gold-primary/35 text-gold-light'
+      : 'bg-rose-500/12 border-rose-500/35 text-rose-300';
+  const signalDotClass = (level: 'live' | 'slow' | 'stale') =>
+    level === 'live' ? 'bg-emerald-400' : level === 'slow' ? 'bg-gold-primary' : 'bg-rose-400';
 
   const [rideOffers, setRideOffers] = useState<Record<string, {driverId: string; name: string; total: number; createdAtMs: number}>>({});
   const [offerBusy, setOfferBusy] = useState(false);
@@ -1045,6 +1068,13 @@ export const PassengerHome = () => {
                 </>
               )}
 
+              {liveSignalInfo && (
+                <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-bold tabular-nums ${signalToneClass(liveSignalInfo.level)}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${signalDotClass(liveSignalInfo.level)}`} />
+                  <span>{liveSignalInfo.label}</span>
+                </div>
+              )}
+
               {/* Driver En Route Status Notice */}
               <div className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs ${
                 activeTrip?.serviceType === 'REMOLCADA'
@@ -1111,6 +1141,13 @@ export const PassengerHome = () => {
                   {activeTrip?.serviceType === 'REMOLCADA' ? 'Hacia destino o taller' : 'En camino al destino'}
                 </span>
               </div>
+
+              {liveSignalInfo && (
+                <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-bold tabular-nums ${signalToneClass(liveSignalInfo.level)}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${signalDotClass(liveSignalInfo.level)}`} />
+                  <span>{liveSignalInfo.label}</span>
+                </div>
+              )}
 
               {activeTrip?.meter && <TaxiMeter meter={activeTrip.meter} km={activeTrip.meterKm || 0} role="PASSENGER" running extra={(Number((activeTrip as any).pickupFee) || 0) + (Number((activeTrip as any).cancelDebtAmount) || 0)} />}
 
@@ -1443,11 +1480,16 @@ export const PassengerHome = () => {
                 </div>
               </div>
 
-              {/* STATUS INDICATOR (CONECTADO EN TIEMPO REAL - SIN BOTONES INNECESARIOS) */}
-              <div className="py-2.5 px-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center gap-2 text-xs font-bold text-emerald-400">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Conductor en línea en tiempo real</span>
-              </div>
+              {/* STATUS INDICATOR (SEÑAL Y VELOCIDAD REAL EN VIVO) */}
+              {(() => {
+                const info = evaluateDriverSignal(selectedDriver.lastActiveMs, signalNowMs, selectedDriver.speed || 0);
+                return (
+                  <div className={`py-2 px-3 rounded-2xl border flex items-center justify-center gap-2 text-xs font-bold tabular-nums ${signalToneClass(info.level)}`}>
+                    <span className={`w-2 h-2 rounded-full ${signalDotClass(info.level)} ${info.level === 'live' ? 'animate-pulse' : ''}`} />
+                    <span>{info.label}</span>
+                  </div>
+                );
+              })()}
 
             </div>
           </motion.div>

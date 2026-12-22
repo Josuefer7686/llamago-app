@@ -38,6 +38,7 @@ export interface DriverData {
   currentLocation: { lat: number; lng: number };
   heading?: number; // Angulo de dirección en grados (0 - 360) hacia donde apunta el vehículo
   speed?: number; // Velocidad estimada en km/h
+  lastActiveMs?: number; // Última señal confirmada en el servidor (ms UTC)
 }
 
 export interface TripHistoryItem {
