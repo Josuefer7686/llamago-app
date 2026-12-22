@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, Eraser, Flame, LayoutDashboard, LogOut, MapPin, Bug, Radio, Store, Tag, Trophy, UserX, UtensilsCrossed } from 'lucide-react';
+import { BellRing, Eraser, Flame, LayoutDashboard, LogOut, MapPin, Bug, Radio, ShieldCheck, Store, Tag, Trophy, UserX, UtensilsCrossed } from 'lucide-react';
 import { ADMIN_COLLECTIONS, GROUP_LABELS, type CollectionGroupId, findCollection } from '@/lib/adminCollections';
 import { AdminLogin } from './AdminLogin';
 import { CollectionView } from './CollectionView';
@@ -16,6 +16,7 @@ import { UnfinishedDrivers } from './UnfinishedDrivers';
 import { MessagesCenter } from './MessagesCenter';
 import { LiveMapView } from './LiveMapView';
 import { ErrorsView } from './ErrorsView';
+import { PlayReadinessView } from './PlayReadinessView';
 import type { Names } from './ui';
 
 type Session = 'checking' | 'out' | 'in';
@@ -63,7 +64,7 @@ export function AdminApp() {
   useEffect(() => {
     const read = () => {
       const h = window.location.hash.replace('#', '');
-      setView(h && (h === 'delivery' || h === 'places' || h === 'demand' || h === 'rewards' || h === 'fares' || h === 'unfinished' || h === 'messages' || h === 'livemap' || h === 'errors' || h === 'requests' || findCollection(h)) ? h : 'overview');
+      setView(h && (h === 'playtest' || h === 'delivery' || h === 'places' || h === 'demand' || h === 'rewards' || h === 'fares' || h === 'unfinished' || h === 'messages' || h === 'livemap' || h === 'errors' || h === 'requests' || findCollection(h)) ? h : 'overview');
     };
     read();
     window.addEventListener('hashchange', read);
@@ -143,7 +144,7 @@ export function AdminApp() {
     return <AdminLogin configured={configured} onSuccess={() => setSession('in')} />;
   }
 
-  const current = view === 'overview' || view === 'delivery' || view === 'places' || view === 'demand' || view === 'rewards' || view === 'fares' || view === 'unfinished' || view === 'messages' || view === 'errors' || view === 'livemap' || view === 'requests' ? null : findCollection(view) ?? null;
+  const current = view === 'overview' || view === 'playtest' || view === 'delivery' || view === 'places' || view === 'demand' || view === 'rewards' || view === 'fares' || view === 'unfinished' || view === 'messages' || view === 'errors' || view === 'livemap' || view === 'requests' ? null : findCollection(view) ?? null;
   const groups = (Object.keys(GROUP_LABELS) as CollectionGroupId[]).map((g) => ({
     id: g,
     items: ADMIN_COLLECTIONS.filter((c) => c.group === g),
@@ -210,7 +211,7 @@ export function AdminApp() {
 
       {/* Navegación en teléfono: tira horizontal */}
       <nav aria-label="Secciones" className="no-scrollbar flex gap-2 overflow-x-auto border-b border-white/10 px-4 py-2.5 md:hidden">
-        {[{ id: 'overview', label: 'Resumen' }, { id: 'delivery', label: 'Restaurantes, tiendas y menú' }, { id: 'requests', label: 'Negocios nuevos' }, { id: 'places', label: 'Lugares' }, { id: 'demand', label: 'Demanda' }, { id: 'rewards', label: 'Recompensas' }, { id: 'fares', label: 'Tarifas' }, { id: 'livemap', label: 'Mapa en vivo' }, { id: 'errors', label: 'Errores de la app' }, { id: 'messages', label: 'Mensajes y pedidos' }, { id: 'unfinished', label: 'Sin terminar verificación' }, ...ADMIN_COLLECTIONS].map((c) => (
+        {[{ id: 'overview', label: 'Resumen' }, { id: 'playtest', label: 'Prueba Play Store' }, { id: 'delivery', label: 'Restaurantes, tiendas y menú' }, { id: 'requests', label: 'Negocios nuevos' }, { id: 'places', label: 'Lugares' }, { id: 'demand', label: 'Demanda' }, { id: 'rewards', label: 'Recompensas' }, { id: 'fares', label: 'Tarifas' }, { id: 'livemap', label: 'Mapa en vivo' }, { id: 'errors', label: 'Errores de la app' }, { id: 'messages', label: 'Mensajes y pedidos' }, { id: 'unfinished', label: 'Sin terminar verificación' }, ...ADMIN_COLLECTIONS].map((c) => (
           <button
             key={c.id}
             onClick={() => go(c.id)}
@@ -225,6 +226,10 @@ export function AdminApp() {
       <div className="flex min-h-0 flex-1">
         <nav aria-label="Secciones" className="hidden w-64 shrink-0 overflow-y-auto border-r border-white/10 px-3 py-5 md:block">
           {navBtn('overview', 'Resumen', undefined, true)}
+          <button onClick={() => go('playtest')} aria-current={view === 'playtest' ? 'page' : undefined}
+            className={`mt-1 flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-[15px] transition-colors ${view === 'playtest' ? 'bg-gold-primary/15 font-bold text-gold-light' : 'text-white/80 hover:bg-white/[0.05]'}`}>
+            <ShieldCheck className="h-4 w-4" aria-hidden /> Prueba Play Store
+          </button>
           <button onClick={() => go('rewards')} aria-current={view === 'rewards' ? 'page' : undefined}
             className={`mt-1 flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-[15px] transition-colors ${view === 'rewards' ? 'bg-gold-primary/15 font-bold text-gold-light' : 'text-white/80 hover:bg-white/[0.05]'}`}>
             <Trophy className="h-4 w-4" aria-hidden /> Recompensas
@@ -282,7 +287,9 @@ export function AdminApp() {
         </nav>
 
         <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8">
-          {view === 'delivery' ? (
+          {view === 'playtest' ? (
+            <PlayReadinessView onUnauthorized={loggedOut} />
+          ) : view === 'delivery' ? (
             <DeliveryManager onUnauthorized={loggedOut} />
           ) : view === 'requests' ? (
             <RestaurantRequests onUnauthorized={loggedOut} />

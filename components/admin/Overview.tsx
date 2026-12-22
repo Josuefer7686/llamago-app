@@ -60,7 +60,7 @@ export function Overview({ names, onOpen, onUnauthorized }: { names: Names; onOp
 
       <LiveBalance onUnauthorized={onUnauthorized} />
 
-      <PlayAccessCard onUnauthorized={onUnauthorized} />
+      <PlayAccessCard onUnauthorized={onUnauthorized} onOpenReport={() => onOpen('playtest')} />
 
       <AppVersionsCard onUnauthorized={onUnauthorized} />
 
