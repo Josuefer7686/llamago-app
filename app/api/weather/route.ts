@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 export async function GET() {
   try {
     return NextResponse.json(await readWeatherMode(), {
-      headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=180' },
+      headers: { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=30' },
     });
   } catch {
     return NextResponse.json({ mode: 'auto', untilMs: null, christmasMode: true });

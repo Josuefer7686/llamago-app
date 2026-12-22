@@ -845,6 +845,11 @@ export const PassengerHome = () => {
                     <span className="block text-xs text-text-secondary">
                       {urbanServiceType === 'REMOLCADA' ? 'Auxilio mecánico' : estKm != null ? `Viaje de ${fmtKm(estKm)}${getFares().mode === 'MIN' ? ` · ~${Math.max(1, Math.round(estMinutes(estKm)))} min` : ''} · no cambia` : 'Precio del servicio'}
                     </span>
+                    {surgeExtra > 0 && (surge.raining || surge.night) && (
+                      <span className="mt-0.5 block text-[11px] font-semibold text-sky-300">
+                        Incluye Bs {surgeExtra} por {surge.raining && surge.night ? 'lluvia y noche' : surge.raining ? 'lluvia' : 'noche'}
+                      </span>
+                    )}
                   </span>
                   <span className="shrink-0 font-display text-2xl font-extrabold tabular-nums text-gold-primary">Bs {currentOfferFare}</span>
                 </div>

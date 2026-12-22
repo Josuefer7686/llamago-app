@@ -18,8 +18,8 @@ export interface SurgeInfo {
 export const surgeAmount = (service: string, s: SurgeInfo) =>
   (SURGE_BS[service] ?? 0) * (Number(s.raining) + Number(s.night));
 
-/** Códigos de clima (WMO) que son lluvia, llovizna, chubascos o tormenta. */
-export const isRainCode = (c: number) => (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+/** Códigos de clima (WMO) de lluvia real moderada/fuerte, chubascos fuertes o tormenta (ignora llovizna ligera 51–57 y 80). */
+export const isRainCode = (c: number) => (c >= 61 && c <= 67) || (c >= 81 && c <= 82) || c >= 95;
 
 /** Lluvia decidida a mano desde /admin: 'auto' usa el clima; 'rain'/'dry' la fuerzan por unas horas. */
 export type WeatherMode = 'auto' | 'rain' | 'dry';
@@ -28,4 +28,4 @@ export const WEATHER_DOC = 'system_config/weather';
 export const rainUrl = (lat: number, lng: number) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=precipitation,weather_code`;
 export const RAIN_URL = rainUrl(-11.0, -66.06);
 export const rainFromWeather = (c: { precipitation?: number; weather_code?: number } | undefined) =>
-  !!c && (Number(c.precipitation) > 0.1 || isRainCode(Number(c.weather_code)));
+  !!c && (Number(c.precipitation) >= 1.0 || isRainCode(Number(c.weather_code)));
