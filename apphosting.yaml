@@ -1,0 +1,81 @@
+# Configuración de Firebase App Hosting (Cloud Run + Next.js standalone)
+# Las llaves privadas viven en Google Cloud Secret Manager (NUNCA en este archivo).
+runConfig:
+  cpu: 1
+  memoryMiB: 512
+  minInstances: 0
+  maxInstances: 10
+  concurrency: 80
+
+env:
+  # Config pública de Firebase (cliente)
+  - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+    value: AIzaSyBTbiejUxdBISPsnGfD9jSb5KkwPx7PMnE
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+    value: 1:428223400832:web:4cef1924f3596979708f65
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: llamago-bo.firebaseapp.com
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+    value: "428223400832"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: llamago-bo
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+    value: llamago-bo.firebasestorage.app
+    availability:
+      - BUILD
+      - RUNTIME
+
+  # Vertex AI (usa el mismo service account de FIREBASE_SERVICE_ACCOUNT_B64)
+  - variable: VERTEX_LOCATION
+    value: global
+    availability:
+      - RUNTIME
+  - variable: VERTEX_MODEL
+    value: gemini-3-flash-preview
+    availability:
+      - RUNTIME
+
+  # Secretos del servidor (Google Cloud Secret Manager)
+  - variable: FIREBASE_SERVICE_ACCOUNT_B64
+    secret: FIREBASE_SERVICE_ACCOUNT_B64
+    availability:
+      - RUNTIME
+  - variable: TELEGRAM_BOT_TOKEN
+    secret: TELEGRAM_BOT_TOKEN
+    availability:
+      - RUNTIME
+  - variable: TELEGRAM_ADMIN_CHAT_ID
+    secret: TELEGRAM_ADMIN_CHAT_ID
+    availability:
+      - RUNTIME
+  - variable: TELEGRAM_WEBHOOK_SECRET
+    secret: TELEGRAM_WEBHOOK_SECRET
+    availability:
+      - RUNTIME
+  - variable: ADMIN_PANEL_PASSWORD
+    secret: ADMIN_PANEL_PASSWORD
+    availability:
+      - RUNTIME
+  - variable: ADMIN_SESSION_SECRET
+    secret: ADMIN_SESSION_SECRET
+    availability:
+      - RUNTIME
+  - variable: CRON_SECRET
+    secret: CRON_SECRET
+    availability:
+      - RUNTIME
