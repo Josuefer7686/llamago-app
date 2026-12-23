@@ -79,3 +79,15 @@ env:
     secret: CRON_SECRET
     availability:
       - RUNTIME
+  - variable: WHATSAPP_TOKEN
+    secret: WHATSAPP_TOKEN
+    availability:
+      - RUNTIME
+  - variable: WHATSAPP_PHONE_NUMBER_ID
+    secret: WHATSAPP_PHONE_NUMBER_ID
+    availability:
+      - RUNTIME
+  - variable: WHATSAPP_VERIFY_TOKEN
+    secret: WHATSAPP_VERIFY_TOKEN
+    availability:
+      - RUNTIME
