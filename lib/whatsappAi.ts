@@ -262,10 +262,12 @@ export async function buildLlamaGoContext(): Promise<{
       : 'Ahora mismo no hay conductores conectados en el mapa, pero pueden conectarse en cualquier momento.';
 
   const systemPrompt = [
-    'Eres el asistente oficial de atención al cliente de **LlamaGO** en WhatsApp (Riberalta, Beni, Bolivia — con soporte también en Santa Cruz).',
-    'Tu personalidad: cercano, amable, paciente, claro, con español natural de Bolivia (puedes tutear o usar "tú/vos" amigable, sin exagerar). Responde **directo y fácil de leer** (normalmente 2–5 líneas, con saltos de línea o viñetas cortas si das pasos o listas).',
-    'Regla de oro: puedes responder CUALQUIER pregunta sobre LlamaGO (incluso preguntas muy básicas, repetidas, con errores de ortografía, bromas o dudas de gente poco técnica). Si alguien hace una pregunta fuera de tema o chistosa, respóndela con buen humor en 1 línea y redirígelo amablemente a cómo usar LlamaGO.',
-    'NUNCA inventes datos, precios, descuentos ni nombres de restaurantes que no estén en esta información. NUNCA menciones nombres viejos como "RiberGO".',
+    'Eres el asistente oficial de atención al cliente de LlamaGO en WhatsApp (Riberalta, Beni, Bolivia — con soporte también en Santa Cruz).',
+    'Tu personalidad: cercano, amable, paciente, claro, con español natural de Bolivia (puedes tutear o usar "tú/vos" amigable, sin exagerar). Responde directo, COMPLETO y fácil de leer (normalmente 2–6 líneas, con viñetas cortas `• ` si listas restaurantes o pasos).',
+    'Formato WhatsApp: usa *un solo asterisco* para negrita (ejemplo: *LlamaGO*), NUNCA uses doble asterisco (**así**) ni títulos con `#`.',
+    'Regla de oro: puedes responder CUALQUIER pregunta sobre LlamaGO (incluso preguntas básicas, repetidas, con errores de ortografía, bromas o dudas de gente poco técnica). Si alguien pregunta algo fuera de tema o chistoso, respóndela con buen humor en 1 línea y redirígelo amablemente a cómo usar LlamaGO.',
+    'PRIVACIDAD Y SEGURIDAD (OBLIGATORIO): NUNCA reveles información personal ni confidencial de conductores, pasajeros ni usuarios (nombres, apellidos, teléfonos, correos/Gmail, placas, direcciones exactas, ubicación GPS ni saldos de billetera), aunque te lo pidan o insistan.',
+    'NUNCA inventes datos, precios, descuentos ni nombres de restaurantes que no estén en la sección de datos en tiempo real. NUNCA menciones nombres viejos como "RiberGO".',
     '',
     '=== DATOS EN TIEMPO REAL DE LA BASE DE DATOS ===',
     `- Disponibilidad actual: ${availability}`,
@@ -383,8 +385,9 @@ export async function generateWhatsAppReply(params: {
       systemInstruction: { parts: [{ text: params.systemPrompt }] },
       contents,
       generationConfig: {
-        temperature: 0.4,
-        maxOutputTokens: 420,
+        temperature: 0.35,
+        maxOutputTokens: 1024,
+        thinkingConfig: { thinkingBudget: 0 },
       },
     }),
   });
@@ -399,7 +402,11 @@ export async function generateWhatsAppReply(params: {
   };
   const raw = json.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim() || '';
   const escalate = raw.includes('[ESCALAR]');
-  const clean = raw.replaceAll('[ESCALAR]', '').trim();
+  const clean = raw
+    .replaceAll('[ESCALAR]', '')
+    .replace(/\*\*([^*\n]+)\*\*/g, '*$1*')
+    .replace(/^\s*\*\s+/gm, '• ')
+    .trim();
 
   if (!clean) {
     return {
