@@ -89,8 +89,9 @@ async function sendMainMenu(to: string): Promise<boolean> {
           {
             title: '¿En qué te ayudamos?',
             rows: [
-              { id: 'opt_taxi', title: '🚖 Taxi disponible', description: 'Ver conductores y tarifas' },
+              { id: 'opt_taxi', title: '🚖 Taxi disponible', description: 'Conductores en vivo y tarifas' },
               { id: 'opt_delivery', title: '🍔 Restaurantes abiertos', description: 'Qué locales atienden ahora' },
+              { id: 'opt_mandado', title: '🛍️ Hacer un mandado', description: 'Compras y encargos (desde Bs 12)' },
               { id: 'opt_download', title: '📲 Descargar la app', description: 'Android (Play Store) o iPhone' },
               { id: 'opt_driver', title: '🛵 Ser conductor', description: 'Requisitos y cómo empezar' },
               { id: 'opt_restaurant', title: '🏪 Registrar mi negocio', description: 'Link directo, sin descargar app' },
@@ -143,8 +144,16 @@ const RESTAURANT_REGISTER_MSG =
   'Entra directo aquí y completa los datos de tu local:\n' +
   '👉 https://llamago-bo.web.app/restaurante';
 
-const PURE_GREETING_RE = /^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|ola|menu|opciones)[!.?\s]*$/;
+const MENU_RESET_MS = 12 * 60 * 60 * 1000; // Si pasaron >12 h, el primer mensaje vuelve a mostrar el menú (0 tokens)
+const GREETING_RE =
+  /^(hola+|ola+|buenas?|buen\s*dia|buenos\s*dias|buenas\s*tardes|buenas\s*noches|hey+|saludos?|que\s*tal|menu|opciones|inicio|ayuda|info|informacion)(\b|$)/;
 const GMAIL_ONLY_RE = /^[\s,;:]*([a-zA-Z0-9._%+-]+@gmail\.com)[\s.!]*$/i;
+
+const MANDADO_MSG =
+  'Con *Mandados* puedes pedir que un conductor compre o recoja algo por toda la ciudad (farmacia, mercado, llaves, paquetes, etc.). 🛍️\n\n' +
+  '• Base de trabajo: desde *Bs 12* (+ distancia y espera si demora).\n' +
+  '• Se paga la base por QR al conductor y si compra algo te manda el QR del local.\n\n' +
+  'Para pedirlo, elige tu celular:';
 
 const ESCALATE_KEYWORDS =
   /(comprobante|recarga no|no me llego|me cobraron|reclamo|estafa|accidente|sos|ayuda urgente|asesor|persona real|humano)/i;
@@ -177,6 +186,8 @@ export async function POST(req: NextRequest) {
   const now = Date.now();
 
   let history: ChatTurn[] = [];
+  let prevLastUserAtMs = 0;
+  let prevLastMenuAtMs = 0;
   if (chatRef) {
     const snap = await chatRef.get();
     const data = snap.data() || {};
@@ -184,6 +195,8 @@ export async function POST(req: NextRequest) {
     if (data.lastMsgId === msgId) {
       return NextResponse.json({ ok: true, deduped: true });
     }
+    prevLastUserAtMs = Number(data.lastUserAtMs || 0);
+    prevLastMenuAtMs = Number(data.lastMenuAtMs || 0);
     // Si ya se derivó a un asesor humano recientemente, no interrumpir con la IA
     if (Number(data.humanPauseUntilMs || 0) > now) {
       await chatRef.set(
@@ -212,7 +225,11 @@ export async function POST(req: NextRequest) {
           lastUserAtMs: now,
           name: profileName,
           ...(pauseHuman ? { humanPauseUntilMs: now + HUMAN_PAUSE_MS } : {}),
-          history: [...history, { role: 'user', text: label }, { role: 'model', text: botText }].slice(-8),
+          history: [
+            ...history,
+            { role: 'user', text: label, atMs: now },
+            { role: 'model', text: botText, atMs: now },
+          ].slice(-20),
         },
         { merge: true },
       );
@@ -221,6 +238,23 @@ export async function POST(req: NextRequest) {
     if (replyId === 'opt_download') {
       await sendDeviceSelector(from, 'user');
       await saveHistory('[Opción: Descargar la app]', '¿Qué celular usás: Android o iPhone?');
+      return NextResponse.json({ ok: true, interactive: replyId });
+    }
+    if (replyId === 'opt_mandado') {
+      await sendWhatsAppPayload(from, {
+        type: 'interactive',
+        interactive: {
+          type: 'button',
+          body: { text: MANDADO_MSG },
+          action: {
+            buttons: [
+              { type: 'reply', reply: { id: 'dl_android', title: '🤖 Android' } },
+              { type: 'reply', reply: { id: 'dl_iphone', title: '🍎 iPhone' } },
+            ],
+          },
+        },
+      });
+      await saveHistory('[Opción: Hacer un mandado]', MANDADO_MSG);
       return NextResponse.json({ ok: true, interactive: replyId });
     }
     if (replyId === 'opt_driver') {
@@ -257,29 +291,35 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, escalated: true });
     }
     if (replyId === 'opt_taxi') {
-      const { onlineDrivers, driversSummary } = await buildLlamaGoContext();
+      const { onlineDrivers, driversSummary, faresText } = await buildLlamaGoContext();
       const avail =
         onlineDrivers > 0
           ? `¡Sí! Ahora mismo hay *${onlineDrivers} ${onlineDrivers === 1 ? 'conductor conectado' : 'conductores conectados'}*${driversSummary ? ` (${driversSummary})` : ''}.`
           : 'Por el momento no hay conductores conectados en el mapa, pero suelen conectarse durante el día.';
       const txt =
         `${avail}\n\n` +
-        'Los viajes se piden directo en la app:\n' +
-        '• *Android:* descarga desde Google Play (mándanos tu Gmail si aún no te deja).\n' +
-        '• *iPhone:* entra directo a https://llamago-bo.web.app';
-      await sendWhatsAppText(from, txt);
+        `💰 *Tarifas Riberalta:*\n${faresText}\n\n` +
+        'Los viajes se piden directo en la app. ¿Qué celular usás?';
+      await sendWhatsAppPayload(from, {
+        type: 'interactive',
+        interactive: {
+          type: 'button',
+          body: { text: txt },
+          action: {
+            buttons: [
+              { type: 'reply', reply: { id: 'dl_android', title: '🤖 Android' } },
+              { type: 'reply', reply: { id: 'dl_iphone', title: '🍎 iPhone' } },
+            ],
+          },
+        },
+      });
       await saveHistory('[Opción: Taxi disponible]', txt);
       return NextResponse.json({ ok: true, interactive: replyId });
     }
     if (replyId === 'opt_delivery') {
-      const { systemPrompt } = await buildLlamaGoContext();
-      const ai = await generateWhatsAppReply({
-        history,
-        userText: 'Qué restaurantes y tiendas están abiertos ahora mismo y qué venden?',
-        systemPrompt,
-      });
-      await sendWhatsAppText(from, ai.reply);
-      await saveHistory('[Opción: Restaurantes abiertos]', ai.reply);
+      const { restaurantsWaText } = await buildLlamaGoContext();
+      await sendWhatsAppText(from, restaurantsWaText);
+      await saveHistory('[Opción: Restaurantes abiertos]', restaurantsWaText);
       return NextResponse.json({ ok: true, interactive: replyId });
     }
     await sendMainMenu(from);
@@ -310,18 +350,26 @@ export async function POST(req: NextRequest) {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{N}\s?!]/gu, '')
     .trim();
 
-  // Saludo simple → menú interactivo elegante (0 tokens de IA)
-  if (PURE_GREETING_RE.test(normalized)) {
+  // Primer mensaje (o >12 h sin hablar) O cualquier saludo ("hola", "hola bro", "buenas", etc.) → SIEMPRE menú interactivo (0 tokens de IA)
+  const isNewSession = !prevLastUserAtMs || now - prevLastUserAtMs > MENU_RESET_MS || !prevLastMenuAtMs;
+  const isGreeting = normalized.length <= 40 && GREETING_RE.test(normalized) && !normalized.includes('?');
+  if ((isNewSession && !GMAIL_ONLY_RE.test(userText) && !ESCALATE_KEYWORDS.test(userText)) || isGreeting) {
     await sendMainMenu(from);
     if (chatRef) {
       await chatRef.set(
         {
           lastMsgId: msgId,
           lastUserAtMs: now,
+          lastMenuAtMs: now,
           name: profileName,
-          history: [...history, { role: 'user', text: userText }, { role: 'model', text: '[Menú principal enviado]' }].slice(-8),
+          history: [
+            ...history,
+            { role: 'user', text: userText, atMs: now },
+            { role: 'model', text: '[Menú principal interactivo enviado]', atMs: now },
+          ].slice(-20),
         },
         { merge: true },
       );

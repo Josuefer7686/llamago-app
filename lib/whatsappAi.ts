@@ -24,6 +24,7 @@ let cachedCatalog: {
   faresText: string;
   santaCruzText: string;
   restaurantsText: string;
+  restaurantsWaText: string;
   at: number;
 } | null = null;
 
@@ -123,6 +124,8 @@ function formatDriversBreakdown(byType: Record<string, number>): string {
 export async function buildLlamaGoContext(): Promise<{
   onlineDrivers: number;
   driversSummary: string;
+  faresText: string;
+  restaurantsWaText: string;
   systemPrompt: string;
 }> {
   const now = Date.now();
@@ -134,6 +137,7 @@ export async function buildLlamaGoContext(): Promise<{
     `Motocar: Bs ${DEFAULT_FARES.tariffs.MOTOCAR.start} + Bs ${DEFAULT_FARES.tariffs.MOTOCAR.perKm}/km (mínimo Bs ${DEFAULT_FARES.tariffs.MOTOCAR.min}).`;
   let santaCruzText = 'En Santa Cruz se cobra por minutos: Mototaxi Bs 4 + 0,50/min (mín Bs 6); Auto Bs 5 + 0,65/min (mín Bs 8).';
   let restaurantsText = 'Consulta los restaurantes y tiendas abiertos en tiempo real dentro de la pestaña Delivery en la app.';
+  let restaurantsWaText = 'Por ahora puedes ver todos los restaurantes y tiendas abiertos directo en la pestaña *Delivery* de la app.';
 
   try {
     const db = getAdminDb();
@@ -180,6 +184,7 @@ export async function buildLlamaGoContext(): Promise<{
         faresText = cachedCatalog.faresText;
         santaCruzText = cachedCatalog.santaCruzText;
         restaurantsText = cachedCatalog.restaurantsText;
+        restaurantsWaText = cachedCatalog.restaurantsWaText;
       } else {
         const [faresDoc, scDoc, restSnap, menuSnap] = await Promise.all([
           db.collection('system_config').doc('fares').get(),
@@ -221,6 +226,7 @@ export async function buildLlamaGoContext(): Promise<{
         });
 
         const openList: string[] = [];
+        const openWaLines: string[] = [];
         const closedList: string[] = [];
         restSnap.forEach((rDoc) => {
           const r = rDoc.data();
@@ -235,6 +241,7 @@ export async function buildLlamaGoContext(): Promise<{
           const hLabel = hours ? ` (${hours})` : '';
           if (isOpen) {
             openList.push(`${name} [${kindLabel} · ${cat}]${hLabel}${sample}`);
+            openWaLines.push(`• *${name}* (${cat})${items.length ? `: ${items.slice(0, 2).join(', ')}` : ''}`);
           } else {
             closedList.push(`${name}${hLabel}`);
           }
@@ -247,7 +254,10 @@ export async function buildLlamaGoContext(): Promise<{
           ? ` CERRADOS POR HORARIO (${closedList.length}): ${closedList.slice(0, 10).join(', ')}.`
           : '';
         restaurantsText = openPart + closedPart;
-        cachedCatalog = { faresText, santaCruzText, restaurantsText, at: now };
+        restaurantsWaText = openWaLines.length
+          ? `Estos locales están *abiertos ahora* en Riberalta:\n\n${openWaLines.slice(0, 10).join('\n')}\n\nPara pedir, entra a la pestaña *Delivery* dentro de la app (100% prepago por QR).`
+          : 'Por ahora no hay restaurantes ni tiendas abiertos según horario, pero apenas abran te aparecen en la pestaña *Delivery* de la app.';
+        cachedCatalog = { faresText, santaCruzText, restaurantsText, restaurantsWaText, at: now };
       }
     }
   } catch {
@@ -344,7 +354,7 @@ export async function buildLlamaGoContext(): Promise<{
     .filter(Boolean)
     .join('\n');
 
-  return { onlineDrivers, driversSummary: breakdown, systemPrompt };
+  return { onlineDrivers, driversSummary: breakdown, faresText, restaurantsWaText, systemPrompt };
 }
 
 export interface ChatTurn {
