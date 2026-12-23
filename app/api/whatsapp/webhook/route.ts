@@ -78,7 +78,7 @@ async function sendMainMenu(to: string): Promise<boolean> {
     type: 'interactive',
     interactive: {
       type: 'list',
-      header: { type: 'text', text: 'LlamaGO · Riberalta' },
+      header: { type: 'text', text: 'LlamaGO · Bolivia' },
       body: {
         text: '¡Hola! 👋 Soy el asistente de *LlamaGO*.\nElige una opción abajo o escríbeme tu pregunta directo:',
       },
