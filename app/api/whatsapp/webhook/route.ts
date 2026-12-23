@@ -2,7 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { notifyAdmin } from '@/lib/safety';
-import { buildLlamaGoContext, generateWhatsAppReply, type ChatTurn } from '@/lib/whatsappAi';
+import {
+  buildLlamaGoContext,
+  generateWhatsAppReply,
+  recordAiUsage,
+  recordZeroTokenReply,
+  type ChatTurn,
+} from '@/lib/whatsappAi';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -218,6 +224,7 @@ export async function POST(req: NextRequest) {
       msg.interactive?.list_reply?.id || msg.interactive?.button_reply?.id || '',
     );
     const saveHistory = async (label: string, botText: string, pauseHuman = false) => {
+      void recordZeroTokenReply();
       if (!chatRef) return;
       await chatRef.set(
         {
@@ -358,6 +365,7 @@ export async function POST(req: NextRequest) {
   const isGreeting = normalized.length <= 40 && GREETING_RE.test(normalized) && !normalized.includes('?');
   if ((isNewSession && !GMAIL_ONLY_RE.test(userText) && !ESCALATE_KEYWORDS.test(userText)) || isGreeting) {
     await sendMainMenu(from);
+    void recordZeroTokenReply();
     if (chatRef) {
       await chatRef.set(
         {
@@ -432,6 +440,7 @@ export async function POST(req: NextRequest) {
     const ai = await generateWhatsAppReply({ history, userText, systemPrompt });
     const reply = ai.reply;
     const escalate = ai.escalate;
+    void recordAiUsage({ phone: from, usage: ai.usage, userText });
 
     await sendWhatsAppText(from, reply);
     if (escalate) {

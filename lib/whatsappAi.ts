@@ -1,8 +1,91 @@
 import 'server-only';
 import crypto from 'node:crypto';
+import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { DEFAULT_FARES, mergeFares } from '@/lib/fares';
 import { isBusinessOpenNow } from '@/lib/businessHours';
+
+// Tarifa estimada oficial Vertex AI Gemini 3 Flash Preview (USD por 1M de tokens)
+export const GEMINI_INPUT_USD_PER_M = 0.5;
+export const GEMINI_OUTPUT_USD_PER_M = 3.0;
+export const WHATSAPP_AI_MODEL = process.env.VERTEX_MODEL || 'gemini-3-flash-preview';
+
+export function boliviaDayKey(nowMs = Date.now()): string {
+  // UTC-4 (Bolivia)
+  const d = new Date(nowMs - 4 * 60 * 60 * 1000);
+  return d.toISOString().slice(0, 10);
+}
+
+export function estimateVertexCostUsd(inputTokens: number, outputTokens: number): number {
+  return (inputTokens / 1_000_000) * GEMINI_INPUT_USD_PER_M + (outputTokens / 1_000_000) * GEMINI_OUTPUT_USD_PER_M;
+}
+
+export interface AiUsageInfo {
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  costUsd: number;
+}
+
+export async function recordAiUsage(params: {
+  phone: string;
+  usage: AiUsageInfo;
+  userText: string;
+}): Promise<void> {
+  try {
+    const db = getAdminDb();
+    if (!db) return;
+    const now = Date.now();
+    const dayKey = boliviaDayKey(now);
+    const inc = {
+      requests: FieldValue.increment(1),
+      inputTokens: FieldValue.increment(params.usage.inputTokens),
+      outputTokens: FieldValue.increment(params.usage.outputTokens),
+      totalTokens: FieldValue.increment(params.usage.totalTokens),
+      costUsd: FieldValue.increment(params.usage.costUsd),
+      model: params.usage.model,
+      updatedAtMs: now,
+    };
+    const totalRef = db.collection('system_config').doc('whatsapp_ai_usage');
+    const dayRef = totalRef.collection('daily').doc(dayKey);
+    const logRef = totalRef.collection('logs').doc();
+    await Promise.all([
+      totalRef.set(inc, { merge: true }),
+      dayRef.set({ ...inc, day: dayKey }, { merge: true }),
+      logRef.set({
+        atMs: now,
+        day: dayKey,
+        phone: params.phone,
+        model: params.usage.model,
+        inputTokens: params.usage.inputTokens,
+        outputTokens: params.usage.outputTokens,
+        totalTokens: params.usage.totalTokens,
+        costUsd: params.usage.costUsd,
+        preview: params.userText.slice(0, 80),
+      }),
+    ]);
+  } catch {
+    // Nunca romper el envío de WhatsApp por métricas
+  }
+}
+
+export async function recordZeroTokenReply(): Promise<void> {
+  try {
+    const db = getAdminDb();
+    if (!db) return;
+    const now = Date.now();
+    const dayKey = boliviaDayKey(now);
+    const inc = { zeroTokenReplies: FieldValue.increment(1), updatedAtMs: now };
+    const totalRef = db.collection('system_config').doc('whatsapp_ai_usage');
+    await Promise.all([
+      totalRef.set(inc, { merge: true }),
+      totalRef.collection('daily').doc(dayKey).set({ ...inc, day: dayKey }, { merge: true }),
+    ]);
+  } catch {
+    // silencioso
+  }
+}
 
 interface ServiceAccount {
   project_id: string;
@@ -366,7 +449,7 @@ export async function generateWhatsAppReply(params: {
   history: ChatTurn[];
   userText: string;
   systemPrompt: string;
-}): Promise<{ reply: string; escalate: boolean }> {
+}): Promise<{ reply: string; escalate: boolean; usage: AiUsageInfo }> {
   const sa = loadServiceAccount();
   if (!sa) throw new Error('Falta FIREBASE_SERVICE_ACCOUNT_B64 para Vertex AI');
 
@@ -411,7 +494,23 @@ export async function generateWhatsAppReply(params: {
 
   const json = (await res.json()) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    usageMetadata?: {
+      promptTokenCount?: number;
+      candidatesTokenCount?: number;
+      totalTokenCount?: number;
+    };
   };
+  const inputTokens = Number(json.usageMetadata?.promptTokenCount || 0);
+  const outputTokens = Number(json.usageMetadata?.candidatesTokenCount || 0);
+  const totalTokens = Number(json.usageMetadata?.totalTokenCount || inputTokens + outputTokens);
+  const usage: AiUsageInfo = {
+    model: DEFAULT_MODEL,
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    costUsd: estimateVertexCostUsd(inputTokens, outputTokens),
+  };
+
   const raw = json.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim() || '';
   const escalate = raw.includes('[ESCALAR]');
   const clean = raw
@@ -424,7 +523,8 @@ export async function generateWhatsAppReply(params: {
     return {
       reply: 'Enseguida le aviso a un asesor de LlamaGO para que te ayude personalmente. 🙌',
       escalate: true,
+      usage,
     };
   }
-  return { reply: clean.slice(0, 950), escalate };
+  return { reply: clean.slice(0, 950), escalate, usage };
 }

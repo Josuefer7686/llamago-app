@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { isAdminRequest } from '@/lib/adminAuth';
+import {
+  boliviaDayKey,
+  GEMINI_INPUT_USD_PER_M,
+  GEMINI_OUTPUT_USD_PER_M,
+  WHATSAPP_AI_MODEL,
+} from '@/lib/whatsappAi';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,12 +41,55 @@ export async function GET(req: NextRequest) {
   if (!db) return NextResponse.json({ ok: false, error: 'Firebase Admin sin configurar' }, { status: 503 });
 
   const now = Date.now();
-  const snap = await db
-    .collection('whatsapp_chats')
-    .orderBy('lastUserAtMs', 'desc')
-    .limit(50)
-    .get()
-    .catch(async () => db.collection('whatsapp_chats').limit(50).get());
+  const dayKey = boliviaDayKey(now);
+  const usageRef = db.collection('system_config').doc('whatsapp_ai_usage');
+  const [snap, totalSnap, daySnap, logsSnap] = await Promise.all([
+    db
+      .collection('whatsapp_chats')
+      .orderBy('lastUserAtMs', 'desc')
+      .limit(50)
+      .get()
+      .catch(async () => db.collection('whatsapp_chats').limit(50).get()),
+    usageRef.get().catch(() => null),
+    usageRef.collection('daily').doc(dayKey).get().catch(() => null),
+    usageRef
+      .collection('logs')
+      .orderBy('atMs', 'desc')
+      .limit(20)
+      .get()
+      .catch(() => null),
+  ]);
+
+  const toBucket = (d: FirebaseFirestore.DocumentData | undefined) => ({
+    requests: Number(d?.requests || 0),
+    zeroTokenReplies: Number(d?.zeroTokenReplies || 0),
+    inputTokens: Number(d?.inputTokens || 0),
+    outputTokens: Number(d?.outputTokens || 0),
+    totalTokens: Number(d?.totalTokens || 0),
+    costUsd: Number(d?.costUsd || 0),
+  });
+
+  const aiStats = {
+    model: String(totalSnap?.data()?.model || WHATSAPP_AI_MODEL),
+    dayKey,
+    pricingLabel: `$${GEMINI_INPUT_USD_PER_M.toFixed(2)}/1M entrada · $${GEMINI_OUTPUT_USD_PER_M.toFixed(2)}/1M salida`,
+    today: toBucket(daySnap?.data()),
+    total: toBucket(totalSnap?.data()),
+    recent: (logsSnap?.docs || []).map((doc) => {
+      const x = doc.data() || {};
+      return {
+        id: doc.id,
+        atMs: Number(x.atMs || 0),
+        phone: String(x.phone || ''),
+        model: String(x.model || WHATSAPP_AI_MODEL),
+        inputTokens: Number(x.inputTokens || 0),
+        outputTokens: Number(x.outputTokens || 0),
+        totalTokens: Number(x.totalTokens || 0),
+        costUsd: Number(x.costUsd || 0),
+        preview: String(x.preview || ''),
+      };
+    }),
+  };
 
   const chats: WhatsAppChatSummary[] = snap.docs
     .map((d) => {
@@ -71,7 +120,7 @@ export async function GET(req: NextRequest) {
     })
     .sort((a, b) => b.lastUserAtMs - a.lastUserAtMs);
 
-  return NextResponse.json({ ok: true, chats, now });
+  return NextResponse.json({ ok: true, chats, aiStats, now });
 }
 
 export async function POST(req: NextRequest) {

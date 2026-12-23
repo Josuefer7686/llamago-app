@@ -5,7 +5,10 @@ import {
   ArrowLeft,
   Bot,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Coins,
   Copy,
   MessageCircle,
   PauseCircle,
@@ -13,8 +16,45 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
+  Sparkles,
   UserCheck,
 } from 'lucide-react';
+
+interface AiUsageBucket {
+  requests: number;
+  zeroTokenReplies: number;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  costUsd: number;
+}
+
+interface AiUsageLog {
+  id: string;
+  atMs: number;
+  phone: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  costUsd: number;
+  preview: string;
+}
+
+interface AiStats {
+  model: string;
+  dayKey: string;
+  pricingLabel: string;
+  today: AiUsageBucket;
+  total: AiUsageBucket;
+  recent: AiUsageLog[];
+}
+
+function fmtUsd(usd: number): string {
+  if (!usd) return '$0.0000';
+  if (usd < 0.01) return `$${usd.toFixed(5)}`;
+  return `$${usd.toFixed(4)}`;
+}
 
 interface HistoryItem {
   role: 'user' | 'model';
@@ -79,6 +119,8 @@ export function WhatsAppInbox({ onUnauthorized }: { onUnauthorized: () => void }
   const [toggling, setToggling] = useState(false);
   const [error, setError] = useState('');
   const [copiedGmail, setCopiedGmail] = useState('');
+  const [aiStats, setAiStats] = useState<AiStats | null>(null);
+  const [showAiLogs, setShowAiLogs] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async (silent = false) => {
@@ -92,6 +134,7 @@ export function WhatsAppInbox({ onUnauthorized }: { onUnauthorized: () => void }
       const j = await r.json();
       if (j?.ok && Array.isArray(j.chats)) {
         setChats(j.chats);
+        if (j.aiStats) setAiStats(j.aiStats);
         setSelectedPhone((prev) => {
           if (prev && j.chats.some((c: ChatSummary) => c.phone === prev)) return prev;
           return prev || '';
@@ -205,6 +248,92 @@ export function WhatsAppInbox({ onUnauthorized }: { onUnauthorized: () => void }
           Actualizar
         </button>
       </div>
+
+      {aiStats && (
+        <div className="rounded-2xl border border-white/10 bg-[#0B1116] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-white/75">
+              <Sparkles className="h-4 w-4 text-gold-light" />
+              <span>Uso y gasto de IA (estimado)</span>
+              <span className="rounded-full bg-gold-primary/15 px-2 py-0.5 text-[11px] font-bold text-gold-light">
+                {aiStats.model}
+              </span>
+            </div>
+            <button
+              onClick={() => setShowAiLogs((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-semibold text-white/80 hover:bg-white/[0.08]"
+            >
+              {showAiLogs ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              {showAiLogs ? 'Ocultar detalle' : 'Ver gasto por mensaje'}
+            </button>
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            <div className="rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5">
+              <p className="text-[11px] text-white/50">Hoy ({aiStats.dayKey})</p>
+              <p className="mt-0.5 text-lg font-bold text-white">{fmtUsd(aiStats.today.costUsd)}</p>
+              <p className="text-[11px] text-white/55">{aiStats.today.requests} peticiones IA · {aiStats.today.totalTokens.toLocaleString('es-BO')} tokens</p>
+            </div>
+            <div className="rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5">
+              <p className="text-[11px] text-white/50">Total acumulado</p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-lg font-bold text-gold-light">
+                <Coins className="h-4 w-4" />
+                {fmtUsd(aiStats.total.costUsd)}
+              </p>
+              <p className="text-[11px] text-white/55">{aiStats.total.requests} peticiones IA · {aiStats.total.totalTokens.toLocaleString('es-BO')} tokens</p>
+            </div>
+            <div className="rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5">
+              <p className="text-[11px] text-white/50">Respuestas gratis hoy</p>
+              <p className="mt-0.5 text-lg font-bold text-emerald-300">{aiStats.today.zeroTokenReplies}</p>
+              <p className="text-[11px] text-white/55">Menú y botones ($0.00)</p>
+            </div>
+            <div className="rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5">
+              <p className="text-[11px] text-white/50">Tarifa del modelo</p>
+              <p className="mt-0.5 text-xs font-semibold text-white/85">{aiStats.pricingLabel}</p>
+              <p className="mt-1 text-[11px] text-white/45">Se descuenta de tus créditos GCP</p>
+            </div>
+          </div>
+
+          {showAiLogs && (
+            <div className="mt-3 overflow-x-auto rounded-xl border border-white/10 bg-[#080E12]">
+              <table className="w-full min-w-[540px] text-left text-xs">
+                <thead className="border-b border-white/10 text-[11px] uppercase tracking-wide text-white/45">
+                  <tr>
+                    <th className="px-3 py-2">Hora</th>
+                    <th className="px-3 py-2">Número</th>
+                    <th className="px-3 py-2">Pregunta</th>
+                    <th className="px-3 py-2 text-right">Tokens (ent/sal)</th>
+                    <th className="px-3 py-2 text-right">Costo est.</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5 text-white/80">
+                  {aiStats.recent.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-3 py-4 text-center text-white/45">
+                        Aún no se registran peticiones IA desde que se activó el contador.
+                      </td>
+                    </tr>
+                  ) : (
+                    aiStats.recent.map((log) => (
+                      <tr key={log.id}>
+                        <td className="whitespace-nowrap px-3 py-2 text-white/55">{formatTime(log.atMs)}</td>
+                        <td className="whitespace-nowrap px-3 py-2">+{log.phone}</td>
+                        <td className="max-w-[220px] truncate px-3 py-2 text-white/75">{log.preview}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-right text-white/60">
+                          {log.inputTokens} / {log.outputTokens}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-gold-light">
+                          {fmtUsd(log.costUsd)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="grid h-[72vh] min-h-[520px] overflow-hidden rounded-2xl border border-white/10 bg-[#0B1116] md:grid-cols-[320px_1fr]">
         {/* Lista de conversaciones */}
