@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
 }
 
 function verifyMetaSignature(rawBody: string, header: string | null): boolean {
-  if (!WHATSAPP_APP_SECRET) return true; // opcional hasta configurar WHATSAPP_APP_SECRET en Vercel
+  if (!WHATSAPP_APP_SECRET) return true; // opcional hasta configurar WHATSAPP_APP_SECRET en Secret Manager
   if (!header || !header.startsWith('sha256=')) return false;
   const expected = crypto.createHmac('sha256', WHATSAPP_APP_SECRET).update(rawBody).digest('hex');
   const provided = header.slice(7).trim();
@@ -67,7 +67,7 @@ async function sendWhatsAppText(to: string, body: string): Promise<boolean> {
 }
 
 /** Respuestas rápidas de 0 tokens para saludos / preguntas típicas. */
-function fastPathReply(text: string, onlineDrivers: number): string | null {
+function fastPathReply(text: string, onlineDrivers: number, driversSummary: string): string | null {
   const t = text
     .toLowerCase()
     .normalize('NFD')
@@ -82,14 +82,16 @@ function fastPathReply(text: string, onlineDrivers: number): string | null {
     );
   }
   if (/^(hay taxis?|estan atendiendo|atienden|hay conductores?|tiene taxi)[?.!\s]*$/.test(t)) {
-    return onlineDrivers > 0
-      ? `¡Sí! Ahora mismo hay *${onlineDrivers} ${onlineDrivers === 1 ? 'conductor conectado' : 'conductores conectados'}* en la app. Pide tu viaje aquí: https://llamago-bo.web.app 🚖`
-      : 'Por el momento no hay conductores conectados en el mapa, pero suelen conectarse durante el día. Puedes revisar aquí: https://llamago-bo.web.app';
+    if (onlineDrivers > 0) {
+      const detail = driversSummary ? ` (${driversSummary})` : '';
+      return `¡Sí! Ahora mismo hay *${onlineDrivers} ${onlineDrivers === 1 ? 'conductor conectado' : 'conductores conectados'}*${detail} en la app. Pide tu viaje aquí: https://llamago-bo.web.app 🚖`;
+    }
+    return 'Por el momento no hay conductores conectados en el mapa, pero suelen conectarse durante el día. Puedes revisar aquí: https://llamago-bo.web.app';
   }
   if (/(descargar|link de la app|play store|instalar)/.test(t) && t.length <= 50) {
     return (
       'Descarga *LlamaGO* en Google Play (acceso anticipado): https://play.google.com/store/apps/details?id=bo.llamago.app\n' +
-      'Si no te deja instalar, mándanos tu correo Gmail para agregarte. 🙌'
+      'Si no te deja instalar, mándanos tu correo Gmail para agregarte o entra por https://llamago-bo.web.app 🙌'
     );
   }
   return null;
@@ -192,8 +194,8 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { onlineDrivers, systemPrompt } = await buildLlamaGoContext();
-    let reply = fastPathReply(userText, onlineDrivers);
+    const { onlineDrivers, driversSummary, systemPrompt } = await buildLlamaGoContext();
+    let reply = fastPathReply(userText, onlineDrivers, driversSummary);
     let escalate = false;
 
     if (!reply) {

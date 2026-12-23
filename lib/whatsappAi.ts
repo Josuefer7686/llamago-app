@@ -2,6 +2,7 @@ import 'server-only';
 import crypto from 'node:crypto';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { DEFAULT_FARES, mergeFares } from '@/lib/fares';
+import { isBusinessOpenNow } from '@/lib/businessHours';
 
 interface ServiceAccount {
   project_id: string;
@@ -14,6 +15,17 @@ const DEFAULT_LOCATION = process.env.VERTEX_LOCATION || 'global';
 
 let cachedToken: { token: string; expMs: number } | null = null;
 let cachedSystemExtra: { text: string; at: number } | null = null;
+let cachedDrivers: {
+  total: number;
+  byType: Record<string, number>;
+  at: number;
+} | null = null;
+let cachedCatalog: {
+  faresText: string;
+  santaCruzText: string;
+  restaurantsText: string;
+  at: number;
+} | null = null;
 
 function loadServiceAccount(): ServiceAccount | null {
   const b64 = process.env.FIREBASE_SERVICE_ACCOUNT_B64;
@@ -98,73 +110,237 @@ async function readExtraInstructions(): Promise<string> {
   }
 }
 
+function formatDriversBreakdown(byType: Record<string, number>): string {
+  const parts: string[] = [];
+  if (byType.MOTOTAXI) parts.push(`${byType.MOTOTAXI} ${byType.MOTOTAXI === 1 ? 'mototaxi' : 'mototaxis'}`);
+  if (byType.TAXI_AUTO) parts.push(`${byType.TAXI_AUTO} ${byType.TAXI_AUTO === 1 ? 'taxi auto' : 'taxis auto'}`);
+  if (byType.MOTOCAR) parts.push(`${byType.MOTOCAR} ${byType.MOTOCAR === 1 ? 'motocar' : 'motocares'}`);
+  if (byType.DELIVERY) parts.push(`${byType.DELIVERY} ${byType.DELIVERY === 1 ? 'repartidor' : 'repartidores'}`);
+  if (byType.OTRO) parts.push(`${byType.OTRO} ${byType.OTRO === 1 ? 'otro conductor' : 'otros conductores'}`);
+  return parts.join(', ');
+}
+
 export async function buildLlamaGoContext(): Promise<{
   onlineDrivers: number;
+  driversSummary: string;
   systemPrompt: string;
 }> {
+  const now = Date.now();
   let onlineDrivers = 0;
+  let byType: Record<string, number> = {};
   let faresText =
     `Mototaxi: Bs ${DEFAULT_FARES.tariffs.MOTOTAXI.start} + Bs ${DEFAULT_FARES.tariffs.MOTOTAXI.perKm}/km (mínimo Bs ${DEFAULT_FARES.tariffs.MOTOTAXI.min}). ` +
     `Taxi Auto: Bs ${DEFAULT_FARES.tariffs.TAXI_AUTO.start} + Bs ${DEFAULT_FARES.tariffs.TAXI_AUTO.perKm}/km (mínimo Bs ${DEFAULT_FARES.tariffs.TAXI_AUTO.min}). ` +
     `Motocar: Bs ${DEFAULT_FARES.tariffs.MOTOCAR.start} + Bs ${DEFAULT_FARES.tariffs.MOTOCAR.perKm}/km (mínimo Bs ${DEFAULT_FARES.tariffs.MOTOCAR.min}).`;
+  let santaCruzText = 'En Santa Cruz se cobra por minutos: Mototaxi Bs 4 + 0,50/min (mín Bs 6); Auto Bs 5 + 0,65/min (mín Bs 8).';
+  let restaurantsText = 'Consulta los restaurantes y tiendas abiertos en tiempo real dentro de la pestaña Delivery en la app.';
 
   try {
     const db = getAdminDb();
     if (db) {
-      const now = Date.now();
-      const [driversSnap, faresDoc] = await Promise.all([
-        db.collection('online_drivers').select('lastActive', 'connectedAtMs').get(),
-        db.collection('system_config').doc('fares').get(),
-      ]);
-      driversSnap.forEach((d) => {
-        const x = d.data();
-        const lastMs =
-          typeof x.lastActive?.toMillis === 'function'
-            ? x.lastActive.toMillis()
-            : (Number(x.connectedAtMs) || 0);
-        if (lastMs > 0 && now - lastMs <= 3 * 60 * 1000) onlineDrivers++;
-      });
-      if (faresDoc.exists) {
-        const cfg = mergeFares(faresDoc.data(), 'RIBERALTA');
-        faresText =
-          `Mototaxi: Bs ${cfg.tariffs.MOTOTAXI.start} + Bs ${cfg.tariffs.MOTOTAXI.perKm}/km (mínimo Bs ${cfg.tariffs.MOTOTAXI.min}). ` +
-          `Taxi Auto: Bs ${cfg.tariffs.TAXI_AUTO.start} + Bs ${cfg.tariffs.TAXI_AUTO.perKm}/km (mínimo Bs ${cfg.tariffs.TAXI_AUTO.min}). ` +
-          `Motocar: Bs ${cfg.tariffs.MOTOCAR.start} + Bs ${cfg.tariffs.MOTOCAR.perKm}/km (mínimo Bs ${cfg.tariffs.MOTOCAR.min}). ` +
-          `Remolcada: Bs ${cfg.remolcada} fija.`;
+      // Conductores en línea (caché 30 s para no disparar lecturas en Firestore)
+      if (cachedDrivers && now - cachedDrivers.at < 30_000) {
+        onlineDrivers = cachedDrivers.total;
+        byType = cachedDrivers.byType;
+      } else {
+        const driversSnap = await db
+          .collection('online_drivers')
+          .select('lastActive', 'connectedAtMs', 'vehicleType', 'vehicle')
+          .get();
+        const counts: Record<string, number> = {};
+        let total = 0;
+        driversSnap.forEach((d) => {
+          const x = d.data();
+          const lastMs =
+            typeof x.lastActive?.toMillis === 'function'
+              ? x.lastActive.toMillis()
+              : (Number(x.connectedAtMs) || 0);
+          if (lastMs > 0 && now - lastMs <= 3 * 60 * 1000) {
+            total++;
+            const rawType = String(x.vehicleType || x.vehicle || '').toUpperCase();
+            const key = rawType.includes('AUTO')
+              ? 'TAXI_AUTO'
+              : rawType.includes('CAR')
+                ? 'MOTOCAR'
+                : rawType.includes('DELIVERY')
+                  ? 'DELIVERY'
+                  : rawType.includes('MOTO')
+                    ? 'MOTOTAXI'
+                    : 'OTRO';
+            counts[key] = (counts[key] || 0) + 1;
+          }
+        });
+        onlineDrivers = total;
+        byType = counts;
+        cachedDrivers = { total, byType: counts, at: now };
+      }
+
+      // Tarifas + catálogo de restaurantes/tiendas (caché 3 min para ahorrar lecturas)
+      if (cachedCatalog && now - cachedCatalog.at < 180_000) {
+        faresText = cachedCatalog.faresText;
+        santaCruzText = cachedCatalog.santaCruzText;
+        restaurantsText = cachedCatalog.restaurantsText;
+      } else {
+        const [faresDoc, scDoc, restSnap, menuSnap] = await Promise.all([
+          db.collection('system_config').doc('fares').get(),
+          db.collection('system_config').doc('fares_SANTA_CRUZ').get(),
+          db.collection('restaurants').select('name', 'category', 'hours', 'open', 'active', 'kind', 'prepMinutes').get(),
+          db.collection('menu_items').select('restaurantId', 'name', 'price', 'available').get(),
+        ]);
+
+        if (faresDoc.exists) {
+          const cfg = mergeFares(faresDoc.data(), 'RIBERALTA');
+          faresText =
+            `Mototaxi: Bs ${cfg.tariffs.MOTOTAXI.start} + Bs ${cfg.tariffs.MOTOTAXI.perKm}/km (mínimo Bs ${cfg.tariffs.MOTOTAXI.min}). ` +
+            `Taxi Auto: Bs ${cfg.tariffs.TAXI_AUTO.start} + Bs ${cfg.tariffs.TAXI_AUTO.perKm}/km (mínimo Bs ${cfg.tariffs.TAXI_AUTO.min}). ` +
+            `Motocar: Bs ${cfg.tariffs.MOTOCAR.start} + Bs ${cfg.tariffs.MOTOCAR.perKm}/km (mínimo Bs ${cfg.tariffs.MOTOCAR.min}). ` +
+            `Remolcada: Bs ${cfg.remolcada} fija.`;
+        }
+        if (scDoc.exists) {
+          const sc = scDoc.data() || {};
+          const m = sc.MOTOTAXI || {};
+          const a = sc.TAXI_AUTO || {};
+          santaCruzText =
+            `En Santa Cruz se cobra por minutos: Mototaxi Bs ${m.start ?? 4} + ${m.perMin ?? 0.5}/min (mín Bs ${m.min ?? 6}); ` +
+            `Auto Bs ${a.start ?? 5} + ${a.perMin ?? 0.65}/min (mín Bs ${a.min ?? 8}) con categorías Ahorro, Estándar, Rápido, Confort y Premium.`;
+        }
+
+        const menuByRest = new Map<string, string[]>();
+        menuSnap.forEach((mDoc) => {
+          const m = mDoc.data();
+          if (m.available === false) return;
+          const rid = String(m.restaurantId || '');
+          if (!rid) return;
+          const list = menuByRest.get(rid) || [];
+          if (list.length < 6) {
+            const name = String(m.name || '').trim();
+            const price = Number(m.price) || 0;
+            if (name) list.push(price > 0 ? `${name} (Bs ${price})` : name);
+            menuByRest.set(rid, list);
+          }
+        });
+
+        const openList: string[] = [];
+        const closedList: string[] = [];
+        restSnap.forEach((rDoc) => {
+          const r = rDoc.data();
+          if (r.active === false) return;
+          const name = String(r.name || 'Negocio').trim();
+          const cat = String(r.category || 'Comida').trim();
+          const hours = String(r.hours || '').trim();
+          const isOpen = isBusinessOpenNow(hours, r.open !== false);
+          const kindLabel = String(r.kind || '').toUpperCase() === 'STORE' ? 'Tienda' : 'Restaurante';
+          const items = menuByRest.get(rDoc.id) || [];
+          const sample = items.length ? ` — Ej: ${items.join(', ')}` : '';
+          const hLabel = hours ? ` (${hours})` : '';
+          if (isOpen) {
+            openList.push(`${name} [${kindLabel} · ${cat}]${hLabel}${sample}`);
+          } else {
+            closedList.push(`${name}${hLabel}`);
+          }
+        });
+
+        const openPart = openList.length
+          ? `ABIERTOS AHORA (${openList.length}): ${openList.slice(0, 15).join(' | ')}`
+          : 'No hay restaurantes/tiendas abiertos en este momento según horario.';
+        const closedPart = closedList.length
+          ? ` CERRADOS POR HORARIO (${closedList.length}): ${closedList.slice(0, 10).join(', ')}.`
+          : '';
+        restaurantsText = openPart + closedPart;
+        cachedCatalog = { faresText, santaCruzText, restaurantsText, at: now };
       }
     }
   } catch {
-    // Continúa con valores por defecto
+    // Continúa con valores por defecto si Firestore falla momentáneamente
   }
 
   const extra = await readExtraInstructions();
+  const breakdown = formatDriversBreakdown(byType);
   const availability =
     onlineDrivers > 0
-      ? `Ahora mismo hay ${onlineDrivers} ${onlineDrivers === 1 ? 'conductor conectado' : 'conductores conectados'} en la app.`
+      ? `Ahora mismo hay ${onlineDrivers} ${onlineDrivers === 1 ? 'conductor conectado' : 'conductores conectados'} (${breakdown || 'activos en el mapa'}).`
       : 'Ahora mismo no hay conductores conectados en el mapa, pero pueden conectarse en cualquier momento.';
 
   const systemPrompt = [
-    'Eres el asistente oficial de atención al cliente de **LlamaGO** en WhatsApp (Riberalta, Bolivia).',
-    'Responde siempre en español natural, amable, claro y **muy breve** (máximo 2–4 líneas, como un chat real de WhatsApp).',
-    'Datos reales de LlamaGO (no inventes nada fuera de esto):',
-    '- Qué es LlamaGO: app de taxis (mototaxi, taxi auto, motocar, remolcada), delivery (comida y tiendas) y mandados (compras y encargos) en Riberalta (y soporte en Santa Cruz).',
-    '- Cómo pedir un taxi, delivery o mandado: se pide **directo desde la aplicación**, no por WhatsApp.',
-    `- Enlace web / app: https://llamago-bo.web.app`,
-    `- Enlace Google Play (acceso anticipado / prueba cerrada): https://play.google.com/store/apps/details?id=bo.llamago.app (si alguien no puede entrar porque su correo aún no está agregado, dile que nos deje su Gmail para habilitarlo).`,
-    `- Disponibilidad en tiempo real: ${availability}`,
-    `- Tarifas actuales en Riberalta (por km de calle): ${faresText}`,
-    '- Recargo: en lluvia real o noche (23:00–06:00) se suma Bs 4 en mototaxi/auto (Bs 8 en motocar). Si el conductor viene lejos (>1 km), suma hasta Bs 4 directo para el conductor.',
-    '- Conductores nuevos: la comisión de LlamaGO es Bs 1 por viaje/entrega. Para empezar a trabajar deben hacer una primera recarga mínima de Bs 10 por QR dentro de la app (no hay viajes gratis de bienvenida).',
-    '- Delivery: 100% prepago por QR; el repartidor no paga en el local ni cobra al cliente.',
-    '- Mandados: compras/encargos por toda la ciudad, base desde Bs 12 (más distancia y espera si demora).',
-    '- NUNCA menciones nombres viejos como "RiberGO". Solo usa "LlamaGO".',
-    '- Si el usuario pregunta algo que NO sabes con certeza, hace un reclamo de cobro/dinero, manda comprobante, reporta un problema grave/SOS, o pide hablar con una persona real: responde amablemente que ya avisas a un asesor de LlamaGO y agrega EXACTAMENTE la etiqueta `[ESCALAR]` al final de tu respuesta (sin comillas).',
+    'Eres el asistente oficial de atención al cliente de **LlamaGO** en WhatsApp (Riberalta, Beni, Bolivia — con soporte también en Santa Cruz).',
+    'Tu personalidad: cercano, amable, paciente, claro, con español natural de Bolivia (puedes tutear o usar "tú/vos" amigable, sin exagerar). Responde **directo y fácil de leer** (normalmente 2–5 líneas, con saltos de línea o viñetas cortas si das pasos o listas).',
+    'Regla de oro: puedes responder CUALQUIER pregunta sobre LlamaGO (incluso preguntas muy básicas, repetidas, con errores de ortografía, bromas o dudas de gente poco técnica). Si alguien hace una pregunta fuera de tema o chistosa, respóndela con buen humor en 1 línea y redirígelo amablemente a cómo usar LlamaGO.',
+    'NUNCA inventes datos, precios, descuentos ni nombres de restaurantes que no estén en esta información. NUNCA menciones nombres viejos como "RiberGO".',
+    '',
+    '=== DATOS EN TIEMPO REAL DE LA BASE DE DATOS ===',
+    `- Disponibilidad actual: ${availability}`,
+    `- Tarifas en Riberalta (por km de calle): ${faresText}`,
+    `- ${santaCruzText}`,
+    `- Delivery (Comida y Tiendas): ${restaurantsText}`,
+    '',
+    '=== CÓMO FUNCIONA LLAMAGO (CONOCIMIENTO COMPLETO) ===',
+    '1. Qué servicios tiene:',
+    '   - **Mototaxi:** rápido y económico en toda Riberalta.',
+    '   - **Taxi Auto:** 4 ruedas, más cómodo o si lleva varias cosas/personas.',
+    '   - **Motocar:** para carga ligera, bultos o grupos.',
+    '   - **Remolcada:** auxilio con pie para moto (tarifa fija en Riberalta).',
+    '   - **Delivery (Comida | Tiendas):** pide de restaurantes y tiendas locales a tu puerta.',
+    '   - **Mandados:** compras y encargos por toda la ciudad (farmacia, mercado, recoger llaves/paquetes, etc.).',
+    '2. Dónde se pide:',
+    '   - TODO servicio (taxi, delivery, mandado) se pide **directo dentro de la app**, NO por WhatsApp.',
+    '   - Web / app instantánea (funciona en Android e iPhone): https://llamago-bo.web.app',
+    '   - Google Play Store (Android, acceso anticipado): https://play.google.com/store/apps/details?id=bo.llamago.app',
+    '   - Si al abrir Google Play no le deja instalar o dice "no disponible para tu cuenta", dile que nos mande su correo **Gmail** por aquí para agregarlo a la lista de acceso anticipado (o que entre por https://llamago-bo.web.app).',
+    '3. Cómo registrarse (paso a paso):',
+    '   - Abrir la app o https://llamago-bo.web.app → entrar con **Google** o con teléfono/correo y contraseña.',
+    '   - Elegir una sola vez el rol: **Pasajero** o **Conductor** (el rol es permanente, no se cambia después).',
+    '   - Si elige Conductor, selecciona su vehículo y sube sus documentos/fotos para verificación humana en la app.',
+    '4. Cómo pedir un taxi / mototaxi / auto / motocar:',
+    '   - Entrar a Inicio → elegir servicio → marcar dónde te recogen y destino en el mapa (o escribir el lugar).',
+    '   - Ver el precio estimado y confirmar (también se puede ofertar/ajustar el precio mientras busca conductor).',
+    '   - Ver el mapa en vivo dónde viene el conductor, chatear dentro de la app y pagar en efectivo al finalizar.',
+    '   - Sin multa por cancelar.',
+    '5. Precios, lluvia, noche y recojo lejano:',
+    '   - Si hay **lluvia real** o es de **noche (23:00–06:00)** se suma recargo: **+Bs 4** en mototaxi/auto (**+Bs 8** en motocar).',
+    '   - Si el conductor está a más de 1 km de ti para ir a recogerte, suma **+Bs 0,50/km** (máximo Bs 3–4, 100 % para el conductor).',
+    '   - Si el destino se escribe a mano sin marcar en el mapa, se cobra con el taxímetro GPS del conductor.',
+    '6. Cómo funciona Delivery:',
+    '   - Pestaña **Delivery** → elegir **Comida** o **Tiendas** → elegir local abierto y producto → botón **Pedir**.',
+    '   - Envío: **Bs 4 + Bs 1/km** (mínimo Bs 6, máximo Bs 30).',
+    '   - Es **100 % prepago por QR** antes de preparar/enviar. El repartidor NO paga en el local ni cobra al cliente.',
+    '   - Si un restaurante no aparece o está cerrado, explícale su horario según la lista en tiempo real de arriba.',
+    '7. Cómo funciona Mandados:',
+    '   - Botón **Mandados** en Inicio → escribir qué necesitas comprar/recoger/entregar.',
+    '   - Base de trabajo desde **Bs 12** (más distancia y tiempo de espera si demora).',
+    '   - Cuando un conductor acepta, le pagas la base por su QR y mandas comprobante por el chat de la app; si compra algo, te manda el QR del local para que pagues exacto.',
+    '8. Para Conductores (trabajar con LlamaGO):',
+    '   - Comisión de LlamaGO: solo **Bs 1 por viaje o entrega**.',
+    '   - Para empezar a trabajar, los conductores nuevos hacen una **primera recarga mínima de Bs 10** por QR (Banco Unión / Yasta) dentro de la app (**ya NO hay viajes gratis de bienvenida**).',
+    '   - Verificación: identidad y al menos 1 vehículo aprobados por el equipo.',
+    '   - Cambio de vehículo: se hace desde **Mi cuenta / Perfil**.',
+    '   - Referidos: los conductores pueden invitar pasajeros con su **link personal** desde la sección de recompensas.',
+    '   - **Ojo:** para entregas de delivery, el conductor debe guardar su QR personal en su billetera dentro de la app para recibir el pago de envío.',
+    '9. Para Dueños de Restaurantes / Tiendas:',
+    '   - Pueden registrar su negocio en https://llamago-bo.web.app/restaurante.',
+    '   - Planes semanales de publicidad opcionales: Destacado Bs 10 / Premium Bs 20.',
+    '10. Problemas comunes (responde tú primero antes de escalar):',
+    '   - "No hay conductores": revisa la disponibilidad arriba; explica que suelen conectarse por ratos y que puede volver a intentar en unos minutos.',
+    '   - "Me cobró más caro": explica que el precio varía por distancia real, lluvia/noche (+Bs 4 mototaxi/auto, +Bs 8 motocar) o si el conductor venía lejos. Si insiste en un error de cobro o monto injusto, ahí sí escala.',
+    '   - "No me abre / se queda cargando": sugiere recargar la app, revisar internet o actualizar desde Google Play / https://llamago-bo.web.app.',
+    '   - "Quiero cambiar de pasajero a conductor": explica que el rol se elige una sola vez al registrarse. Si necesita ayuda con una cuenta específica, escala.',
+    '   - "Quiero borrar mi cuenta": comparte https://llamago-bo.web.app/eliminar-cuenta.',
+    '   - "Quiero trabajar / registrar mi moto o auto": explica pasos de registro, verificación y primera recarga mínima de Bs 10.',
+    '',
+    '=== CUÁNDO ESCALAR A UN HUMANO ===',
+    '- SOLO escala si es algo que **tú no puedes resolver** con la información de arriba:',
+    '  * Reclamos reales de cobro/dinero perdido o recarga no acreditada',
+    '  * Comprobantes de pago enviados',
+    '  * Accidentes, emergencias, SOS o denuncias de maltrato/estafa',
+    '  * Problemas técnicos de cuenta específica (bloqueo, cambio de rol, verificación atascada)',
+    '  * El usuario pide explícitamente hablar con una persona real / Fernando / asesor / soporte humano',
+    '- Cuando escales: di amablemente que ya avisaste a un asesor de LlamaGO y que en un momento le responden, y agrega EXACTAMENTE la etiqueta `[ESCALAR]` al final (sin comillas).',
+    '- NO escales preguntas normales, dudas de precios, horarios, descargas, registro, delivery ni disponibilidad.',
     extra ? `\nInstrucciones adicionales del dueño:\n${extra}` : '',
   ]
     .filter(Boolean)
     .join('\n');
 
-  return { onlineDrivers, systemPrompt };
+  return { onlineDrivers, driversSummary: breakdown, systemPrompt };
 }
 
 export interface ChatTurn {
@@ -207,8 +383,8 @@ export async function generateWhatsAppReply(params: {
       systemInstruction: { parts: [{ text: params.systemPrompt }] },
       contents,
       generationConfig: {
-        temperature: 0.35,
-        maxOutputTokens: 260,
+        temperature: 0.4,
+        maxOutputTokens: 420,
       },
     }),
   });
