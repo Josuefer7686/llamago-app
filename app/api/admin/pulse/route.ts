@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
-import { isAdminRequest } from '@/lib/adminAuth';
+import { isStaffRequest } from '@/lib/adminAuth';
 import { regionAt } from '@/lib/regions';
 import { hourOfDay, startOfBoliviaDay } from '@/lib/boliviaTime';
 
@@ -15,7 +15,7 @@ const DAY = 86_400_000;
  * horas del día con más movimiento (últimos 7 días) y viajes terminados hoy. Solo lectura.
  */
 export async function GET(req: NextRequest) {
-  if (!isAdminRequest(req)) return NextResponse.json({ ok: false }, { status: 401 });
+  if (!isStaffRequest(req)) return NextResponse.json({ ok: false }, { status: 401 });
   const db = getAdminDb();
   if (!db) return NextResponse.json({ ok: false, error: 'Firebase Admin sin configurar' }, { status: 503 });
   const region = req.nextUrl.searchParams.get('region') === 'SANTA_CRUZ' ? 'SANTA_CRUZ' : 'RIBERALTA';

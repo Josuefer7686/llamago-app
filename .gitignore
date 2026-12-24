@@ -43,3 +43,4 @@ backups/
 
 # App nativa Flutter (aislada de Vercel Next.js)
 llamago_flutter/
+llamago_admin_flutter/

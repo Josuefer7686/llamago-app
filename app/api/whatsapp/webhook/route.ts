@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { notifyAdmin } from '@/lib/safety';
+import { sendTeamPushAlert } from '@/lib/adminPush';
 import {
   buildLlamaGoContext,
   generateWhatsAppReply,
@@ -231,7 +232,7 @@ export async function POST(req: NextRequest) {
           lastMsgId: msgId,
           lastUserAtMs: now,
           name: profileName,
-          ...(pauseHuman ? { humanPauseUntilMs: now + HUMAN_PAUSE_MS } : {}),
+          ...(pauseHuman ? { humanPauseUntilMs: now + HUMAN_PAUSE_MS, needsHumanSinceMs: now, urgentReminderCount: 0 } : {}),
           history: [
             ...history,
             { role: 'user', text: label, atMs: now },
@@ -294,6 +295,12 @@ export async function POST(req: NextRequest) {
       await notifyAdmin(
         `🙋 WhatsApp pide asesor humano (menú)\nDe: ${profileName} (+${from})\nChat: https://wa.me/${from}`,
       );
+      void sendTeamPushAlert({
+        title: `🙋 Asesor pedido · ${profileName}`,
+        body: `El cliente +${from} tocó "Hablar con asesor" en WhatsApp.`,
+        phone: from,
+        kind: 'human_escalation',
+      });
       await saveHistory('[Opción: Hablar con asesor]', txt, true);
       return NextResponse.json({ ok: true, escalated: true });
     }
@@ -397,6 +404,12 @@ export async function POST(req: NextRequest) {
     await notifyAdmin(
       `📧 Nuevo Gmail para Play Store (acceso anticipado)\nDe: ${profileName} (+${from})\nGmail: ${gmail}\nChat: https://wa.me/${from}`,
     );
+    void sendTeamPushAlert({
+      title: `📧 Nuevo Gmail Play Store · ${profileName}`,
+      body: `${gmail} listo para agregar a la cola de Play Console.`,
+      phone: from,
+      kind: 'play_gmail',
+    });
     if (chatRef) {
       await chatRef.set(
         {
@@ -420,6 +433,12 @@ export async function POST(req: NextRequest) {
     await notifyAdmin(
       `🙋 WhatsApp pide asesor humano\nDe: ${profileName} (+${from})\nMensaje: ${userText.slice(0, 500)}\nChat: https://wa.me/${from}`,
     );
+    void sendTeamPushAlert({
+      title: `🙋 Asesor humano · ${profileName}`,
+      body: userText.slice(0, 160),
+      phone: from,
+      kind: 'human_escalation',
+    });
     if (chatRef) {
       await chatRef.set(
         {
@@ -427,6 +446,8 @@ export async function POST(req: NextRequest) {
           lastUserAtMs: now,
           name: profileName,
           humanPauseUntilMs: now + HUMAN_PAUSE_MS,
+          needsHumanSinceMs: now,
+          urgentReminderCount: 0,
           history: [...history, { role: 'user', text: userText }, { role: 'model', text: reply }].slice(-8),
         },
         { merge: true },
@@ -447,6 +468,12 @@ export async function POST(req: NextRequest) {
       await notifyAdmin(
         `🤖→🙋 WhatsApp derivado por la IA\nDe: ${profileName} (+${from})\nMensaje: ${userText.slice(0, 500)}\nRespuesta IA: ${reply.slice(0, 300)}\nChat: https://wa.me/${from}`,
       );
+      void sendTeamPushAlert({
+        title: `🤖→🙋 IA derivó a ${profileName}`,
+        body: userText.slice(0, 160),
+        phone: from,
+        kind: 'human_escalation',
+      });
     }
     if (chatRef) {
       await chatRef.set(
@@ -454,7 +481,7 @@ export async function POST(req: NextRequest) {
           lastMsgId: msgId,
           lastUserAtMs: now,
           name: profileName,
-          ...(escalate ? { humanPauseUntilMs: now + HUMAN_PAUSE_MS } : {}),
+          ...(escalate ? { humanPauseUntilMs: now + HUMAN_PAUSE_MS, needsHumanSinceMs: now, urgentReminderCount: 0 } : {}),
           history: [...history, { role: 'user', text: userText }, { role: 'model', text: reply }].slice(-8),
         },
         { merge: true },

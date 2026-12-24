@@ -3,58 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Bot,
   Check,
-  ChevronDown,
-  ChevronUp,
+  ChevronRight,
   Clock,
-  Coins,
-  Copy,
-  MessageCircle,
-  PauseCircle,
-  PlayCircle,
-  RefreshCw,
+  Mail,
+  Search,
   Send,
-  ShieldCheck,
-  Sparkles,
-  UserCheck,
 } from 'lucide-react';
-
-interface AiUsageBucket {
-  requests: number;
-  zeroTokenReplies: number;
-  inputTokens: number;
-  outputTokens: number;
-  totalTokens: number;
-  costUsd: number;
-}
-
-interface AiUsageLog {
-  id: string;
-  atMs: number;
-  phone: string;
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-  totalTokens: number;
-  costUsd: number;
-  preview: string;
-}
-
-interface AiStats {
-  model: string;
-  dayKey: string;
-  pricingLabel: string;
-  today: AiUsageBucket;
-  total: AiUsageBucket;
-  recent: AiUsageLog[];
-}
-
-function fmtUsd(usd: number): string {
-  if (!usd) return '$0.0000';
-  if (usd < 0.01) return `$${usd.toFixed(5)}`;
-  return `$${usd.toFixed(4)}`;
-}
+import { adminApi, type ClientRole } from '@/lib/adminBridge';
 
 interface HistoryItem {
   role: 'user' | 'model';
@@ -63,11 +19,13 @@ interface HistoryItem {
   atMs?: number;
 }
 
-interface ChatSummary {
+export interface WhatsAppChatSummary {
   phone: string;
   name: string;
   lastUserAtMs: number;
   humanPauseUntilMs: number;
+  needsHumanSinceMs?: number;
+  lastAdminAtMs?: number;
   pendingGmail: string;
   windowOpen: boolean;
   windowRemainingMs: number;
@@ -76,29 +34,29 @@ interface ChatSummary {
 }
 
 const QUICK_REPLIES = [
-  '¡Hola! Soy parte del equipo de LlamaGO, ¿en qué te ayudo? 😊',
-  '¡Listo! Ya agregué tu Gmail a la prueba cerrada de Play Store ✅',
-  'En un momento revisamos tu caso y te avisamos por aquí 🙌',
-  'Puedes pedir taxi, delivery o mandados directo en https://llamago-bo.web.app',
+  '¡Hola! Te ayudo...',
+  'Listo, Gmail agregado ✅',
+  'En breve revisamos tu caso 🙌',
 ];
 
-function formatAgo(ms: number): string {
-  if (!ms) return '';
-  const diff = Math.max(0, Date.now() - ms);
-  const mins = Math.floor(diff / 60_000);
-  if (mins < 1) return 'ahora';
-  if (mins < 60) return `${mins}m`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
-  return `${Math.floor(hrs / 24)}d`;
-}
+type FilterTab = 'all' | 'waiting' | 'gmail';
 
 function formatRemaining(ms: number): string {
   if (ms <= 0) return 'Cerrada';
   const hrs = Math.floor(ms / 3_600_000);
   const mins = Math.floor((ms % 3_600_000) / 60_000);
-  if (hrs > 0) return `${hrs}h ${mins}m`;
+  if (hrs > 0) return `${hrs}h`;
   return `${mins}m`;
+}
+
+function formatAgoMins(ms: number): string {
+  if (!ms) return '';
+  const mins = Math.max(0, Math.floor((Date.now() - ms) / 60_000));
+  if (mins < 1) return 'ahora';
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h`;
+  return `${Math.floor(hrs / 24)}d`;
 }
 
 function formatTime(ms?: number): string {
@@ -110,53 +68,79 @@ function formatTime(ms?: number): string {
   }
 }
 
-export function WhatsAppInbox({ onUnauthorized }: { onUnauthorized: () => void }) {
-  const [chats, setChats] = useState<ChatSummary[]>([]);
-  const [selectedPhone, setSelectedPhone] = useState<string>('');
+function isWaitingHuman(c: WhatsAppChatSummary): boolean {
+  if (!c.needsHumanSinceMs) return false;
+  return (c.lastAdminAtMs || 0) < c.needsHumanSinceMs;
+}
+
+/**
+ * Pantallas 3 y 4: Bandeja de entrada de WhatsApp y vista de Chat — fieles al diseño glassmorphism.
+ * Oculta costos de IA para el perfil MANAGER (Eric).
+ */
+export function WhatsAppInbox({
+  role = 'ADMIN',
+  initialPhone = '',
+  onChatsUpdate,
+  onUnauthorized,
+}: {
+  role?: ClientRole;
+  initialPhone?: string;
+  onChatsUpdate?: (chats: WhatsAppChatSummary[]) => void;
+  onUnauthorized: () => void;
+}) {
+  const [chats, setChats] = useState<WhatsAppChatSummary[]>([]);
+  const [selectedPhone, setSelectedPhone] = useState<string>(initialPhone);
+  const [filter, setFilter] = useState<FilterTab>('all');
+  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [queueingGmail, setQueueingGmail] = useState(false);
+  const [queuedGmailMsg, setQueuedGmailMsg] = useState('');
   const [error, setError] = useState('');
-  const [copiedGmail, setCopiedGmail] = useState('');
-  const [aiStats, setAiStats] = useState<AiStats | null>(null);
-  const [showAiLogs, setShowAiLogs] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
 
-  const load = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const r = await fetch('/api/admin/whatsapp', { cache: 'no-store' });
-      if (r.status === 401) {
-        onUnauthorized();
-        return;
+  const [prevInitialPhone, setPrevInitialPhone] = useState(initialPhone);
+  if (initialPhone !== prevInitialPhone) {
+    setPrevInitialPhone(initialPhone);
+    if (initialPhone) setSelectedPhone(initialPhone);
+  }
+
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const r = await fetch('/api/admin/whatsapp', { cache: 'no-store' });
+        if (r.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        const j = await r.json();
+        if (j?.ok && Array.isArray(j.chats)) {
+          setChats(j.chats);
+          onChatsUpdate?.(j.chats);
+        }
+      } catch {
+        if (!silent) setError('No se pudo cargar la bandeja de WhatsApp.');
+      } finally {
+        if (!silent) setLoading(false);
       }
-      const j = await r.json();
-      if (j?.ok && Array.isArray(j.chats)) {
-        setChats(j.chats);
-        if (j.aiStats) setAiStats(j.aiStats);
-        setSelectedPhone((prev) => {
-          if (prev && j.chats.some((c: ChatSummary) => c.phone === prev)) return prev;
-          return prev || '';
-        });
-      }
-    } catch {
-      if (!silent) setError('No se pudo cargar la bandeja de WhatsApp.');
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, [onUnauthorized]);
+    },
+    [onUnauthorized, onChatsUpdate],
+  );
 
   useEffect(() => {
     let alive = true;
-    (async () => {
-      await load(false);
-    })();
+    const first = window.setTimeout(() => {
+      if (alive) void load(false);
+    }, 0);
     const id = window.setInterval(() => {
       if (alive) void load(true);
     }, 10_000);
     return () => {
       alive = false;
+      window.clearTimeout(first);
       window.clearInterval(id);
     };
   }, [load]);
@@ -218,380 +202,301 @@ export function WhatsAppInbox({ onUnauthorized }: { onUnauthorized: () => void }
     }
   };
 
-  const copyGmail = async (gmail: string) => {
+  const addGmailToPlay = async (chat: WhatsAppChatSummary) => {
+    if (!chat.pendingGmail || queueingGmail) return;
+    setQueueingGmail(true);
+    setQueuedGmailMsg('');
+    setError('');
     try {
-      await navigator.clipboard.writeText(gmail);
-      setCopiedGmail(gmail);
-      window.setTimeout(() => setCopiedGmail(''), 2000);
-    } catch {
-      // ignora
+      const res = await adminApi.queuePlayGmail(chat.pendingGmail, chat.name, chat.phone);
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      if (res.ok) {
+        setQueuedGmailMsg('Agregado a cola Play Console ✅');
+        await load(true);
+        window.setTimeout(() => setQueuedGmailMsg(''), 3000);
+      } else {
+        setError(res.error || 'No se pudo agregar el Gmail.');
+      }
+    } finally {
+      setQueueingGmail(false);
     }
   };
 
-  return (
-    <div className="mx-auto max-w-6xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-white">
-            <MessageCircle className="h-6 w-6 text-emerald-400" />
-            WhatsApp en vivo
-          </h1>
-          <p className="mt-0.5 text-sm text-white/60">
-            Responde directo desde <span className="font-semibold text-gold-light">+591 73996252</span> · Gratis dentro de las 24 h del último mensaje del cliente.
-          </p>
+  const waitingCount = chats.filter(isWaitingHuman).length;
+  const filteredChats = chats.filter((c) => {
+    if (filter === 'waiting' && !isWaitingHuman(c)) return false;
+    if (filter === 'gmail' && !c.pendingGmail) return false;
+    if (query.trim()) {
+      const q = query.toLowerCase();
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.phone.includes(q) ||
+        (c.pendingGmail || '').toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  // ── Pantalla 4: Vista de conversación (Chat de WhatsApp) ──
+  if (active) {
+    return (
+      <div className="mx-auto flex h-[calc(100dvh-7.5rem)] w-full max-w-md flex-col">
+        {/* Cabecera del chat */}
+        <header className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#0B1116]/80 px-3 py-2.5 backdrop-blur-xl">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSelectedPhone('')}
+              aria-label="Volver a bandeja"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/[0.06] text-white/80 hover:text-white"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden />
+            </button>
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#FFC61A]/20 text-xs font-extrabold text-[#FFD84D]">
+              {active.name.slice(0, 2).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-white">{active.name}</p>
+              <div className="flex items-center gap-1.5 text-[10px] text-white/50">
+                <span className="truncate">+{active.phone}</span>
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 font-semibold text-emerald-300">
+                  <Clock className="h-2.5 w-2.5" aria-hidden />
+                  {formatRemaining(active.windowRemainingMs)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void toggleAi()}
+            disabled={toggling}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-bold transition ${
+              active.aiPaused
+                ? 'border-[#FFC61A]/45 bg-[#FFC61A]/15 text-[#FFD84D]'
+                : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+            }`}
+          >
+            {active.aiPaused ? 'IA en pausa' : 'IA activa'}
+          </button>
+        </header>
+
+        {/* Burbujas de mensajes */}
+        <div className="no-scrollbar flex-1 space-y-2.5 overflow-y-auto px-1 pb-3">
+          {active.history.map((m, i) => {
+            const isOut = m.role === 'model';
+            return (
+              <div key={i} className={`flex ${isOut ? 'justify-end' : 'justify-start'}`}>
+                <div
+                  className={`max-w-[82%] rounded-[20px] px-3.5 py-2.5 text-[13px] leading-relaxed backdrop-blur-xl ${
+                    isOut
+                      ? 'rounded-br-md border border-[#FFC61A]/25 bg-[#FFC61A]/15 text-white'
+                      : 'rounded-bl-md border border-white/10 bg-[#0B1116]/85 text-white/90'
+                  }`}
+                >
+                  <p className="whitespace-pre-wrap break-words">{m.text}</p>
+                  <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-white/45">
+                    <span>{formatTime(m.atMs)}</span>
+                    {isOut && <Check className="h-3 w-3 text-emerald-400" aria-hidden />}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          <div ref={endRef} />
         </div>
-        <button
-          onClick={() => void load(false)}
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm font-semibold text-white/90 transition hover:bg-white/[0.08]"
+
+        {/* Tarjeta Gmail detectado → Agregar a Play Console */}
+        {active.pendingGmail && (
+          <div className="mb-2.5 flex items-center justify-between gap-2 rounded-2xl border border-[#FFC61A]/35 bg-[#0B1116]/90 px-3.5 py-2.5 backdrop-blur-xl">
+            <div className="flex min-w-0 items-center gap-2">
+              <Mail className="h-4 w-4 shrink-0 text-[#FFC61A]" aria-hidden />
+              <span className="truncate text-xs font-semibold text-white">{active.pendingGmail}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void addGmailToPlay(active)}
+              disabled={queueingGmail}
+              className="shrink-0 rounded-full bg-[#FFC61A] px-3.5 py-1.5 text-[11px] font-black text-[#05080B] transition active:scale-[0.97] disabled:opacity-50"
+            >
+              {queueingGmail ? 'Agregando…' : 'Agregar a Play Console'}
+            </button>
+          </div>
+        )}
+
+        {queuedGmailMsg && (
+          <p className="mb-2 text-center text-xs font-semibold text-emerald-300">{queuedGmailMsg}</p>
+        )}
+        {error && <p className="mb-2 text-center text-xs text-rose-300">{error}</p>}
+
+        {/* Respuestas rápidas */}
+        <div className="no-scrollbar mb-2.5 flex gap-2 overflow-x-auto">
+          {QUICK_REPLIES.map((qr) => (
+            <button
+              key={qr}
+              type="button"
+              onClick={() => setDraft(qr)}
+              className="shrink-0 rounded-full border border-white/10 bg-[#0B1116]/80 px-3 py-1.5 text-[11px] font-medium text-white/80 backdrop-blur-xl transition hover:border-[#FFC61A]/40"
+            >
+              {qr}
+            </button>
+          ))}
+        </div>
+
+        {/* Barra inferior de mensaje */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void sendMessage();
+          }}
+          className="flex items-center gap-2 rounded-full border border-white/10 bg-[#0B1116]/85 p-1.5 pl-4 backdrop-blur-2xl"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          Actualizar
+          <input
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder={active.windowOpen ? 'Escribe un mensaje...' : 'Ventana de 24h cerrada'}
+            disabled={!active.windowOpen || sending}
+            className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-white/40 outline-none disabled:opacity-45"
+          />
+          <button
+            type="submit"
+            disabled={!active.windowOpen || sending || !draft.trim()}
+            aria-label="Enviar mensaje"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-500 text-[#05080B] shadow-[0_0_18px_rgba(34,197,94,0.35)] transition active:scale-[0.95] disabled:opacity-40"
+          >
+            <Send className="h-4 w-4" aria-hidden />
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  // ── Pantalla 3: Bandeja de entrada (Lista de chats) ──
+  return (
+    <div className="mx-auto w-full max-w-md pb-24">
+      <header className="mb-4">
+        <h1 className="font-display text-2xl font-extrabold text-white">WhatsApp</h1>
+        <p className="text-xs text-white/50">Bandeja de entrada</p>
+      </header>
+
+      {/* Buscador */}
+      <div className="relative mb-3">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" aria-hidden />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Buscar chat..."
+          className="h-10 w-full rounded-full border border-white/10 bg-[#0B1116]/75 pl-10 pr-4 text-xs text-white placeholder:text-white/40 backdrop-blur-xl outline-none focus:border-[#FFC61A]/50"
+        />
+      </div>
+
+      {/* Filtros */}
+      <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setFilter('all')}
+          className={`h-8 shrink-0 rounded-full px-3.5 text-xs font-bold transition ${
+            filter === 'all'
+              ? 'bg-[#FFC61A] text-[#05080B]'
+              : 'border border-white/10 bg-[#0B1116]/70 text-white/75'
+          }`}
+        >
+          Todos
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilter('waiting')}
+          className={`h-8 shrink-0 rounded-full px-3.5 text-xs font-bold transition ${
+            filter === 'waiting'
+              ? 'bg-rose-500 text-white'
+              : 'border border-white/10 bg-[#0B1116]/70 text-white/75'
+          }`}
+        >
+          Esperando asesor ({waitingCount})
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilter('gmail')}
+          className={`h-8 shrink-0 rounded-full px-3.5 text-xs font-bold transition ${
+            filter === 'gmail'
+              ? 'bg-emerald-500 text-[#05080B]'
+              : 'border border-white/10 bg-[#0B1116]/70 text-white/75'
+          }`}
+        >
+          Gmail
         </button>
       </div>
 
-      {aiStats && (
-        <div className="rounded-2xl border border-white/10 bg-[#0B1116] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-white/75">
-              <Sparkles className="h-4 w-4 text-gold-light" />
-              <span>Uso y gasto de IA (estimado)</span>
-              <span className="rounded-full bg-gold-primary/15 px-2 py-0.5 text-[11px] font-bold text-gold-light">
-                {aiStats.model}
-              </span>
-            </div>
-            <button
-              onClick={() => setShowAiLogs((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-semibold text-white/80 hover:bg-white/[0.08]"
-            >
-              {showAiLogs ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-              {showAiLogs ? 'Ocultar detalle' : 'Ver gasto por mensaje'}
-            </button>
-          </div>
+      {/* Lista de chats */}
+      {loading && chats.length === 0 ? (
+        <p className="py-10 text-center text-xs text-white/50">Cargando chats…</p>
+      ) : filteredChats.length === 0 ? (
+        <div className="rounded-2xl border border-white/10 bg-[#0B1116]/60 p-6 text-center text-xs text-white/50">
+          No hay chats en este filtro.
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {filteredChats.map((c) => {
+            const waiting = isWaitingHuman(c);
+            const lastMsg = c.pendingGmail || c.history?.[c.history.length - 1]?.text || 'Sin mensajes';
+            return (
+              <button
+                key={c.phone}
+                type="button"
+                onClick={() => setSelectedPhone(c.phone)}
+                className={`flex w-full items-center gap-3 rounded-[22px] border p-3.5 text-left backdrop-blur-xl transition active:scale-[0.99] ${
+                  waiting
+                    ? 'border-rose-500/60 bg-rose-500/[0.08] shadow-[0_0_24px_rgba(244,63,94,0.18)]'
+                    : 'border-white/10 bg-[#0B1116]/75 hover:border-white/20'
+                }`}
+              >
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/[0.08] text-xs font-extrabold text-[#FFD84D]">
+                  {c.name.slice(0, 2).toUpperCase()}
+                </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-            <div className="rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5">
-              <p className="text-[11px] text-white/50">Hoy ({aiStats.dayKey})</p>
-              <p className="mt-0.5 text-lg font-bold text-white">{fmtUsd(aiStats.today.costUsd)}</p>
-              <p className="text-[11px] text-white/55">{aiStats.today.requests} peticiones IA · {aiStats.today.totalTokens.toLocaleString('es-BO')} tokens</p>
-            </div>
-            <div className="rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5">
-              <p className="text-[11px] text-white/50">Total acumulado</p>
-              <p className="mt-0.5 flex items-center gap-1.5 text-lg font-bold text-gold-light">
-                <Coins className="h-4 w-4" />
-                {fmtUsd(aiStats.total.costUsd)}
-              </p>
-              <p className="text-[11px] text-white/55">{aiStats.total.requests} peticiones IA · {aiStats.total.totalTokens.toLocaleString('es-BO')} tokens</p>
-            </div>
-            <div className="rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5">
-              <p className="text-[11px] text-white/50">Respuestas gratis hoy</p>
-              <p className="mt-0.5 text-lg font-bold text-emerald-300">{aiStats.today.zeroTokenReplies}</p>
-              <p className="text-[11px] text-white/55">Menú y botones ($0.00)</p>
-            </div>
-            <div className="rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5">
-              <p className="text-[11px] text-white/50">Tarifa del modelo</p>
-              <p className="mt-0.5 text-xs font-semibold text-white/85">{aiStats.pricingLabel}</p>
-              <p className="mt-1 text-[11px] text-white/45">Se descuenta de tus créditos GCP</p>
-            </div>
-          </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-bold text-white">{c.name}</span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-white/35" aria-hidden />
+                  </div>
 
-          {showAiLogs && (
-            <div className="mt-3 overflow-x-auto rounded-xl border border-white/10 bg-[#080E12]">
-              <table className="w-full min-w-[540px] text-left text-xs">
-                <thead className="border-b border-white/10 text-[11px] uppercase tracking-wide text-white/45">
-                  <tr>
-                    <th className="px-3 py-2">Hora</th>
-                    <th className="px-3 py-2">Número</th>
-                    <th className="px-3 py-2">Pregunta</th>
-                    <th className="px-3 py-2 text-right">Tokens (ent/sal)</th>
-                    <th className="px-3 py-2 text-right">Costo est.</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5 text-white/80">
-                  {aiStats.recent.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-3 py-4 text-center text-white/45">
-                        Aún no se registran peticiones IA desde que se activó el contador.
-                      </td>
-                    </tr>
-                  ) : (
-                    aiStats.recent.map((log) => (
-                      <tr key={log.id}>
-                        <td className="whitespace-nowrap px-3 py-2 text-white/55">{formatTime(log.atMs)}</td>
-                        <td className="whitespace-nowrap px-3 py-2">+{log.phone}</td>
-                        <td className="max-w-[220px] truncate px-3 py-2 text-white/75">{log.preview}</td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right text-white/60">
-                          {log.inputTokens} / {log.outputTokens}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-gold-light">
-                          {fmtUsd(log.costUsd)}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                    {waiting ? (
+                      <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-300">
+                        Esperando · {formatAgoMins(c.needsHumanSinceMs || c.lastUserAtMs)}
+                      </span>
+                    ) : c.pendingGmail ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                        <Mail className="h-2.5 w-2.5" aria-hidden /> Gmail Play
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-semibold text-white/60">
+                        {c.aiPaused ? 'IA en pausa' : 'IA activa'}
+                      </span>
+                    )}
+                    {c.windowOpen && (
+                      <span className="text-[10px] text-white/40">{formatRemaining(c.windowRemainingMs)}</span>
+                    )}
+                  </div>
+
+                  <p className="mt-1 truncate text-xs text-white/60">{lastMsg}</p>
+                </div>
+              </button>
+            );
+          })}
         </div>
       )}
 
-      <div className="grid h-[72vh] min-h-[520px] overflow-hidden rounded-2xl border border-white/10 bg-[#0B1116] md:grid-cols-[320px_1fr]">
-        {/* Lista de conversaciones */}
-        <aside
-          className={`flex min-h-0 flex-col border-r border-white/10 bg-[#0D141A] ${
-            active ? 'hidden md:flex' : 'flex'
-          }`}
-        >
-          <div className="border-b border-white/10 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-white/50">
-            Conversaciones ({chats.length})
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-white/5">
-            {loading && chats.length === 0 ? (
-              <p className="p-4 text-sm text-white/50">Cargando chats...</p>
-            ) : chats.length === 0 ? (
-              <p className="p-4 text-sm text-white/50">Todavía no hay mensajes recibidos.</p>
-            ) : (
-              chats.map((c) => {
-                const last = c.history[c.history.length - 1];
-                const isSelected = c.phone === selectedPhone;
-                return (
-                  <button
-                    key={c.phone}
-                    onClick={() => {
-                      setSelectedPhone(c.phone);
-                      setError('');
-                    }}
-                    className={`w-full px-4 py-3.5 text-left transition ${
-                      isSelected ? 'bg-gold-primary/12' : 'hover:bg-white/[0.04]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-semibold text-white">{c.name || `+${c.phone}`}</span>
-                      <span className="shrink-0 text-[11px] text-white/45">{formatAgo(c.lastUserAtMs)}</span>
-                    </div>
-                    <p className="mt-0.5 text-[11px] text-white/45">+{c.phone}</p>
-                    <p className="mt-1 truncate text-xs text-white/70">
-                      {last ? (last.fromAdmin ? 'Tú: ' : last.role === 'model' ? 'IA: ' : '') + last.text : 'Sin mensajes'}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {c.aiPaused ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                          <UserCheck className="h-3 w-3" /> En tus manos
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                          <Bot className="h-3 w-3" /> IA activa
-                        </span>
-                      )}
-                      {c.pendingGmail && (
-                        <span className="rounded-full bg-gold-primary/15 px-2 py-0.5 text-[10px] font-semibold text-gold-light">
-                          Gmail pendiente
-                        </span>
-                      )}
-                      {!c.windowOpen && (
-                        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/55">
-                          +24h
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </aside>
-
-        {/* Ventana de chat */}
-        <section className={`flex min-h-0 flex-col bg-[#080E12] ${!active ? 'hidden md:flex' : 'flex'}`}>
-          {!active ? (
-            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center text-white/50">
-              <MessageCircle className="mb-3 h-10 w-10 text-gold-primary/40" />
-              <p className="text-base font-semibold text-white/80">Elige una conversación</p>
-              <p className="mt-1 max-w-sm text-sm">
-                Aquí ves lo que habló el cliente con la IA y puedes responderle directo desde <span className="text-gold-light">+591 73996252</span>.
-              </p>
-            </div>
-          ) : (
-            <>
-              {/* Header del chat */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0D141A] px-4 py-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  <button
-                    onClick={() => setSelectedPhone('')}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 text-white/80 md:hidden"
-                    aria-label="Volver"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                  </button>
-                  <div className="min-w-0">
-                    <p className="truncate font-bold text-white">{active.name}</p>
-                    <p className="text-xs text-white/50">+{active.phone}</p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                      active.windowOpen
-                        ? 'bg-emerald-500/15 text-emerald-300'
-                        : 'bg-amber-500/15 text-amber-300'
-                    }`}
-                  >
-                    {active.windowOpen ? (
-                      <>
-                        <ShieldCheck className="h-3.5 w-3.5" /> Gratis · {formatRemaining(active.windowRemainingMs)}
-                      </>
-                    ) : (
-                      <>
-                        <Clock className="h-3.5 w-3.5" /> Ventana 24h cerrada
-                      </>
-                    )}
-                  </span>
-
-                  <button
-                    onClick={() => void toggleAi()}
-                    disabled={toggling}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${
-                      active.aiPaused
-                        ? 'bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
-                        : 'bg-white/10 text-white/80 hover:bg-white/15'
-                    }`}
-                  >
-                    {active.aiPaused ? (
-                      <>
-                        <PlayCircle className="h-3.5 w-3.5" /> Reactivar IA
-                      </>
-                    ) : (
-                      <>
-                        <PauseCircle className="h-3.5 w-3.5" /> Pausar IA (2h)
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Gmail pendiente */}
-              {active.pendingGmail && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gold-primary/20 bg-gold-primary/10 px-4 py-2 text-xs text-gold-light">
-                  <span className="truncate">
-                    Gmail para Play Store: <strong>{active.pendingGmail}</strong>
-                  </span>
-                  <button
-                    onClick={() => void copyGmail(active.pendingGmail)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-gold-primary/20 px-2.5 py-1 font-semibold hover:bg-gold-primary/30"
-                  >
-                    {copiedGmail === active.pendingGmail ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" /> Copiado
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" /> Copiar
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
-
-              {/* Mensajes */}
-              <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
-                {active.history.map((m, idx) => {
-                  const isUser = m.role === 'user';
-                  const isAdmin = Boolean(m.fromAdmin);
-                  return (
-                    <div key={`${idx}-${m.atMs || 0}`} className={`flex ${isUser ? 'justify-start' : 'justify-end'}`}>
-                      <div
-                        className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words ${
-                          isUser
-                            ? 'rounded-tl-sm bg-[#162028] text-white'
-                            : isAdmin
-                              ? 'rounded-tr-sm bg-emerald-600/85 text-white'
-                              : 'rounded-tr-sm border border-gold-primary/20 bg-[#1B1A12] text-white/95'
-                        }`}
-                      >
-                        <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide opacity-70">
-                          {isUser ? (
-                            active.name
-                          ) : isAdmin ? (
-                            <>
-                              <UserCheck className="h-3 w-3" /> Tú (LlamaGO)
-                            </>
-                          ) : (
-                            <>
-                              <Bot className="h-3 w-3 text-gold-light" /> IA LlamaGO
-                            </>
-                          )}
-                          {m.atMs ? <span className="ml-auto font-normal">{formatTime(m.atMs)}</span> : null}
-                        </div>
-                        {m.text}
-                      </div>
-                    </div>
-                  );
-                })}
-                <div ref={endRef} />
-              </div>
-
-              {/* Respuestas rápidas */}
-              {active.windowOpen && (
-                <div className="no-scrollbar flex gap-2 overflow-x-auto border-t border-white/5 bg-[#0B1116] px-4 py-2">
-                  {QUICK_REPLIES.map((qr) => (
-                    <button
-                      key={qr}
-                      onClick={() => setDraft(qr)}
-                      className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/75 transition hover:border-gold-primary/40 hover:text-white"
-                    >
-                      {qr.slice(0, 38)}{qr.length > 38 ? '…' : ''}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {error && (
-                <div className="border-t border-red-500/20 bg-red-500/10 px-4 py-2 text-xs text-red-200">{error}</div>
-              )}
-
-              {/* Input de envío */}
-              <div className="border-t border-white/10 bg-[#0D141A] p-3">
-                {active.windowOpen ? (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void sendMessage();
-                    }}
-                    className="flex items-end gap-2"
-                  >
-                    <textarea
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          void sendMessage();
-                        }
-                      }}
-                      rows={1}
-                      placeholder="Escribe tu respuesta (al enviar se pausa la IA 2h)..."
-                      className="max-h-28 min-h-[42px] flex-1 resize-none rounded-xl border border-white/10 bg-[#080E12] px-3.5 py-2.5 text-sm text-white placeholder-white/40 focus:border-gold-primary/50 focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={sending || !draft.trim()}
-                      className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-black transition hover:bg-emerald-400 disabled:opacity-40"
-                      aria-label="Enviar mensaje"
-                    >
-                      <Send className="h-4 w-4" />
-                    </button>
-                  </form>
-                ) : (
-                  <p className="text-center text-xs text-white/55">
-                    Pasaron más de 24 h desde el último mensaje del cliente. Desactivamos el envío aquí para que <strong>Meta no te cobre nada</strong>; si vuelve a escribir, se abre de nuevo gratis.
-                  </p>
-                )}
-              </div>
-            </>
-          )}
-        </section>
-      </div>
+      {role === 'ADMIN' && (
+        <p className="mt-4 text-center text-[10px] text-white/35">
+          Vista de administrador · Costos de IA ocultos para Eric
+        </p>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebaseAdmin';
-import { isAdminRequest } from '@/lib/adminAuth';
+import { getAdminSession } from '@/lib/adminAuth';
 import {
   boliviaDayKey,
   GEMINI_INPUT_USD_PER_M,
@@ -32,11 +32,15 @@ export interface WhatsAppChatSummary {
   windowOpen: boolean;
   windowRemainingMs: number;
   aiPaused: boolean;
+  needsHumanSinceMs: number;
+  lastAdminAtMs: number;
   history: WhatsAppHistoryItem[];
 }
 
 export async function GET(req: NextRequest) {
-  if (!isAdminRequest(req)) return NextResponse.json({ ok: false }, { status: 401 });
+  const session = getAdminSession(req);
+  if (!session) return NextResponse.json({ ok: false }, { status: 401 });
+  const isAdmin = session.role === 'ADMIN';
   const db = getAdminDb();
   if (!db) return NextResponse.json({ ok: false, error: 'Firebase Admin sin configurar' }, { status: 503 });
 
@@ -96,6 +100,8 @@ export async function GET(req: NextRequest) {
       const data = d.data() || {};
       const lastUserAtMs = Number(data.lastUserAtMs || 0);
       const humanPauseUntilMs = Number(data.humanPauseUntilMs || 0);
+      const needsHumanSinceMs = Number(data.needsHumanSinceMs || 0);
+      const lastAdminAtMs = Number(data.lastAdminAtMs || 0);
       const remaining = Math.max(0, lastUserAtMs + FREE_WINDOW_MS - now);
       const rawHist = Array.isArray(data.history) ? data.history : [];
       const history: WhatsAppHistoryItem[] = rawHist
@@ -115,16 +121,25 @@ export async function GET(req: NextRequest) {
         windowOpen: remaining > 0,
         windowRemainingMs: remaining,
         aiPaused: humanPauseUntilMs > now,
+        needsHumanSinceMs,
+        lastAdminAtMs,
         history,
       };
     })
     .sort((a, b) => b.lastUserAtMs - a.lastUserAtMs);
 
-  return NextResponse.json({ ok: true, chats, aiStats, now });
+  return NextResponse.json({
+    ok: true,
+    role: session.role,
+    chats,
+    aiStats: isAdmin ? aiStats : null,
+    now,
+  });
 }
 
 export async function POST(req: NextRequest) {
-  if (!isAdminRequest(req)) return NextResponse.json({ ok: false }, { status: 401 });
+  const session = getAdminSession(req);
+  if (!session) return NextResponse.json({ ok: false }, { status: 401 });
   const db = getAdminDb();
   if (!db) return NextResponse.json({ ok: false, error: 'Firebase Admin sin configurar' }, { status: 503 });
 
@@ -143,7 +158,10 @@ export async function POST(req: NextRequest) {
   const now = Date.now();
 
   if (action === 'resume_ai') {
-    await chatRef.set({ humanPauseUntilMs: FieldValue.delete() }, { merge: true });
+    await chatRef.set(
+      { humanPauseUntilMs: FieldValue.delete(), needsHumanSinceMs: FieldValue.delete(), urgentReminderCount: 0 },
+      { merge: true },
+    );
     return NextResponse.json({ ok: true, aiPaused: false });
   }
 
@@ -207,6 +225,9 @@ export async function POST(req: NextRequest) {
         history: nextHist,
         humanPauseUntilMs: pauseUntil,
         lastAdminAtMs: now,
+        lastAdminUser: session.user,
+        needsHumanSinceMs: FieldValue.delete(),
+        urgentReminderCount: 0,
       },
       { merge: true },
     );
