@@ -240,29 +240,29 @@ export function WhatsAppInbox({
     return true;
   });
 
-  // ── Pantalla 4: Vista de conversación (Chat de WhatsApp) ──
+  // ── Pantalla 4: Vista de conversación (full-screen en móvil, se ajusta al teclado con 100dvh) ──
   if (active) {
     return (
-      <div className="mx-auto flex h-[calc(100dvh-7.5rem)] w-full max-w-md flex-col">
-        {/* Cabecera del chat */}
-        <header className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-[#1F2937] bg-[#0E141B] px-3 py-2.5">
+      <div className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-[#05080B] md:static md:z-auto md:mx-auto md:h-[calc(100dvh-7.5rem)] md:w-full md:max-w-2xl md:rounded-2xl md:border md:border-[#1F2937]">
+        {/* Cabecera fija del chat */}
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#1F2937] bg-[#0B1116] px-3 py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setSelectedPhone('')}
               aria-label="Volver a bandeja"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/[0.06] text-white/80 hover:text-white"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#1F2937] bg-[#161E27] text-white active:bg-[#1F2937]"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden />
             </button>
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#FFC61A]/20 text-xs font-extrabold text-[#FFD84D]">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#FFC61A]/40 bg-[#161E27] text-xs font-extrabold text-[#FFC61A]">
               {active.name.slice(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-white">{active.name}</p>
-              <div className="flex items-center gap-1.5 text-[10px] text-white/50">
-                <span className="truncate">+{active.phone}</span>
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 font-semibold text-emerald-300">
+              <p className="truncate text-sm font-bold leading-tight text-[#F9FAFB]">{active.name}</p>
+              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#9CA3AF]">
+                <span className="truncate tabular-nums">+{active.phone}</span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#22C55E]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#22C55E]">
                   <Clock className="h-2.5 w-2.5" aria-hidden />
                   {formatRemaining(active.windowRemainingMs)}
                 </span>
@@ -274,33 +274,33 @@ export function WhatsAppInbox({
             type="button"
             onClick={() => void toggleAi()}
             disabled={toggling}
-            className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-bold transition ${
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-bold ${
               active.aiPaused
-                ? 'border-[#FFC61A]/45 bg-[#FFC61A]/15 text-[#FFD84D]'
-                : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                ? 'border-[#FFC61A]/50 bg-[#FFC61A]/15 text-[#FFC61A]'
+                : 'border-[#22C55E]/40 bg-[#22C55E]/15 text-[#22C55E]'
             }`}
           >
             {active.aiPaused ? 'IA en pausa' : 'IA activa'}
           </button>
         </header>
 
-        {/* Burbujas de mensajes */}
-        <div className="no-scrollbar flex-1 space-y-2.5 overflow-y-auto px-1 pb-3">
+        {/* Lista de mensajes scrollable (se encoge limpia cuando abre el teclado) */}
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3 py-3">
           {active.history.map((m, i) => {
             const isOut = m.role === 'model';
             return (
               <div key={i} className={`flex ${isOut ? 'justify-end' : 'justify-start'}`}>
                 <div
-                  className={`max-w-[82%] rounded-[20px] px-3.5 py-2.5 text-[13px] leading-relaxed ${
+                  className={`max-w-[84%] rounded-2xl border px-3.5 py-2.5 text-[13.5px] leading-snug ${
                     isOut
-                      ? 'rounded-br-md border border-[#FFC61A]/25 bg-[#FFC61A]/15 text-white'
-                      : 'rounded-bl-md border border-[#1F2937] bg-[#0E141B] text-white/90'
+                      ? 'rounded-br-sm border-[#FFC61A]/30 bg-[#1C180E] text-[#F9FAFB]'
+                      : 'rounded-bl-sm border-[#1F2937] bg-[#0E141B] text-[#F9FAFB]'
                   }`}
                 >
                   <p className="whitespace-pre-wrap break-words">{m.text}</p>
-                  <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-white/45">
+                  <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-[#9CA3AF]">
                     <span>{formatTime(m.atMs)}</span>
-                    {isOut && <Check className="h-3 w-3 text-emerald-400" aria-hidden />}
+                    {isOut && <Check className="h-3 w-3 text-[#22C55E]" aria-hidden />}
                   </div>
                 </div>
               </div>
@@ -309,68 +309,74 @@ export function WhatsAppInbox({
           <div ref={endRef} />
         </div>
 
-        {/* Tarjeta Gmail detectado → Agregar a Play Console */}
-        {active.pendingGmail && (
-          <div className="mb-2.5 flex items-center justify-between gap-2 rounded-2xl border border-[#FFC61A]/35 bg-[#0E141B] px-3.5 py-2.5">
-            <div className="flex min-w-0 items-center gap-2">
-              <Mail className="h-4 w-4 shrink-0 text-[#FFC61A]" aria-hidden />
-              <span className="truncate text-xs font-semibold text-white">{active.pendingGmail}</span>
+        {/* Zona inferior fija sobre el teclado (nunca tapada por la barra de pestañas) */}
+        <div className="shrink-0 border-t border-[#1F2937] bg-[#0B1116] px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2">
+          {/* Tarjeta Gmail detectado → Agregar a Play Console */}
+          {active.pendingGmail && (
+            <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[#FFC61A]/40 bg-[#0E141B] px-3 py-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <Mail className="h-4 w-4 shrink-0 text-[#FFC61A]" aria-hidden />
+                <span className="truncate text-xs font-semibold text-white">{active.pendingGmail}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void addGmailToPlay(active)}
+                disabled={queueingGmail}
+                className="shrink-0 rounded-lg bg-[#FFC61A] px-3 py-1.5 text-[11px] font-black text-[#05080B] disabled:opacity-50"
+              >
+                {queueingGmail ? 'Agregando…' : 'Agregar a Play Console'}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => void addGmailToPlay(active)}
-              disabled={queueingGmail}
-              className="shrink-0 rounded-full bg-[#FFC61A] px-3.5 py-1.5 text-[11px] font-black text-[#05080B] transition active:scale-[0.97] disabled:opacity-50"
-            >
-              {queueingGmail ? 'Agregando…' : 'Agregar a Play Console'}
-            </button>
+          )}
+
+          {queuedGmailMsg && (
+            <p className="mb-1.5 text-center text-xs font-semibold text-[#22C55E]">{queuedGmailMsg}</p>
+          )}
+          {error && <p className="mb-1.5 text-center text-xs font-semibold text-[#F43F5E]">{error}</p>}
+
+          {/* Respuestas rápidas */}
+          <div className="no-scrollbar mb-2 flex gap-1.5 overflow-x-auto">
+            {QUICK_REPLIES.map((qr) => (
+              <button
+                key={qr}
+                type="button"
+                onClick={() => setDraft(qr)}
+                className="shrink-0 rounded-full border border-[#1F2937] bg-[#0E141B] px-3 py-1 text-[11px] font-medium text-[#D1D5DB] active:bg-[#161E27]"
+              >
+                {qr}
+              </button>
+            ))}
           </div>
-        )}
 
-        {queuedGmailMsg && (
-          <p className="mb-2 text-center text-xs font-semibold text-emerald-300">{queuedGmailMsg}</p>
-        )}
-        {error && <p className="mb-2 text-center text-xs text-rose-300">{error}</p>}
-
-        {/* Respuestas rápidas */}
-        <div className="no-scrollbar mb-2.5 flex gap-2 overflow-x-auto">
-          {QUICK_REPLIES.map((qr) => (
-            <button
-              key={qr}
-              type="button"
-              onClick={() => setDraft(qr)}
-              className="shrink-0 rounded-full border border-[#1F2937] bg-[#0E141B] px-3 py-1.5 text-[11px] font-medium text-white/80 transition hover:border-[#FFC61A]/40"
-            >
-              {qr}
-            </button>
-          ))}
-        </div>
-
-        {/* Barra inferior de mensaje */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void sendMessage();
-          }}
-          className="flex items-center gap-2 rounded-full border border-[#1F2937] bg-[#0E141B] p-1.5 pl-4"
-        >
-          <input
-            type="text"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder={active.windowOpen ? 'Escribe un mensaje...' : 'Ventana de 24h cerrada'}
-            disabled={!active.windowOpen || sending}
-            className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-white/40 outline-none disabled:opacity-45"
-          />
-          <button
-            type="submit"
-            disabled={!active.windowOpen || sending || !draft.trim()}
-            aria-label="Enviar mensaje"
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-500 text-[#05080B] transition active:scale-[0.95] disabled:opacity-40"
+          {/* Campo de texto (16px para que Android/iOS no hagan zoom) + botón enviar */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void sendMessage();
+            }}
+            className="flex items-center gap-2"
           >
-            <Send className="h-4 w-4" aria-hidden />
-          </button>
-        </form>
+            <input
+              type="text"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onFocus={() => {
+                window.setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 180);
+              }}
+              placeholder={active.windowOpen ? 'Escribe un mensaje...' : 'Ventana de 24h cerrada'}
+              disabled={!active.windowOpen || sending}
+              className="h-11 min-w-0 flex-1 rounded-full border border-[#1F2937] bg-[#05080B] px-4 text-base text-[#F9FAFB] placeholder:text-[#6B7280] outline-none focus:border-[#FFC61A]/60 disabled:opacity-45"
+            />
+            <button
+              type="submit"
+              disabled={!active.windowOpen || sending || !draft.trim()}
+              aria-label="Enviar mensaje"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#22C55E] text-[#05080B] disabled:opacity-40"
+            >
+              <Send className="h-4 w-4" aria-hidden />
+            </button>
+          </form>
+        </div>
       </div>
     );
   }
