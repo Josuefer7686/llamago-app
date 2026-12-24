@@ -41,6 +41,28 @@ export async function GET(req: NextRequest) {
   if (!db) return NextResponse.json({ ok: false, error: 'Firebase Admin sin configurar' }, { status: 503 });
 
   const base = cfg.kind === 'group' ? db.collectionGroup(cfg.path) : db.collection(cfg.path);
+
+  // Modo JSON directo (`?mode=json`): evita el buffering de SSE en Firebase Hosting / Fastly
+  // y carga todas las colecciones y Overview en < 400 ms.
+  if (req.nextUrl.searchParams.get('mode') === 'json') {
+    try {
+      const snap = await base.limit(MAX_DOCS).get();
+      return NextResponse.json(
+        {
+          ok: true,
+          total: snap.size,
+          truncated: snap.size >= MAX_DOCS,
+          docs: snap.docs.map((d) => ({ id: d.id, path: d.ref.path, data: serialize(d.data()) })),
+          at: Date.now(),
+        },
+        { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },
+      );
+    } catch (err) {
+      console.error('JSON admin stream error:', cfg.id, err);
+      return NextResponse.json({ ok: false, error: 'No se pudo leer esta colección.' }, { status: 500 });
+    }
+  }
+
   const encoder = new TextEncoder();
   let cleanup: () => void = () => {};
 
