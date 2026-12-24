@@ -65,11 +65,11 @@ export const adminApi = {
     const r = await fetch('/api/admin/login', { cache: 'no-store' });
     return r.json();
   },
-  async login(profile: 'fernando' | 'eric', password: string) {
+  async login(profile: 'fernando' | 'eric', pin: string, mode: 'login' | 'setup' = 'login') {
     const r = await fetch('/api/admin/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ profile, password }),
+      body: JSON.stringify({ profile, pin, mode }),
     });
     const j = await r.json();
     if (r.ok && j.ok && j.session) {

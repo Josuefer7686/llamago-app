@@ -30,7 +30,7 @@ function fmtAgo(ms: number): string {
 }
 
 /**
- * Pantalla 2: Resumen operativo fiel al diseño glassmorphism (sin datos de dinero ni recargas).
+ * Pantalla 2 (60 fps matte OLED, sin blur ni sombras pesadas): Resumen operativo.
  */
 export function ManagerOverview({
   userName,
@@ -77,31 +77,26 @@ export function ManagerOverview({
 
   return (
     <div className="mx-auto w-full max-w-md pb-24">
-      {/* Saludo superior */}
-      <header className="mb-5 flex items-center gap-3">
-        <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#FFC61A]">
-          <img src="/logo.png" alt="LlamaGO" className="h-8 w-8 object-contain" />
-        </div>
+      <header className="mb-4 flex items-center justify-between">
         <div>
-          <h1 className="font-display text-xl font-extrabold leading-tight text-white">
+          <h1 className="font-display text-xl font-extrabold text-[#F9FAFB]">
             Hola, {userName.split(' ')[0]}
           </h1>
-          <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-white/60">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34D399]" />
-            En vivo
-          </p>
+          <p className="text-xs text-[#9CA3AF]">Resumen en vivo</p>
         </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1F2937] bg-[#0E141B] px-2.5 py-1 text-[11px] font-bold text-[#22C55E]">
+          <span className="h-2 w-2 rounded-full bg-[#22C55E]" />
+          En vivo
+        </span>
       </header>
 
-      {/* Selector de ciudad Riberalta | Santa Cruz */}
-      <div className="mb-5 grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-[#0B1116]/70 p-1 backdrop-blur-xl">
+      {/* Selector Riberalta | Santa Cruz */}
+      <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl border border-[#1F2937] bg-[#0E141B] p-1">
         <button
           type="button"
           onClick={() => setRegion('RIBERALTA')}
-          className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition ${
-            region === 'RIBERALTA'
-              ? 'border border-[#FFC61A]/40 bg-[#FFC61A]/15 text-[#FFD84D]'
-              : 'text-white/55 hover:text-white'
+          className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-bold ${
+            region === 'RIBERALTA' ? 'bg-[#161E27] text-[#FFC61A]' : 'text-[#9CA3AF]'
           }`}
         >
           <MapPin className="h-3.5 w-3.5" aria-hidden /> Riberalta
@@ -109,78 +104,71 @@ export function ManagerOverview({
         <button
           type="button"
           onClick={() => setRegion('SANTA_CRUZ')}
-          className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition ${
-            region === 'SANTA_CRUZ'
-              ? 'border border-[#FFC61A]/40 bg-[#FFC61A]/15 text-[#FFD84D]'
-              : 'text-white/55 hover:text-white'
+          className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-bold ${
+            region === 'SANTA_CRUZ' ? 'bg-[#161E27] text-[#FFC61A]' : 'text-[#9CA3AF]'
           }`}
         >
           <Navigation className="h-3.5 w-3.5" aria-hidden /> Santa Cruz
         </button>
       </div>
 
-      {/* Cuadrícula 2×2 de KPIs */}
+      {/* KPIs 2×2 planos */}
       <section className="grid grid-cols-2 gap-3">
-        <div className="rounded-[22px] border border-white/10 bg-[#0B1116]/75 p-4 backdrop-blur-xl">
+        <div className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-4">
           <div className="flex items-start justify-between">
-            <span className="font-display text-3xl font-extrabold tabular-nums text-[#FFC61A] drop-shadow-[0_0_12px_rgba(255,198,26,0.3)]">
+            <span className="font-display text-3xl font-extrabold tabular-nums text-[#FFC61A]">
               {data ? displayedDrivers : '–'}
             </span>
-            <Car className="h-4 w-4 text-[#FFC61A]/80" aria-hidden />
+            <Car className="h-4 w-4 text-[#FFC61A]" aria-hidden />
           </div>
-          <p className="mt-2 text-xs font-semibold text-white/85">Conductores en línea</p>
-          <p className="mt-0.5 text-[11px] text-white/45">
-            Riberalta {rbtCount} · SCZ {sczCount}
+          <p className="mt-1.5 text-xs font-semibold text-[#F9FAFB]">Conductores en línea</p>
+          <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+            RBT {rbtCount} · SCZ {sczCount}
           </p>
         </div>
 
-        <div className="rounded-[22px] border border-white/10 bg-[#0B1116]/75 p-4 backdrop-blur-xl">
+        <div className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-4">
           <div className="flex items-start justify-between">
-            <span className="font-display text-3xl font-extrabold tabular-nums text-white">
+            <span className="font-display text-3xl font-extrabold tabular-nums text-[#F9FAFB]">
               {data ? data.activeRides : '–'}
             </span>
-            <Navigation className="h-4 w-4 text-white/55" aria-hidden />
+            <Navigation className="h-4 w-4 text-[#9CA3AF]" aria-hidden />
           </div>
-          <p className="mt-2 text-xs font-semibold text-white/85">Viajes en curso</p>
-          <p className="mt-0.5 text-[11px] text-white/45">
-            {data ? `${data.searchingRides} buscando` : 'Actualizando…'}
+          <p className="mt-1.5 text-xs font-semibold text-[#F9FAFB]">Viajes en curso</p>
+          <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
+            {data ? `${data.searchingRides} buscando` : 'Cargando…'}
           </p>
         </div>
 
-        <div className="rounded-[22px] border border-white/10 bg-[#0B1116]/75 p-4 backdrop-blur-xl">
+        <div className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-4">
           <div className="flex items-start justify-between">
-            <span className="font-display text-3xl font-extrabold tabular-nums text-white">
+            <span className="font-display text-3xl font-extrabold tabular-nums text-[#F9FAFB]">
               {data ? data.todayCompletedTrips : '–'}
             </span>
-            <CalendarDays className="h-4 w-4 text-white/55" aria-hidden />
+            <CalendarDays className="h-4 w-4 text-[#9CA3AF]" aria-hidden />
           </div>
-          <p className="mt-2 text-xs font-semibold text-white/85">Viajes hoy</p>
-          <p className="mt-0.5 text-[11px] text-white/45">Completados</p>
+          <p className="mt-1.5 text-xs font-semibold text-[#F9FAFB]">Viajes hoy</p>
+          <p className="mt-0.5 text-[11px] text-[#9CA3AF]">Completados</p>
         </div>
 
-        <div className="rounded-[22px] border border-emerald-400/25 bg-[#0B1116]/75 p-4 backdrop-blur-xl">
+        <div className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-4">
           <div className="flex items-start justify-between">
-            <span className="font-display text-3xl font-extrabold tabular-nums text-emerald-400">
+            <span className="font-display text-3xl font-extrabold tabular-nums text-[#22C55E]">
               {data ? data.whatsappWaitingHuman : '–'}
             </span>
-            <span className="relative flex h-3 w-3">
-              {(data?.whatsappWaitingHuman ?? 0) > 0 && (
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              )}
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-400" />
-            </span>
+            <span className="h-2.5 w-2.5 rounded-full bg-[#22C55E]" />
           </div>
-          <p className="mt-2 text-xs font-semibold text-white/85">Chats esperando</p>
-          <p className="mt-0.5 text-[11px] text-emerald-300/75">Asesor humano</p>
+          <p className="mt-1.5 text-xs font-semibold text-[#F9FAFB]">Chats esperando</p>
+          <p className="mt-0.5 text-[11px] text-[#22C55E]">Asesor humano</p>
         </div>
       </section>
 
       {/* Actividad reciente */}
-      <section className="mt-6">
-        <h2 className="mb-3 text-sm font-bold text-white/90">Actividad reciente</h2>
-        <div className="space-y-2.5">
+      <section className="mt-5">
+        <h2 className="mb-2.5 text-sm font-bold text-[#F9FAFB]">Actividad reciente</h2>
+        <div className="space-y-2">
           {recentChats.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-[#0B1116]/60 p-4 text-center text-xs text-white/50">
+            <div className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-4 text-center text-xs text-[#9CA3AF]">
               Sin conversaciones recientes todavía.
             </div>
           ) : (
@@ -191,21 +179,21 @@ export function ManagerOverview({
                   key={c.phone}
                   type="button"
                   onClick={() => onOpenChat(c.phone)}
-                  className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-[#0B1116]/70 px-3.5 py-3 text-left backdrop-blur-xl transition hover:border-white/20"
+                  className="flex w-full items-center gap-3 rounded-2xl border border-[#1F2937] bg-[#0E141B] px-3.5 py-3 text-left active:bg-[#161E27]"
                 >
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/[0.08] text-xs font-bold text-[#FFD84D]">
+                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#161E27] text-xs font-bold text-[#FFC61A]">
                     {c.name.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-bold text-white">{c.name}</span>
-                      <span className="shrink-0 text-[11px] tabular-nums text-white/45">
+                      <span className="truncate text-sm font-bold text-[#F9FAFB]">{c.name}</span>
+                      <span className="shrink-0 text-[11px] tabular-nums text-[#9CA3AF]">
                         {fmtAgo(c.lastUserAtMs)}
                       </span>
                     </div>
-                    <p className="truncate text-xs text-white/55">{lastMsg}</p>
+                    <p className="truncate text-xs text-[#9CA3AF]">{lastMsg}</p>
                   </div>
-                  <MessageCircle className="h-4 w-4 shrink-0 text-emerald-400/80" aria-hidden />
+                  <MessageCircle className="h-4 w-4 shrink-0 text-[#22C55E]" aria-hidden />
                 </button>
               );
             })

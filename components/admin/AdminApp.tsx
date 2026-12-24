@@ -31,7 +31,7 @@ export function AdminApp() {
   const [session, setSession] = useState<Session>('checking');
   const [userSession, setUserSession] = useState<LoginSession | null>(null);
   const [configured, setConfigured] = useState(true);
-  const [managerConfigured, setManagerConfigured] = useState(true);
+  const [pins, setPins] = useState<{ fernando: boolean; eric: boolean }>({ fernando: false, eric: false });
   const [view, setView] = useState<string>('overview');
   const [waInitialPhone, setWaInitialPhone] = useState<string>('');
   const [urgentAlert, setUrgentAlert] = useState<{ phone: string; name: string; mins: number } | null>(null);
@@ -47,7 +47,7 @@ export function AdminApp() {
       const r = await fetch('/api/admin/login', { cache: 'no-store' });
       const j = await r.json();
       setConfigured(Boolean(j.configured));
-      setManagerConfigured(Boolean(j.managerConfigured));
+      if (j.pins) setPins({ fernando: Boolean(j.pins.fernando), eric: Boolean(j.pins.eric) });
       if (j.ok && j.session) {
         setUserSession(j.session as LoginSession);
         setSession('in');
@@ -205,8 +205,9 @@ export function AdminApp() {
     return (
       <AdminLogin
         configured={configured}
-        managerConfigured={managerConfigured}
+        pins={pins}
         onSuccess={(s) => {
+          setPins((prev) => ({ ...prev, [s.user]: true }));
           setUserSession(s);
           setSession('in');
           if (s.role === 'MANAGER' && !canAccessSection('MANAGER', view)) go('whatsapp');
@@ -240,7 +241,7 @@ export function AdminApp() {
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-white/10 bg-background/95 px-4 py-3 backdrop-blur md:px-6">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-[#1F2937] bg-[#05080B] px-4 py-3 md:px-6">
         <div className="flex items-center gap-3">
           <img src="/wordmark.png" alt="LlamaGO" className="h-11 w-auto" />
           <p className="font-display text-lg font-extrabold italic"><span className="ml-1 hidden font-sans text-sm font-semibold not-italic text-text-secondary sm:inline">Panel de administración</span></p>
@@ -427,14 +428,14 @@ export function AdminApp() {
         </main>
       </div>
 
-      {/* Barra inferior flotante estilo iOS (móvil) */}
+      {/* Barra inferior sólida 60fps (móvil) */}
       <nav
         aria-label="Navegación principal móvil"
-        className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-[#0B1116]/85 px-2.5 py-1.5 backdrop-blur-2xl shadow-[0_16px_40px_rgba(0,0,0,0.75)] md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-[#1F2937] bg-[#0B1116] px-2 pb-2 pt-1.5 md:hidden"
       >
         {[
-          { id: 'overview', label: 'Resumen', icon: LayoutDashboard },
-          { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
+          { id: 'overview', label: 'Inicio', icon: LayoutDashboard },
+          { id: 'whatsapp', label: 'Chats', icon: MessageCircle },
           { id: 'social', label: 'Redes', icon: Share2 },
         ].map((item) => {
           const Icon = item.icon;
@@ -444,13 +445,11 @@ export function AdminApp() {
               key={item.id}
               type="button"
               onClick={() => go(item.id)}
-              className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
-                active
-                  ? 'bg-[#FFC61A]/15 text-[#FFD84D]'
-                  : 'text-white/55 hover:text-white'
+              className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold ${
+                active ? 'text-[#FFC61A]' : 'text-[#9CA3AF]'
               }`}
             >
-              <Icon className="h-4 w-4" aria-hidden />
+              <Icon className="h-5 w-5" aria-hidden />
               <span>{item.label}</span>
             </button>
           );

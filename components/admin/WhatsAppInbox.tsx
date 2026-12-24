@@ -245,7 +245,7 @@ export function WhatsAppInbox({
     return (
       <div className="mx-auto flex h-[calc(100dvh-7.5rem)] w-full max-w-md flex-col">
         {/* Cabecera del chat */}
-        <header className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#0B1116]/80 px-3 py-2.5 backdrop-blur-xl">
+        <header className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-[#1F2937] bg-[#0E141B] px-3 py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
@@ -291,10 +291,10 @@ export function WhatsAppInbox({
             return (
               <div key={i} className={`flex ${isOut ? 'justify-end' : 'justify-start'}`}>
                 <div
-                  className={`max-w-[82%] rounded-[20px] px-3.5 py-2.5 text-[13px] leading-relaxed backdrop-blur-xl ${
+                  className={`max-w-[82%] rounded-[20px] px-3.5 py-2.5 text-[13px] leading-relaxed ${
                     isOut
                       ? 'rounded-br-md border border-[#FFC61A]/25 bg-[#FFC61A]/15 text-white'
-                      : 'rounded-bl-md border border-white/10 bg-[#0B1116]/85 text-white/90'
+                      : 'rounded-bl-md border border-[#1F2937] bg-[#0E141B] text-white/90'
                   }`}
                 >
                   <p className="whitespace-pre-wrap break-words">{m.text}</p>
@@ -311,7 +311,7 @@ export function WhatsAppInbox({
 
         {/* Tarjeta Gmail detectado → Agregar a Play Console */}
         {active.pendingGmail && (
-          <div className="mb-2.5 flex items-center justify-between gap-2 rounded-2xl border border-[#FFC61A]/35 bg-[#0B1116]/90 px-3.5 py-2.5 backdrop-blur-xl">
+          <div className="mb-2.5 flex items-center justify-between gap-2 rounded-2xl border border-[#FFC61A]/35 bg-[#0E141B] px-3.5 py-2.5">
             <div className="flex min-w-0 items-center gap-2">
               <Mail className="h-4 w-4 shrink-0 text-[#FFC61A]" aria-hidden />
               <span className="truncate text-xs font-semibold text-white">{active.pendingGmail}</span>
@@ -339,7 +339,7 @@ export function WhatsAppInbox({
               key={qr}
               type="button"
               onClick={() => setDraft(qr)}
-              className="shrink-0 rounded-full border border-white/10 bg-[#0B1116]/80 px-3 py-1.5 text-[11px] font-medium text-white/80 backdrop-blur-xl transition hover:border-[#FFC61A]/40"
+              className="shrink-0 rounded-full border border-[#1F2937] bg-[#0E141B] px-3 py-1.5 text-[11px] font-medium text-white/80 transition hover:border-[#FFC61A]/40"
             >
               {qr}
             </button>
@@ -352,7 +352,7 @@ export function WhatsAppInbox({
             e.preventDefault();
             void sendMessage();
           }}
-          className="flex items-center gap-2 rounded-full border border-white/10 bg-[#0B1116]/85 p-1.5 pl-4 backdrop-blur-2xl"
+          className="flex items-center gap-2 rounded-full border border-[#1F2937] bg-[#0E141B] p-1.5 pl-4"
         >
           <input
             type="text"
@@ -366,7 +366,7 @@ export function WhatsAppInbox({
             type="submit"
             disabled={!active.windowOpen || sending || !draft.trim()}
             aria-label="Enviar mensaje"
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-500 text-[#05080B] shadow-[0_0_18px_rgba(34,197,94,0.35)] transition active:scale-[0.95] disabled:opacity-40"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-500 text-[#05080B] transition active:scale-[0.95] disabled:opacity-40"
           >
             <Send className="h-4 w-4" aria-hidden />
           </button>
@@ -391,7 +391,7 @@ export function WhatsAppInbox({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Buscar chat..."
-          className="h-10 w-full rounded-full border border-white/10 bg-[#0B1116]/75 pl-10 pr-4 text-xs text-white placeholder:text-white/40 backdrop-blur-xl outline-none focus:border-[#FFC61A]/50"
+          className="h-10 w-full rounded-full border border-[#1F2937] bg-[#0E141B] pl-10 pr-4 text-xs text-white placeholder:text-white/40 outline-none focus:border-[#FFC61A]/50"
         />
       </div>
 
@@ -403,7 +403,7 @@ export function WhatsAppInbox({
           className={`h-8 shrink-0 rounded-full px-3.5 text-xs font-bold transition ${
             filter === 'all'
               ? 'bg-[#FFC61A] text-[#05080B]'
-              : 'border border-white/10 bg-[#0B1116]/70 text-white/75'
+              : 'border border-[#1F2937] bg-[#0E141B] text-white/75'
           }`}
         >
           Todos
@@ -414,7 +414,7 @@ export function WhatsAppInbox({
           className={`h-8 shrink-0 rounded-full px-3.5 text-xs font-bold transition ${
             filter === 'waiting'
               ? 'bg-rose-500 text-white'
-              : 'border border-white/10 bg-[#0B1116]/70 text-white/75'
+              : 'border border-[#1F2937] bg-[#0E141B] text-white/75'
           }`}
         >
           Esperando asesor ({waitingCount})
@@ -425,7 +425,7 @@ export function WhatsAppInbox({
           className={`h-8 shrink-0 rounded-full px-3.5 text-xs font-bold transition ${
             filter === 'gmail'
               ? 'bg-emerald-500 text-[#05080B]'
-              : 'border border-white/10 bg-[#0B1116]/70 text-white/75'
+              : 'border border-[#1F2937] bg-[#0E141B] text-white/75'
           }`}
         >
           Gmail
@@ -436,7 +436,7 @@ export function WhatsAppInbox({
       {loading && chats.length === 0 ? (
         <p className="py-10 text-center text-xs text-white/50">Cargando chats…</p>
       ) : filteredChats.length === 0 ? (
-        <div className="rounded-2xl border border-white/10 bg-[#0B1116]/60 p-6 text-center text-xs text-white/50">
+        <div className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-6 text-center text-xs text-white/50">
           No hay chats en este filtro.
         </div>
       ) : (
@@ -449,10 +449,10 @@ export function WhatsAppInbox({
                 key={c.phone}
                 type="button"
                 onClick={() => setSelectedPhone(c.phone)}
-                className={`flex w-full items-center gap-3 rounded-[22px] border p-3.5 text-left backdrop-blur-xl transition active:scale-[0.99] ${
+                className={`flex w-full items-center gap-3 rounded-[22px] border p-3.5 text-left transition active:scale-[0.99] ${
                   waiting
-                    ? 'border-rose-500/60 bg-rose-500/[0.08] shadow-[0_0_24px_rgba(244,63,94,0.18)]'
-                    : 'border-white/10 bg-[#0B1116]/75 hover:border-white/20'
+                    ? 'border-rose-500/60 bg-rose-500/[0.08]'
+                    : 'border-[#1F2937] bg-[#0E141B] hover:border-white/20'
                 }`}
               >
                 <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/[0.08] text-xs font-extrabold text-[#FFD84D]">

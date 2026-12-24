@@ -300,7 +300,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
             type="button"
             onClick={() => setSubView('home')}
             aria-label="Volver a Redes Sociales"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-[#0B1116]/80 text-white/80 hover:text-white"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#1F2937] bg-[#0E141B] text-white/80 hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
           </button>
@@ -314,7 +314,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
         {error && <p className="mb-3 text-center text-xs text-rose-300">{error}</p>}
 
         {/* Tarjeta TikTok */}
-        <section className="rounded-[24px] border border-white/10 bg-[#0B1116]/75 p-4 backdrop-blur-xl">
+        <section className="rounded-[24px] border border-[#1F2937] bg-[#0E141B] p-4">
           <div className="mb-3.5 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="text-lg font-black text-white">♪</span>
@@ -337,7 +337,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
                 value={ttForm.handle}
                 onChange={(e) => setTtForm((p) => ({ ...p, handle: e.target.value }))}
                 placeholder="@llamago.bo"
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-white/30 outline-none focus:border-[#FFC61A]/60"
+                className="h-10 w-full rounded-xl border border-[#1F2937] bg-[#05080B] px-3 text-xs text-white placeholder:text-white/30 outline-none focus:border-[#FFC61A]/60"
               />
             </div>
             <div>
@@ -347,7 +347,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
                 value={ttForm.url}
                 onChange={(e) => setTtForm((p) => ({ ...p, url: e.target.value }))}
                 placeholder="https://tiktok.com/@llamago.bo"
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-white/30 outline-none focus:border-[#FFC61A]/60"
+                className="h-10 w-full rounded-xl border border-[#1F2937] bg-[#05080B] px-3 text-xs text-white placeholder:text-white/30 outline-none focus:border-[#FFC61A]/60"
               />
             </div>
             <div>
@@ -357,7 +357,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
                 value={ttForm.notes}
                 onChange={(e) => setTtForm((p) => ({ ...p, notes: e.target.value }))}
                 placeholder="Videos cortos Riberalta y SCZ"
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-white/30 outline-none focus:border-[#FFC61A]/60"
+                className="h-10 w-full rounded-xl border border-[#1F2937] bg-[#05080B] px-3 text-xs text-white placeholder:text-white/30 outline-none focus:border-[#FFC61A]/60"
               />
             </div>
             <div className="flex justify-end pt-1">
@@ -365,7 +365,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
                 type="button"
                 onClick={() => void saveAccount('tiktok')}
                 disabled={savingAcc === 'tiktok'}
-                className="h-9 rounded-full bg-[#FFC61A] px-5 text-xs font-black text-[#05080B] shadow-[0_0_20px_rgba(255,198,26,0.25)] transition active:scale-[0.97] disabled:opacity-50"
+                className="h-9 rounded-full bg-[#FFC61A] px-5 text-xs font-black text-[#05080B] transition active:scale-[0.97] disabled:opacity-50"
               >
                 {savingAcc === 'tiktok' ? 'Guardando…' : 'Guardar TikTok'}
               </button>
@@ -374,7 +374,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
         </section>
 
         {/* Tarjeta Facebook */}
-        <section className="mt-4 rounded-[24px] border border-white/10 bg-[#0B1116]/75 p-4 backdrop-blur-xl">
+        <section className="mt-4 rounded-[24px] border border-[#1F2937] bg-[#0E141B] p-4">
           <div className="mb-3.5 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="grid h-6 w-6 place-items-center rounded-full bg-sky-500 text-xs font-black text-white">f</span>
@@ -397,7 +397,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
                 value={fbForm.handle}
                 onChange={(e) => setFbForm((p) => ({ ...p, handle: e.target.value }))}
                 placeholder="LlamaGO Bolivia"
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-white/30 outline-none focus:border-[#FFC61A]/60"
+                className="h-10 w-full rounded-xl border border-[#1F2937] bg-[#05080B] px-3 text-xs text-white placeholder:text-white/30 outline-none focus:border-[#FFC61A]/60"
               />
             </div>
             <div>
@@ -407,7 +407,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
                 value={fbForm.url}
                 onChange={(e) => setFbForm((p) => ({ ...p, url: e.target.value }))}
                 placeholder="https://facebook.com/llamago"
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-white/30 outline-none focus:border-[#FFC61A]/60"
+                className="h-10 w-full rounded-xl border border-[#1F2937] bg-[#05080B] px-3 text-xs text-white placeholder:text-white/30 outline-none focus:border-[#FFC61A]/60"
               />
             </div>
             <div className="flex justify-end pt-1">
@@ -415,7 +415,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
                 type="button"
                 onClick={() => void saveAccount('facebook')}
                 disabled={savingAcc === 'facebook'}
-                className="h-9 rounded-full border border-white/15 bg-white/[0.08] px-5 text-xs font-bold text-white transition hover:bg-white/[0.14] active:scale-[0.97] disabled:opacity-50"
+                className="h-9 rounded-full border border-[#1F2937] bg-white/[0.08] px-5 text-xs font-bold text-white transition hover:bg-white/[0.14] active:scale-[0.97] disabled:opacity-50"
               >
                 {savingAcc === 'facebook' ? 'Guardando…' : 'Guardar Facebook'}
               </button>
@@ -441,7 +441,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
               type="button"
               onClick={() => setSubView('home')}
               aria-label="Volver a Redes Sociales"
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-[#0B1116]/80 text-white/80 hover:text-white"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#1F2937] bg-[#0E141B] text-white/80 hover:text-white"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden />
             </button>
@@ -474,7 +474,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
               className={`h-8 shrink-0 rounded-full px-3.5 text-xs font-bold transition ${
                 postFilter === tab.id
                   ? 'bg-[#FFC61A] text-[#05080B]'
-                  : 'border border-white/10 bg-[#0B1116]/70 text-white/75'
+                  : 'border border-[#1F2937] bg-[#0E141B] text-white/75'
               }`}
             >
               {tab.label}
@@ -488,14 +488,14 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
         {/* Lista de publicaciones */}
         <div className="space-y-2.5">
           {filteredPosts.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-[#0B1116]/60 p-5 text-center text-xs text-white/50">
+            <div className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-5 text-center text-xs text-white/50">
               Todavía no hay publicaciones en este filtro.
             </div>
           ) : (
             filteredPosts.slice(0, 6).map((p) => (
               <div
                 key={p.id}
-                className="rounded-[22px] border border-white/10 bg-[#0B1116]/75 p-4 backdrop-blur-xl"
+                className="rounded-[22px] border border-[#1F2937] bg-[#0E141B] p-4"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold text-white/70">{PLATFORM_LABEL[p.platform]}</span>
@@ -533,12 +533,12 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
         {composerOpen && (
           <form
             onSubmit={createPost}
-            className="mt-4 rounded-[26px] border border-white/10 bg-[#0B1116]/90 p-4 backdrop-blur-2xl"
+            className="mt-4 rounded-[26px] border border-[#1F2937] bg-[#0E141B] p-4"
           >
             <h2 className="mb-3 font-display text-base font-extrabold text-white">Nueva publicación</h2>
 
             {/* Selector TikTok | Facebook | Ambas */}
-            <div className="mb-3 grid grid-cols-3 gap-1.5 rounded-2xl border border-white/10 bg-black/40 p-1">
+            <div className="mb-3 grid grid-cols-3 gap-1.5 rounded-2xl border border-[#1F2937] bg-[#05080B] p-1">
               {(['tiktok', 'facebook', 'both'] as SocialPost['platform'][]).map((plat) => (
                 <button
                   key={plat}
@@ -561,28 +561,28 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
                 value={postTitle}
                 onChange={(e) => setPostTitle(e.target.value)}
                 placeholder="Título"
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-white/40 outline-none focus:border-[#FFC61A]/60"
+                className="h-10 w-full rounded-xl border border-[#1F2937] bg-[#05080B] px-3 text-xs text-white placeholder:text-white/40 outline-none focus:border-[#FFC61A]/60"
               />
               <textarea
                 value={postCaption}
                 onChange={(e) => setPostCaption(e.target.value)}
                 placeholder="Texto / Caption"
                 rows={2}
-                className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white placeholder:text-white/40 outline-none focus:border-[#FFC61A]/60"
+                className="w-full rounded-xl border border-[#1F2937] bg-[#05080B] px-3 py-2 text-xs text-white placeholder:text-white/40 outline-none focus:border-[#FFC61A]/60"
               />
               <input
                 type="text"
                 value={postHashtags}
                 onChange={(e) => setPostHashtags(e.target.value)}
                 placeholder="#Hashtags"
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-white/40 outline-none focus:border-[#FFC61A]/60"
+                className="h-10 w-full rounded-xl border border-[#1F2937] bg-[#05080B] px-3 text-xs text-white placeholder:text-white/40 outline-none focus:border-[#FFC61A]/60"
               />
               <input
                 type="text"
                 value={postDate}
                 onChange={(e) => setPostDate(e.target.value)}
                 placeholder="Fecha programada (ej. Vie 18:30)"
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-white/40 outline-none focus:border-[#FFC61A]/60"
+                className="h-10 w-full rounded-xl border border-[#1F2937] bg-[#05080B] px-3 text-xs text-white placeholder:text-white/40 outline-none focus:border-[#FFC61A]/60"
               />
             </div>
 
@@ -605,7 +605,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
             <button
               type="submit"
               disabled={savingPost}
-              className="h-11 w-full rounded-full bg-[#FFC61A] text-sm font-black text-[#05080B] shadow-[0_0_24px_rgba(255,198,26,0.28)] transition active:scale-[0.98] disabled:opacity-50"
+              className="h-11 w-full rounded-full bg-[#FFC61A] text-sm font-black text-[#05080B] transition active:scale-[0.98] disabled:opacity-50"
             >
               {savingPost ? 'Guardando…' : 'Guardar publicación'}
             </button>
@@ -633,7 +633,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
             type="button"
             onClick={() => setSubView('home')}
             aria-label="Volver a Redes Sociales"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-[#0B1116]/80 text-white/80 hover:text-white"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#1F2937] bg-[#0E141B] text-white/80 hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
           </button>
@@ -644,7 +644,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
         </header>
 
         {/* Toggle TikTok | Facebook */}
-        <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-full border border-white/10 bg-[#0B1116]/80 p-1">
+        <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-full border border-[#1F2937] bg-[#0E141B] p-1">
           <button
             type="button"
             onClick={() => setMetricPlatform('tiktok')}
@@ -666,7 +666,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
         </div>
 
         {/* Selector de fecha */}
-        <label className="mb-4 flex h-10 items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0B1116]/75 px-3 text-xs text-white/80">
+        <label className="mb-4 flex h-10 items-center justify-between gap-2 rounded-xl border border-[#1F2937] bg-[#0E141B] px-3 text-xs text-white/80">
           <span className="flex items-center gap-2">
             <Calendar className="h-3.5 w-3.5 text-[#FFC61A]" aria-hidden />
             Semana del
@@ -687,7 +687,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
           {fields.map((f) => (
             <label
               key={f.key}
-              className="rounded-[20px] border border-white/10 bg-[#0B1116]/75 p-3.5 backdrop-blur-xl focus-within:border-[#FFC61A]/60"
+              className="rounded-[20px] border border-[#1F2937] bg-[#0E141B] p-3.5 focus-within:border-[#FFC61A]/60"
             >
               <span className="block text-[11px] font-medium text-white/55">{f.label}</span>
               <input
@@ -706,7 +706,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
         <button
           type="submit"
           disabled={savingMetrics}
-          className="mt-5 h-12 w-full rounded-full bg-[#FFC61A] text-sm font-black text-[#05080B] shadow-[0_0_24px_rgba(255,198,26,0.3)] transition active:scale-[0.98] disabled:opacity-50"
+          className="mt-5 h-12 w-full rounded-full bg-[#FFC61A] text-sm font-black text-[#05080B] transition active:scale-[0.98] disabled:opacity-50"
         >
           {savingMetrics ? 'Guardando…' : 'Guardar métricas'}
         </button>
@@ -743,7 +743,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
         <button
           type="button"
           onClick={() => setSubView('accounts')}
-          className="rounded-[22px] border border-white/10 bg-[#0B1116]/75 p-4 text-left backdrop-blur-xl transition hover:border-white/25"
+          className="rounded-[22px] border border-[#1F2937] bg-[#0E141B] p-4 text-left transition hover:border-white/25"
         >
           <div className="flex items-center justify-between">
             <span className="text-lg font-black text-white">♪</span>
@@ -764,7 +764,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
         <button
           type="button"
           onClick={() => setSubView('accounts')}
-          className="rounded-[22px] border border-white/10 bg-[#0B1116]/75 p-4 text-left backdrop-blur-xl transition hover:border-white/25"
+          className="rounded-[22px] border border-[#1F2937] bg-[#0E141B] p-4 text-left transition hover:border-white/25"
         >
           <div className="flex items-center justify-between">
             <span className="grid h-6 w-6 place-items-center rounded-full bg-sky-500 text-xs font-black text-white">f</span>
@@ -784,7 +784,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
       </section>
 
       {/* Recomendaciones automáticas (Auto · 72h, 0 tokens) + acceso a Publicaciones */}
-      <section className="mt-4 rounded-[24px] border border-white/10 bg-[#0B1116]/75 p-4 backdrop-blur-xl">
+      <section className="mt-4 rounded-[24px] border border-[#1F2937] bg-[#0E141B] p-4">
         <div className="flex items-center justify-between">
           <button
             type="button"
@@ -820,7 +820,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
                 type="button"
                 onClick={() => void saveRecommendationDraft(featured)}
                 disabled={savingRecId === featured.id}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-4 text-xs font-bold text-white transition hover:bg-white/[0.14] active:scale-[0.97]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#1F2937] bg-white/[0.08] px-4 text-xs font-bold text-white transition hover:bg-white/[0.14] active:scale-[0.97]"
               >
                 {savedRecId === featured.id ? (
                   <>
@@ -843,7 +843,7 @@ export function SocialHub({ onUnauthorized }: { onUnauthorized: () => void }) {
       <button
         type="button"
         onClick={() => setSubView('metrics')}
-        className="mt-4 block w-full rounded-[24px] border border-white/10 bg-[#0B1116]/75 p-4 text-left backdrop-blur-xl transition hover:border-white/25"
+        className="mt-4 block w-full rounded-[24px] border border-[#1F2937] bg-[#0E141B] p-4 text-left transition hover:border-white/25"
       >
         <p className="text-[11px] text-white/50">Métricas semanales</p>
         <p className="mt-1 text-sm font-bold tabular-nums text-white">

@@ -1,25 +1,26 @@
 import 'server-only';
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { NextRequest } from 'next/server';
+import { getAdminDb } from '@/lib/firebaseAdmin';
 import { getSessionSlot } from '@/lib/sessionCookie';
 
 /**
- * Sesión y control de acceso (RBAC) del panel de administración.
+ * Sesión, control de acceso (RBAC) y PIN numérico de 4 dígitos para el panel.
  *
  * Perfiles fijos:
- *  - ADMIN   → Josué Fernando (acceso total al panel, BD, finanzas y configuración).
- *  - MANAGER → Eric (solo Resumen básico, WhatsApp en vivo, Redes Sociales y cola Play Store).
+ *  - ADMIN   → Josué Fernando (acceso total).
+ *  - MANAGER → Eric (solo Resumen básico, WhatsApp en vivo y Redes Sociales).
  *
- * Seguridad:
- *  - Las contraseñas viven solo en variables de entorno (`ADMIN_PANEL_PASSWORD` y
- *    `MANAGER_PANEL_PASSWORD`). No se modifican desde el cliente.
- *  - La sesión viaja en cookie httpOnly firmada con HMAC-SHA256 (`ADMIN_SESSION_SECRET`)
- *    dentro del slot `a=` de `__session` (compatible con Firebase Hosting).
- *  - El rol viaja dentro del payload firmado: el cliente nunca puede escalar privilegios.
+ * PIN de 4 dígitos:
+ *  - Vive únicamente como hash `scrypt` con salt aleatorio en `system_config/panel_pins`
+ *    (colección solo-servidor). Nunca se guarda en texto plano ni en el repo.
+ *  - Si un perfil aún no tiene PIN, el login lo detecta (`hasPin: false`) y permite
+ *    crearlo en la pantalla de bienvenida.
  */
 
 export const ADMIN_COOKIE = 'rg_admin';
 export const SESSION_HOURS = 12;
+export const PINS_DOC_PATH = 'panel_pins';
 
 export type AdminRole = 'ADMIN' | 'MANAGER';
 
@@ -41,7 +42,7 @@ export const STAFF_PROFILES: Record<AdminProfileInfo['id'], AdminProfileInfo> = 
     id: 'eric',
     role: 'MANAGER',
     name: 'Eric',
-    title: 'Manager de redes sociales y asesor',
+    title: 'Manager y Asesor',
   },
 };
 
@@ -53,55 +54,86 @@ export interface AdminSession {
   exp: number;
 }
 
-const getAdminPassword = () => process.env.ADMIN_PANEL_PASSWORD || '';
-const getManagerPassword = () => process.env.MANAGER_PANEL_PASSWORD || '';
 const getSecret = () => process.env.ADMIN_SESSION_SECRET || '';
 
-export const adminAuthConfigured = () => getAdminPassword().length >= 8 && getSecret().length >= 32;
-export const managerAuthConfigured = () => getManagerPassword().length >= 8 && getSecret().length >= 32;
+export const adminAuthConfigured = () => getSecret().length >= 32;
+export const isValidPin = (pin: string) => /^\d{4}$/.test(String(pin || ''));
 
-const sha = (text: string) => createHash('sha256').update(text).digest();
-
-function safeCompare(a: string, b: string): boolean {
-  if (!a || !b) return false;
-  return timingSafeEqual(sha(String(a)), sha(String(b)));
+function hashPin(pin: string, saltHex?: string): { salt: string; hash: string } {
+  const salt = saltHex || randomBytes(16).toString('hex');
+  const hash = scryptSync(String(pin), salt, 32).toString('hex');
+  return { salt, hash };
 }
 
-/** Compatibilidad: valida contraseña del Admin principal. */
-export function checkPassword(input: string): boolean {
-  if (!adminAuthConfigured()) return false;
-  return safeCompare(input, getAdminPassword());
+function verifyPinHash(pin: string, salt: string, storedHash: string): boolean {
+  if (!salt || !storedHash || !isValidPin(pin)) return false;
+  const computed = scryptSync(String(pin), salt, 32);
+  const stored = Buffer.from(storedHash, 'hex');
+  return computed.length === stored.length && timingSafeEqual(computed, stored);
 }
 
-/** Valida contraseña para un perfil explícito (`fernando` | `eric`) o autodetecta si se omite. */
-export function authenticateStaff(
-  password: string,
-  profileId?: string | null,
-): AdminProfileInfo | null {
-  if (!adminAuthConfigured()) return null;
-  const cleanPass = String(password || '');
-  if (!cleanPass) return null;
+export async function getPinsStatus(): Promise<Record<AdminProfileInfo['id'], boolean>> {
+  const db = getAdminDb();
+  if (!db) return { fernando: false, eric: false };
+  const snap = await db.collection('system_config').doc(PINS_DOC_PATH).get().catch(() => null);
+  const data = snap?.data() || {};
+  return {
+    fernando: Boolean(data.fernando?.hash && data.fernando?.salt),
+    eric: Boolean(data.eric?.hash && data.eric?.salt),
+  };
+}
 
-  if (profileId === 'fernando' || profileId === 'admin') {
-    return safeCompare(cleanPass, getAdminPassword()) ? STAFF_PROFILES.fernando : null;
-  }
-  if (profileId === 'eric' || profileId === 'manager') {
-    if (!managerAuthConfigured()) return null;
-    return safeCompare(cleanPass, getManagerPassword()) ? STAFF_PROFILES.eric : null;
-  }
+/**
+ * Crea el PIN inicial de un perfil (SOLO si aún no tiene PIN configurado).
+ * Usa transacción para evitar que dos peticiones lo sobrescriban al mismo tiempo.
+ */
+export async function setupInitialPin(
+  profileId: AdminProfileInfo['id'],
+  pin: string,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!isValidPin(pin)) return { ok: false, error: 'El PIN debe ser de 4 números.' };
+  const db = getAdminDb();
+  if (!db) return { ok: false, error: 'Base de datos no disponible.' };
 
-  // Sin perfil explícito: autodetecta (prioriza Admin si por error compartieran clave)
-  if (safeCompare(cleanPass, getAdminPassword())) return STAFF_PROFILES.fernando;
-  if (managerAuthConfigured() && safeCompare(cleanPass, getManagerPassword())) return STAFF_PROFILES.eric;
-  return null;
+  const ref = db.collection('system_config').doc(PINS_DOC_PATH);
+  const result = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const existing = snap.data()?.[profileId];
+    if (existing?.hash && existing?.salt) {
+      return { ok: false, error: 'Este perfil ya tiene un PIN creado.' };
+    }
+    const { salt, hash } = hashPin(pin);
+    tx.set(
+      ref,
+      {
+        [profileId]: { salt, hash, createdAtMs: Date.now() },
+      },
+      { merge: true },
+    );
+    return { ok: true };
+  });
+  return result;
+}
+
+/** Verifica el PIN de un perfil específico. */
+export async function verifyProfilePin(
+  profileId: AdminProfileInfo['id'],
+  pin: string,
+): Promise<boolean> {
+  if (!isValidPin(pin)) return false;
+  const db = getAdminDb();
+  if (!db) return false;
+  const snap = await db.collection('system_config').doc(PINS_DOC_PATH).get().catch(() => null);
+  const entry = snap?.data()?.[profileId];
+  if (!entry?.salt || !entry?.hash) return false;
+  return verifyPinHash(pin, String(entry.salt), String(entry.hash));
 }
 
 const sign = (payload: string) =>
   createHmac('sha256', getSecret()).update(payload).digest('base64url');
 
 /**
- * Crea un token firmado con rol y perfil.
- * Formato v2: `v2.<base64url(JSON)>.<hmac>`
+ * Crea un token firmado con rol y perfil (`v2.<base64url(JSON)>.<hmac>`).
  */
 export function createSessionToken(profile: AdminProfileInfo = STAFF_PROFILES.fernando): string {
   const exp = Date.now() + SESSION_HOURS * 60 * 60 * 1000;
@@ -117,11 +149,9 @@ export function createSessionToken(profile: AdminProfileInfo = STAFF_PROFILES.fe
   return `${payload}.${sign(payload)}`;
 }
 
-/** Decodifica y verifica firma + vencimiento. Acepta también tokens legacy `<exp>.<sig>` como ADMIN. */
 export function parseSessionToken(token: string | undefined | null): AdminSession | null {
   if (!token || !adminAuthConfigured()) return null;
 
-  // Formato v2: v2.<encoded>.<sig>
   if (token.startsWith('v2.')) {
     const parts = token.split('.');
     if (parts.length !== 3) return null;
@@ -154,50 +184,24 @@ export function parseSessionToken(token: string | undefined | null): AdminSessio
     }
   }
 
-  // Formato legacy (<exp>.<sig>) → sigue funcionando para sesiones ADMIN previas
-  const [payload, signature] = token.split('.');
-  if (!payload || !signature) return null;
-  const expected = sign(payload);
-  const a = Buffer.from(signature);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  const exp = Number(payload);
-  if (!Number.isFinite(exp) || exp <= Date.now()) return null;
-  return {
-    role: 'ADMIN',
-    user: 'fernando',
-    name: STAFF_PROFILES.fernando.name,
-    title: STAFF_PROFILES.fernando.title,
-    exp,
-  };
+  return null;
 }
 
 export function verifySessionToken(token: string | undefined | null): boolean {
   return parseSessionToken(token) !== null;
 }
 
-/** Obtiene la sesión verificada desde la petición (o null si no hay / expiró). */
 export function getAdminSession(req: NextRequest): AdminSession | null {
   return parseSessionToken(getSessionSlot(req, 'a', ADMIN_COOKIE));
 }
 
-/**
- * SOLO Administrador (Josué Fernando).
- * Todas las rutas sensibles existentes (`/api/admin/stream`, `fares`, `cleanup`, `rewards`,
- * `verification`, `delivery`, `errors`, etc.) llaman a esta función → Eric queda bloqueado
- * automáticamente con 401/403.
- */
 export const isAdminRequest = (req: NextRequest): boolean => getAdminSession(req)?.role === 'ADMIN';
-
-/** Permite tanto Admin (Fernando) como Manager (Eric) en las rutas explícitamente autorizadas. */
 export const isStaffRequest = (req: NextRequest): boolean => getAdminSession(req) !== null;
-
-/** Devuelve código HTTP correcto cuando falta permiso en rutas exclusivas de Admin. */
 export function adminDenyStatus(req: NextRequest): 401 | 403 {
   return getAdminSession(req) ? 403 : 401;
 }
 
-// ── Freno a los intentos de contraseña (por IP, en memoria de cada instancia) ──
+// ── Freno a los intentos de PIN (por IP, en memoria de cada instancia) ──
 const attempts = new Map<string, { count: number; resetAt: number }>();
 const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 10 * 60 * 1000;
