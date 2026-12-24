@@ -51,42 +51,42 @@ export function ErrorsView({ onUnauthorized }: { onUnauthorized: () => void }) {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-white">Errores de la app</h2>
-          <p className="text-sm text-text-secondary">Cuando la app se rompe en un teléfono, se manda sola aquí. Los iguales se juntan y se cuentan.</p>
+          <p className="text-sm text-[#9CA3AF]">Cuando la app se rompe en un teléfono, se manda sola aquí. Los iguales se juntan y se cuentan.</p>
         </div>
-        {items && items.length > 0 && <button onClick={() => del('all=1')} className="min-h-10 rounded-xl border border-white/15 px-4 text-sm font-bold text-white/80">Borrar todos</button>}
+        {items && items.length > 0 && <button onClick={() => del('all=1')} className="min-h-10 rounded-xl border border-[#1F2937] px-4 text-sm font-bold text-white/80">Borrar todos</button>}
       </div>
       {err && <p className="mb-3 text-sm text-red-400">Error: {err}</p>}
-      {!items ? <p className="text-sm text-text-secondary">Cargando…</p> : items.length === 0 ? (
-        <p className="rounded-2xl bg-white/[0.04] p-5 text-sm text-text-secondary">Sin errores registrados 🎉. Aparecerán aquí solos si algo se rompe.</p>
+      {!items ? <p className="text-sm text-[#9CA3AF]">Cargando…</p> : items.length === 0 ? (
+        <p className="rounded-2xl bg-white/[0.04] p-5 text-sm text-[#9CA3AF]">Sin errores registrados 🎉. Aparecerán aquí solos si algo se rompe.</p>
       ) : (
         <ul className="space-y-2">
           {items.map((it) => {
             const o = open === it.id;
             return (
-              <li key={it.id} className="rounded-2xl border border-white/10 bg-white/[0.04]">
+              <li key={it.id} className="rounded-2xl border border-[#1F2937] bg-white/[0.04]">
                 <button type="button" onClick={() => setOpen(o ? null : it.id)} aria-expanded={o} className="flex w-full items-start gap-3 p-3 text-left">
                   <span className="mt-0.5 shrink-0 rounded-full bg-red-500/20 px-2 py-0.5 text-xs font-black text-red-300">×{it.count}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block break-words text-sm font-bold text-white">{it.message}</span>
-                    <span className="mt-0.5 block text-xs text-text-secondary">
+                    <span className="mt-0.5 block text-xs text-[#9CA3AF]">
                       {it.lastName} · {device(it.ua)} · {it.ctx.role === 'DRIVER' ? 'Conductor' : it.ctx.role === 'PASSENGER' ? 'Pasajero' : 'Sin rol'}{it.ctx.tab ? ` · pestaña ${it.ctx.tab}` : ''} · {fmtAgo(it.lastAtMs)}
                     </span>
                   </span>
                 </button>
                 {o && (
-                  <div className="space-y-3 border-t border-white/10 p-3 text-xs">
-                    <p className="text-text-secondary">
+                  <div className="space-y-3 border-t border-[#1F2937] p-3 text-xs">
+                    <p className="text-[#9CA3AF]">
                       Primera vez: {fmtDate(it.firstAtMs, true)} · Última: {fmtDate(it.lastAtMs, true)} · App v{it.version} · pantalla {it.screen}{it.standalone ? ' · instalada' : ' · navegador'}{it.online ? '' : ' · SIN INTERNET'} · fuente: {it.source}
                     </p>
-                    {it.people.length > 0 && <p className="text-text-secondary">Les pasó a: <span className="font-semibold text-white">{it.people.join(', ')}</span></p>}
-                    {(it.ctx.driverState || it.ctx.passengerState) && <p className="text-text-secondary">Estado: {it.ctx.driverState || it.ctx.passengerState} · {it.ctx.region} · ruta {it.path}</p>}
-                    {it.extra && <p className="text-text-secondary">{it.extra}</p>}
+                    {it.people.length > 0 && <p className="text-[#9CA3AF]">Les pasó a: <span className="font-semibold text-white">{it.people.join(', ')}</span></p>}
+                    {(it.ctx.driverState || it.ctx.passengerState) && <p className="text-[#9CA3AF]">Estado: {it.ctx.driverState || it.ctx.passengerState} · {it.ctx.region} · ruta {it.path}</p>}
+                    {it.extra && <p className="text-[#9CA3AF]">{it.extra}</p>}
                     <div>
                       <p className="mb-1 font-bold text-white">Lo último que hizo (de más antiguo a más reciente)</p>
-                      {it.crumbs.length === 0 ? <p className="text-text-secondary">Sin registro.</p> : (
+                      {it.crumbs.length === 0 ? <p className="text-[#9CA3AF]">Sin registro.</p> : (
                         <ol className="space-y-0.5">
                           {it.crumbs.map((c, i) => (
-                            <li key={i} className="flex gap-2"><span className="w-12 shrink-0 text-text-secondary tabular-nums">{new Date(c.t).toLocaleTimeString('es-BO', { timeZone: 'America/La_Paz', hour12: false })}</span><span>{KIND[c.k] || '•'} {c.m}</span></li>
+                            <li key={i} className="flex gap-2"><span className="w-12 shrink-0 text-[#9CA3AF] tabular-nums">{new Date(c.t).toLocaleTimeString('es-BO', { timeZone: 'America/La_Paz', hour12: false })}</span><span>{KIND[c.k] || '•'} {c.m}</span></li>
                           ))}
                         </ol>
                       )}

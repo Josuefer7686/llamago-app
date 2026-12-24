@@ -54,7 +54,7 @@ const MONEY_KEYS = new Set(['price', 'initialPrice', 'boostStartPrice', 'propose
 const PERSON_KEYS = new Set(['passengerId', 'driverId', 'senderId', 'reporterId', 'reportedId']);
 
 function renderValue(key: string, v: any, names: Names): ReactNode {
-  if (v === null || v === undefined || v === '') return <span className="text-text-secondary">—</span>;
+  if (v === null || v === undefined || v === '') return <span className="text-[#9CA3AF]">—</span>;
   if (typeof v === 'boolean') return v ? 'Sí' : 'No';
   if (key === 'status') return <StatusChip status={v} />;
   if (key === 'role' || key === 'reporterRole' || key === 'reportedRole') return roleLabel(v);
@@ -62,12 +62,12 @@ function renderValue(key: string, v: any, names: Names): ReactNode {
     return v.length === 0 ? 'Sin cambios de precio' : (
       <ol className="space-y-1.5">
         {v.map((h: any, i: number) => (
-          <li key={i} className="rounded-lg border border-white/10 bg-background px-3 py-2 text-xs">
-            <span className="font-semibold text-gold-primary">{h.by === 'DRIVER' ? 'Conductor' : 'Pasajero'}</span>
+          <li key={i} className="rounded-lg border border-[#1F2937] bg-background px-3 py-2 text-xs">
+            <span className="font-semibold text-[#FFC61A]">{h.by === 'DRIVER' ? 'Conductor' : 'Pasajero'}</span>
             {' · '}
             <span className="font-semibold">{money(h.price)}</span>
-            {h.atMs ? <span className="text-text-secondary"> · {fmtDate(toMs(h.atMs), true)}</span> : null}
-            {h.label ? <p className="mt-0.5 text-text-secondary">{h.label}</p> : null}
+            {h.atMs ? <span className="text-[#9CA3AF]"> · {fmtDate(toMs(h.atMs), true)}</span> : null}
+            {h.label ? <p className="mt-0.5 text-[#9CA3AF]">{h.label}</p> : null}
           </li>
         ))}
       </ol>
@@ -78,10 +78,10 @@ function renderValue(key: string, v: any, names: Names): ReactNode {
     return entries.length === 0 ? 'Sin ofertas activas' : (
       <ul className="space-y-1.5">
         {entries.map((o, i) => (
-          <li key={i} className="rounded-lg border border-gold-primary/30 bg-background px-3 py-2 text-xs">
-            <span className="font-semibold">{o.name || 'Conductor'}</span> → <span className="font-bold text-gold-primary">{money(o.total)}</span>
-            {o.increment ? <span className="text-text-secondary"> (+Bs {o.increment})</span> : null}
-            {o.createdAtMs ? <span className="text-text-secondary"> · {fmtDate(toMs(o.createdAtMs), true)}</span> : null}
+          <li key={i} className="rounded-lg border border-[#FFC61A]/30 bg-background px-3 py-2 text-xs">
+            <span className="font-semibold">{o.name || 'Conductor'}</span> → <span className="font-bold text-[#FFC61A]">{money(o.total)}</span>
+            {o.increment ? <span className="text-[#9CA3AF]"> (+Bs {o.increment})</span> : null}
+            {o.createdAtMs ? <span className="text-[#9CA3AF]"> · {fmtDate(toMs(o.createdAtMs), true)}</span> : null}
           </li>
         ))}
       </ul>
@@ -91,8 +91,8 @@ function renderValue(key: string, v: any, names: Names): ReactNode {
     return v.length === 0 ? 'Sin mensajes' : (
       <ol className="space-y-1.5">
         {v.map((m: any, i: number) => (
-          <li key={i} className="rounded-lg border border-white/10 bg-background px-3 py-2">
-            <span className="text-xs text-text-secondary">{m.sender === 'DRIVER' ? 'Conductor' : 'Pasajero'} · {fmtDate(toMs(m.createdAtMs), true)}</span>
+          <li key={i} className="rounded-lg border border-[#1F2937] bg-background px-3 py-2">
+            <span className="text-xs text-[#9CA3AF]">{m.sender === 'DRIVER' ? 'Conductor' : 'Pasajero'} · {fmtDate(toMs(m.createdAtMs), true)}</span>
             <p className="whitespace-pre-wrap break-words">{m.text}</p>
           </li>
         ))}
@@ -100,7 +100,7 @@ function renderValue(key: string, v: any, names: Names): ReactNode {
     );
   }
   if (key === 'passengerLocation' && v && typeof v.lat === 'number') {
-    return <a className="text-gold-primary underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${v.lat},${v.lng}`}>{v.lat.toFixed(5)}, {v.lng.toFixed(5)} · abrir en el mapa</a>;
+    return <a className="text-[#FFC61A] underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${v.lat},${v.lng}`}>{v.lat.toFixed(5)}, {v.lng.toFixed(5)} · abrir en el mapa</a>;
   }
   if (key === 'serviceType' || key === 'vehicleType') return serviceLabel(v);
   if (key === 'sender') return v === 'DRIVER' ? 'Conductor' : 'Pasajero';
@@ -110,7 +110,7 @@ function renderValue(key: string, v: any, names: Names): ReactNode {
     return (
       <span>
         {n ? <span className="font-semibold">{n} </span> : null}
-        <span className="font-mono text-xs text-text-secondary">{String(v)}</span>
+        <span className="font-mono text-xs text-[#9CA3AF]">{String(v)}</span>
       </span>
     );
   }
@@ -118,8 +118,8 @@ function renderValue(key: string, v: any, names: Names): ReactNode {
   if ((key === 'deliveryPayoutQr' || key === 'driverPayoutQr' || key === 'baseReceiptImg') && typeof v === 'string' && v.startsWith('data:image/')) {
     return (
       <div className="flex items-center gap-3">
-        <img src={v} alt={LABELS[key] || 'Imagen'} className="h-28 w-28 rounded-lg border border-white/10 object-contain bg-white" />
-        <a href={v} target="_blank" rel="noreferrer" className="text-xs text-gold-primary underline">Abrir imagen</a>
+        <img src={v} alt={LABELS[key] || 'Imagen'} className="h-28 w-28 rounded-lg border border-[#1F2937] object-contain bg-white" />
+        <a href={v} target="_blank" rel="noreferrer" className="text-xs text-[#FFC61A] underline">Abrir imagen</a>
       </div>
     );
   }
@@ -133,14 +133,14 @@ function renderValue(key: string, v: any, names: Names): ReactNode {
       <span>
         {placeName(v)}
         {typeof lat === 'number' && typeof lng === 'number' && (
-          <span className="block text-xs text-text-secondary font-mono">{lat.toFixed(5)}, {lng.toFixed(5)}</span>
+          <span className="block text-xs text-[#9CA3AF] font-mono">{lat.toFixed(5)}, {lng.toFixed(5)}</span>
         )}
       </span>
     );
   }
   if (Array.isArray(v) && v.every((x) => typeof x !== 'object')) return v.length ? v.join(', ') : 'Ninguno';
   if (typeof v === 'object') {
-    return <pre className="whitespace-pre-wrap break-words font-mono text-xs text-text-secondary">{JSON.stringify(v, null, 2)}</pre>;
+    return <pre className="whitespace-pre-wrap break-words font-mono text-xs text-[#9CA3AF]">{JSON.stringify(v, null, 2)}</pre>;
   }
   return String(v);
 }
@@ -161,9 +161,9 @@ function Photo({ src, label }: { src?: string; label: string }) {
   return (
     <figure className="space-y-1">
       {src ? (
-        <a href={src} target="_blank" rel="noreferrer"><img src={src} alt={label} className="aspect-[4/3] w-full rounded-lg border border-white/10 object-cover" /></a>
-      ) : <div className="aspect-[4/3] rounded-lg border border-white/10" />}
-      <figcaption className="text-xs text-text-secondary">{label}</figcaption>
+        <a href={src} target="_blank" rel="noreferrer"><img src={src} alt={label} className="aspect-[4/3] w-full rounded-lg border border-[#1F2937] object-cover" /></a>
+      ) : <div className="aspect-[4/3] rounded-lg border border-[#1F2937]" />}
+      <figcaption className="text-xs text-[#9CA3AF]">{label}</figcaption>
     </figure>
   );
 }
@@ -197,10 +197,10 @@ function PersonReview({ id, status }: { id: string; status: string }) {
 
   const btn = 'h-10 flex-1 rounded-lg text-sm font-bold disabled:opacity-50';
   return (
-    <section className="mb-5 space-y-4 rounded-xl border border-gold-primary/30 bg-background p-4">
+    <section className="mb-5 space-y-4 rounded-xl border border-[#FFC61A]/30 bg-background p-4">
       <h3 className="font-display text-base font-extrabold">Revisión del conductor</h3>
       {error && <p className="text-sm text-rose-300">{error}</p>}
-      {!images && !error && <p className="text-sm text-text-secondary">Cargando fotos…</p>}
+      {!images && !error && <p className="text-sm text-[#9CA3AF]">Cargando fotos…</p>}
       {images && (
         <>
           <div className="grid grid-cols-2 gap-3">
@@ -212,7 +212,7 @@ function PersonReview({ id, status }: { id: string; status: string }) {
               <div className="grid grid-cols-2 gap-3">
                 {vehicles.map((v) => <Photo key={v.id} src={v.photo} label={`${serviceLabel(v.type)} · ${v.model} · ${statusInfo(v.status).label}`} />)}
               </div>
-              <p className="text-xs text-text-secondary">Al aprobar a la persona se aprueban también los vehículos pendientes.</p>
+              <p className="text-xs text-[#9CA3AF]">Al aprobar a la persona se aprueban también los vehículos pendientes.</p>
             </div>
           )}
         </>
@@ -221,7 +221,7 @@ function PersonReview({ id, status }: { id: string; status: string }) {
         <p className="text-sm font-semibold text-emerald-300">{done}</p>
       ) : (
         <div className="space-y-2">
-          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motivo (lo verá el conductor si rechazas o baneas)" className="h-10 w-full rounded-lg border border-white/10 bg-surface px-3 text-sm" />
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motivo (lo verá el conductor si rechazas o baneas)" className="h-10 w-full rounded-lg border border-[#1F2937] bg-[#0E141B] px-3 text-sm" />
           {status === 'BANNED' ? (
             <button disabled={busy} onClick={() => act('unban', 'Baneo quitado: podrá registrarse de nuevo.')} className={`${btn} w-full bg-emerald-500 text-black`}>Quitar baneo</button>
           ) : (
@@ -231,18 +231,18 @@ function PersonReview({ id, status }: { id: string; status: string }) {
                 <button disabled={busy || status === 'REJECTED'} onClick={() => act('reject', 'Solicitud rechazada.')} className={`${btn} bg-rose-500 text-white`}>Rechazar</button>
               </div>
               <div className="flex gap-2">
-                <button disabled={busy} onClick={() => setConfirm('reset')} className={`${btn} border border-white/15 text-white`}>Segunda oportunidad (borrar historial)</button>
+                <button disabled={busy} onClick={() => setConfirm('reset')} className={`${btn} border border-[#1F2937] text-white`}>Segunda oportunidad (borrar historial)</button>
                 <button disabled={busy} onClick={() => setConfirm('ban')} className={`${btn} border border-rose-400/60 text-rose-300`}>Banear</button>
               </div>
             </>
           )}
           {confirm && (
-            <div className="rounded-lg border border-white/15 bg-surface p-3 space-y-2 text-sm">
+            <div className="rounded-lg border border-[#1F2937] bg-[#0E141B] p-3 space-y-2 text-sm">
               <p>{confirm === 'reset'
                 ? 'Se borran la solicitud, las fotos y los vehículos de este conductor. Podrá registrarse desde cero. ¿Seguro?'
                 : 'El conductor queda baneado y no podrá volver a registrarse hasta que le quites el baneo. ¿Seguro?'}</p>
               <div className="flex gap-2">
-                <button onClick={() => setConfirm('')} className={`${btn} border border-white/15`}>Cancelar</button>
+                <button onClick={() => setConfirm('')} className={`${btn} border border-[#1F2937]`}>Cancelar</button>
                 <button onClick={() => act(confirm, confirm === 'reset' ? 'Historial borrado: podrá registrarse de nuevo.' : 'Conductor baneado.')} className={`${btn} bg-rose-500 text-white`}>Sí, continuar</button>
               </div>
             </div>
@@ -272,16 +272,16 @@ function VehicleReview({ id, status }: { id: string; status: string }) {
   };
   const btn = 'h-10 flex-1 rounded-lg text-sm font-bold disabled:opacity-50';
   return (
-    <section className="mb-5 space-y-4 rounded-xl border border-gold-primary/30 bg-background p-4">
+    <section className="mb-5 space-y-4 rounded-xl border border-[#FFC61A]/30 bg-background p-4">
       <h3 className="font-display text-base font-extrabold">Revisión del vehículo</h3>
       <Photo src={photo} label="Foto del vehículo" />
       {done ? <p className="text-sm font-semibold text-emerald-300">{done}</p> : (
         <div className="space-y-2">
-          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motivo si lo rechazas (lo verá el conductor)" className="h-10 w-full rounded-lg border border-white/10 bg-surface px-3 text-sm" />
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motivo si lo rechazas (lo verá el conductor)" className="h-10 w-full rounded-lg border border-[#1F2937] bg-[#0E141B] px-3 text-sm" />
           <div className="flex gap-2">
             <button disabled={busy || status === 'APPROVED'} onClick={() => act('approve', 'Vehículo aprobado.')} className={`${btn} bg-emerald-500 text-black`}>Aprobar</button>
             <button disabled={busy || status === 'REJECTED'} onClick={() => act('reject', 'Vehículo rechazado.')} className={`${btn} bg-rose-500 text-white`}>Rechazar</button>
-            <button disabled={busy} onClick={() => act('delete', 'Vehículo borrado: podrá registrarlo de nuevo.')} className={`${btn} border border-white/15`}>Borrar</button>
+            <button disabled={busy} onClick={() => act('delete', 'Vehículo borrado: podrá registrarlo de nuevo.')} className={`${btn} border border-[#1F2937]`}>Borrar</button>
           </div>
         </div>
       )}
@@ -314,13 +314,13 @@ export function DocDetail({ doc, title, names, onClose }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={`Detalle: ${title}`}>
       <button className="absolute inset-0 bg-black/60" aria-label="Cerrar detalle" onClick={onClose} />
-      <aside className="relative h-full w-full max-w-xl overflow-y-auto bg-surface border-l border-white/10 shadow-[-24px_0_48px_-12px_rgba(0,0,0,0.8)]">
-        <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-white/10 bg-surface px-5 py-4">
+      <aside className="relative h-full w-full max-w-xl overflow-y-auto bg-[#0E141B] border-l border-[#1F2937] shadow-[-24px_0_48px_-12px_rgba(0,0,0,0.8)]">
+        <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[#1F2937] bg-[#0E141B] px-5 py-4">
           <div className="min-w-0">
             <h2 className="font-display text-lg font-extrabold leading-tight">{title}</h2>
-            <p className="mt-1 break-all font-mono text-xs text-text-secondary">{doc.path}</p>
+            <p className="mt-1 break-all font-mono text-xs text-[#9CA3AF]">{doc.path}</p>
           </div>
-          <button onClick={onClose} aria-label="Cerrar" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 text-text-secondary hover:text-white">
+          <button onClick={onClose} aria-label="Cerrar" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[#1F2937] text-[#9CA3AF] hover:text-white">
             <X className="h-5 w-5" />
           </button>
         </header>
@@ -329,13 +329,13 @@ export function DocDetail({ doc, title, names, onClose }: Props) {
           <div className="mb-4 flex items-center gap-2">
             <button
               onClick={() => setRaw(false)}
-              className={`h-9 rounded-lg px-3 text-sm font-semibold ${!raw ? 'bg-gold-primary text-background' : 'border border-white/10 text-text-secondary'}`}
+              className={`h-9 rounded-lg px-3 text-sm font-semibold ${!raw ? 'bg-[#FFC61A] text-background' : 'border border-[#1F2937] text-[#9CA3AF]'}`}
             >
               Resumen
             </button>
             <button
               onClick={() => setRaw(true)}
-              className={`h-9 rounded-lg px-3 text-sm font-semibold ${raw ? 'bg-gold-primary text-background' : 'border border-white/10 text-text-secondary'}`}
+              className={`h-9 rounded-lg px-3 text-sm font-semibold ${raw ? 'bg-[#FFC61A] text-background' : 'border border-[#1F2937] text-[#9CA3AF]'}`}
             >
               Datos técnicos
             </button>
@@ -345,18 +345,18 @@ export function DocDetail({ doc, title, names, onClose }: Props) {
           {doc.path.startsWith('driver_vehicles/') && <VehicleReview id={doc.id} status={String(doc.data.status)} />}
 
           {raw ? (
-            <pre className="overflow-x-auto rounded-xl border border-white/10 bg-background p-4 font-mono text-xs leading-relaxed text-text-secondary">
+            <pre className="overflow-x-auto rounded-xl border border-[#1F2937] bg-background p-4 font-mono text-xs leading-relaxed text-[#9CA3AF]">
               {JSON.stringify(doc.data, null, 2)}
             </pre>
           ) : (
-            <dl className="divide-y divide-white/10">
+            <dl className="divide-y divide-[#1F2937]">
               {keys.map((k) => (
                 <div key={k} className="grid grid-cols-[10rem_1fr] gap-3 py-2.5 text-sm">
-                  <dt className="text-text-secondary">{LABELS[k] ?? <span className="font-mono text-xs">{k}</span>}</dt>
+                  <dt className="text-[#9CA3AF]">{LABELS[k] ?? <span className="font-mono text-xs">{k}</span>}</dt>
                   <dd className="min-w-0 break-words">{renderValue(k, doc.data[k], names)}</dd>
                 </div>
               ))}
-              {keys.length === 0 && <p className="py-3 text-sm text-text-secondary">Este documento está vacío.</p>}
+              {keys.length === 0 && <p className="py-3 text-sm text-[#9CA3AF]">Este documento está vacío.</p>}
             </dl>
           )}
         </div>

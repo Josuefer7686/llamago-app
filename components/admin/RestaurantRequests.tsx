@@ -16,9 +16,9 @@ type Req = {
 type AdReq = { id: string; restaurantId: string; restaurantName: string; phone: string; plan: AdPlan; weeks: number; amount: number; createdAtMs: number };
 
 const STATUS: Record<Req['status'], { label: string; cls: string }> = {
-  PENDING: { label: 'Por revisar', cls: 'bg-gold-primary/15 text-gold-light border-gold-primary/30' },
+  PENDING: { label: 'Por revisar', cls: 'bg-[#FFC61A]/15 text-gold-light border-[#FFC61A]/30' },
   APPROVED: { label: 'Publicado', cls: 'bg-emerald-400/12 text-emerald-300 border-emerald-400/25' },
-  DRAFT: { label: 'Registrándose', cls: 'bg-white/5 text-text-secondary border-white/10' },
+  DRAFT: { label: 'Registrándose', cls: 'bg-white/5 text-[#9CA3AF] border-[#1F2937]' },
   REJECTED: { label: 'Rechazado', cls: 'bg-rose-400/12 text-rose-300 border-rose-400/25' },
 };
 
@@ -94,20 +94,20 @@ function PhotoCard({ p, restaurant, onChanged, onErr }: { p: Photo; restaurant: 
     }
   };
   return (
-    <div onPaste={onCardPaste} tabIndex={0} className="w-40 shrink-0 rounded-xl border border-white/10 bg-surface-2 p-2 outline-none focus:border-gold-primary/60">
+    <div onPaste={onCardPaste} tabIndex={0} className="w-40 shrink-0 rounded-xl border border-[#1F2937] bg-[#161E27] p-2 outline-none focus:border-[#FFC61A]/60">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={p.url} alt={p.label} className="h-28 w-full rounded-lg object-cover" />
       <p className="mt-1.5 truncate text-[13px] font-semibold text-white" title={p.label}>{p.label}</p>
       <p className={`text-xs font-semibold ${ready ? 'text-emerald-300' : 'text-gold-light'}`}>{ready ? 'Mejorada ✓' : 'Por mejorar'}</p>
       <div className="mt-2 flex gap-1">
-        <button onClick={() => download(p.url, `${slug(restaurant.name)}-${slug(p.label)}`)} title="Descargar" className="grid h-9 flex-1 place-items-center rounded-lg border border-white/12 text-white hover:bg-white/5"><Download className="h-4 w-4" /></button>
-        <button onClick={() => void paste()} disabled={busy} title="Pegar imagen del portapapeles (o Ctrl+V)" className={`grid h-9 flex-1 place-items-center rounded-lg border border-gold-primary/40 bg-gold-primary/10 text-gold-light hover:bg-gold-primary/20 ${busy ? 'opacity-50' : ''}`}><ClipboardPaste className="h-4 w-4" /></button>
-        <label title="Subir la foto mejorada" className={`grid h-9 flex-1 cursor-pointer place-items-center rounded-lg border border-gold-primary/40 text-gold-light hover:bg-gold-primary/10 ${busy ? 'opacity-50' : ''}`}>
+        <button onClick={() => download(p.url, `${slug(restaurant.name)}-${slug(p.label)}`)} title="Descargar" className="grid h-9 flex-1 place-items-center rounded-lg border border-[#1F2937] text-white hover:bg-white/5"><Download className="h-4 w-4" /></button>
+        <button onClick={() => void paste()} disabled={busy} title="Pegar imagen del portapapeles (o Ctrl+V)" className={`grid h-9 flex-1 place-items-center rounded-lg border border-[#FFC61A]/40 bg-[#FFC61A]/10 text-gold-light hover:bg-[#FFC61A]/20 ${busy ? 'opacity-50' : ''}`}><ClipboardPaste className="h-4 w-4" /></button>
+        <label title="Subir la foto mejorada" className={`grid h-9 flex-1 cursor-pointer place-items-center rounded-lg border border-[#FFC61A]/40 text-gold-light hover:bg-[#FFC61A]/10 ${busy ? 'opacity-50' : ''}`}>
           <Upload className="h-4 w-4" />
           <input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
         {!ready && (
-          <button onClick={async () => { await api('POST', { action: 'markEnhanced', id: restaurant.id, field: p.field, itemId: p.itemId }); onChanged(); }} title="Está bien así: marcar como lista" className="grid h-9 flex-1 place-items-center rounded-lg border border-white/12 text-emerald-300 hover:bg-white/5"><Check className="h-4 w-4" /></button>
+          <button onClick={async () => { await api('POST', { action: 'markEnhanced', id: restaurant.id, field: p.field, itemId: p.itemId }); onChanged(); }} title="Está bien así: marcar como lista" className="grid h-9 flex-1 place-items-center rounded-lg border border-[#1F2937] text-emerald-300 hover:bg-white/5"><Check className="h-4 w-4" /></button>
         )}
       </div>
     </div>
@@ -136,7 +136,7 @@ function Card({ r, open, onToggle, onChanged, onUnauthorized }: { r: Req; open: 
   };
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-surface">
+    <div className="rounded-2xl border border-[#1F2937] bg-[#0E141B]">
       <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 p-4 text-left">
         {r.logoUrl || r.coverUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -144,23 +144,23 @@ function Card({ r, open, onToggle, onChanged, onUnauthorized }: { r: Req; open: 
         ) : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/5 text-2xl">{bt.emoji}</span>}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[16px] font-bold text-white">{r.name || '(sin nombre todavía)'}</span>
-          <span className="block truncate text-sm text-text-secondary">{bt.emoji} {r.businessType === 'otro' ? r.businessLabel : bt.label} · {r.ownerName} · +591 {r.phone}</span>
+          <span className="block truncate text-sm text-[#9CA3AF]">{bt.emoji} {r.businessType === 'otro' ? r.businessLabel : bt.label} · {r.ownerName} · +591 {r.phone}</span>
         </span>
-        {pending > 0 && r.status !== 'DRAFT' && <span className="shrink-0 rounded-md border border-gold-primary/30 bg-gold-primary/10 px-2 py-0.5 text-xs font-semibold text-gold-light">{pending} fotos por mejorar</span>}
+        {pending > 0 && r.status !== 'DRAFT' && <span className="shrink-0 rounded-md border border-[#FFC61A]/30 bg-[#FFC61A]/10 px-2 py-0.5 text-xs font-semibold text-gold-light">{pending} fotos por mejorar</span>}
         <span className={`shrink-0 rounded-md border px-2 py-0.5 text-xs font-semibold ${st.cls}`}>{st.label}</span>
-        <ChevronDown className={`h-5 w-5 shrink-0 text-text-secondary transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`h-5 w-5 shrink-0 text-[#9CA3AF] transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
         <div className="space-y-5 border-t border-white/8 p-4">
           <dl className="grid gap-x-6 gap-y-1.5 text-[15px] sm:grid-cols-2">
-            <div><dt className="inline text-text-secondary">Dirección: </dt><dd className="inline text-white">{r.address || '—'}</dd></div>
-            <div><dt className="inline text-text-secondary">Horario: </dt><dd className="inline text-white">{r.hours || '—'}</dd></div>
-            <div className="sm:col-span-2"><dt className="inline text-text-secondary">Frase: </dt><dd className="inline text-white">{r.description || '—'}</dd></div>
+            <div><dt className="inline text-[#9CA3AF]">Dirección: </dt><dd className="inline text-white">{r.address || '—'}</dd></div>
+            <div><dt className="inline text-[#9CA3AF]">Horario: </dt><dd className="inline text-white">{r.hours || '—'}</dd></div>
+            <div className="sm:col-span-2"><dt className="inline text-[#9CA3AF]">Frase: </dt><dd className="inline text-white">{r.description || '—'}</dd></div>
             {r.lat ? (
               <div className="sm:col-span-2"><a className="inline-flex items-center gap-1 font-semibold text-sky-300 hover:underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${r.lat},${r.lng}`}>Ver ubicación en el mapa <ExternalLink className="h-4 w-4" /></a></div>
             ) : null}
-            {r.submittedAtMs && <div><dt className="inline text-text-secondary">Enviado: </dt><dd className="inline text-white">{new Date(r.submittedAtMs).toLocaleString('es-BO')}</dd></div>}
+            {r.submittedAtMs && <div><dt className="inline text-[#9CA3AF]">Enviado: </dt><dd className="inline text-white">{new Date(r.submittedAtMs).toLocaleString('es-BO')}</dd></div>}
             {r.rejectReason && <div className="sm:col-span-2"><dt className="inline text-rose-300">Motivo del rechazo: </dt><dd className="inline text-white">{r.rejectReason}</dd></div>}
           </dl>
 
@@ -168,14 +168,14 @@ function Card({ r, open, onToggle, onChanged, onUnauthorized }: { r: Req; open: 
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-[15px] font-bold text-white">Fotos ({photos.length})</h3>
               {photos.length > 0 && (
-                <button className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/12 px-3 text-sm font-semibold text-white hover:bg-white/5"
+                <button className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#1F2937] px-3 text-sm font-semibold text-white hover:bg-white/5"
                   onClick={async () => { for (const p of photos) { await download(p.url, `${slug(r.name)}-${slug(p.label)}`); await new Promise((x) => setTimeout(x, 350)); } }}>
                   <Download className="h-4 w-4" /> Descargar todas
                 </button>
               )}
             </div>
-            <p className="mb-2 text-sm text-text-secondary">Descarga, mejora la foto y súbela con <Upload className="inline h-3.5 w-3.5" />. Reemplaza la del dueño. Con ✓ la marcas lista sin cambiarla.</p>
-            {photos.length === 0 ? <p className="text-sm text-text-secondary">Todavía no subió fotos.</p> : (
+            <p className="mb-2 text-sm text-[#9CA3AF]">Descarga, mejora la foto y súbela con <Upload className="inline h-3.5 w-3.5" />. Reemplaza la del dueño. Con ✓ la marcas lista sin cambiarla.</p>
+            {photos.length === 0 ? <p className="text-sm text-[#9CA3AF]">Todavía no subió fotos.</p> : (
               <div className="flex gap-3 overflow-x-auto pb-2">
                 {photos.map((p) => <PhotoCard key={p.id} p={p} restaurant={r} onChanged={onChanged} onErr={setErr} />)}
               </div>
@@ -186,30 +186,30 @@ function Card({ r, open, onToggle, onChanged, onUnauthorized }: { r: Req; open: 
             <h3 className="mb-2 text-[15px] font-bold text-white">Productos ({r.items.length})</h3>
             <ul className="grid gap-x-6 gap-y-1 text-[15px] sm:grid-cols-2">
               {r.items.map((i) => <li key={i.id} className="flex justify-between gap-3"><span className="truncate text-white">{i.name}</span><span className="shrink-0 text-gold-light">{bs(i.price)}</span></li>)}
-              {r.items.length === 0 && <li className="text-text-secondary">Sin productos todavía.</li>}
+              {r.items.length === 0 && <li className="text-[#9CA3AF]">Sin productos todavía.</li>}
             </ul>
           </section>
 
           {err && <p role="alert" className="text-sm text-rose-300">{err}</p>}
-          {temp && <p className="rounded-xl border border-gold-primary/30 bg-gold-primary/10 p-3 text-[15px] text-gold-light">Contraseña temporal: <b className="font-mono text-white">{temp}</b>. Envíasela por WhatsApp a +591 {r.phone} (que la cambie en “Mi negocio”).</p>}
+          {temp && <p className="rounded-xl border border-[#FFC61A]/30 bg-[#FFC61A]/10 p-3 text-[15px] text-gold-light">Contraseña temporal: <b className="font-mono text-white">{temp}</b>. Envíasela por WhatsApp a +591 {r.phone} (que la cambie en “Mi negocio”).</p>}
 
           {rejecting ? (
             <div className="space-y-2">
               <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="¿Qué debe corregir? (el dueño lo verá)" maxLength={200}
-                className="h-11 w-full rounded-xl border border-white/10 bg-surface-2 px-3 text-[15px] text-white focus:border-gold-primary/60 focus:outline-none" />
+                className="h-11 w-full rounded-xl border border-[#1F2937] bg-[#161E27] px-3 text-[15px] text-white focus:border-[#FFC61A]/60 focus:outline-none" />
               <div className="flex gap-2">
                 <button disabled={busy} onClick={async () => { if (await act({ action: 'reject', reason })) setRejecting(false); }} className="h-10 rounded-xl bg-rose-500 px-4 text-sm font-bold text-white disabled:opacity-50">Rechazar</button>
-                <button onClick={() => setRejecting(false)} className="h-10 rounded-xl border border-white/12 px-4 text-sm text-white">Cancelar</button>
+                <button onClick={() => setRejecting(false)} className="h-10 rounded-xl border border-[#1F2937] px-4 text-sm text-white">Cancelar</button>
               </div>
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
               {(r.status === 'PENDING' || r.status === 'REJECTED') && <button disabled={busy} onClick={() => act({ action: 'approve' })} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-500 px-4 text-sm font-bold text-black disabled:opacity-50"><Check className="h-4 w-4" /> Aprobar y publicar</button>}
               {r.status === 'PENDING' && <button disabled={busy} onClick={() => setRejecting(true)} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-rose-400/30 px-4 text-sm font-bold text-rose-300"><X className="h-4 w-4" /> Pedir correcciones</button>}
-              <button disabled={busy} onClick={async () => { const x = await act({ action: 'resetPassword' }); if (x) setTemp(x.password); }} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/12 px-4 text-sm font-semibold text-white"><KeyRound className="h-4 w-4" /> Restablecer contraseña</button>
+              <button disabled={busy} onClick={async () => { const x = await act({ action: 'resetPassword' }); if (x) setTemp(x.password); }} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#1F2937] px-4 text-sm font-semibold text-white"><KeyRound className="h-4 w-4" /> Restablecer contraseña</button>
             </div>
           )}
-          {r.status === 'APPROVED' && <p className="text-sm text-text-secondary">Ya está publicado. Para ocultarlo, cerrarlo o activar publicidad usa <b>Restaurantes, tiendas y menú</b>.</p>}
+          {r.status === 'APPROVED' && <p className="text-sm text-[#9CA3AF]">Ya está publicado. Para ocultarlo, cerrarlo o activar publicidad usa <b>Restaurantes, tiendas y menú</b>.</p>}
         </div>
       )}
     </div>
@@ -239,18 +239,18 @@ export function RestaurantRequests({ onUnauthorized }: { onUnauthorized: () => v
 
   const tabBtn = (id: typeof tab, label: string, n: number) => (
     <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id}
-      className={`h-10 rounded-xl px-4 text-sm font-bold ${tab === id ? 'bg-gold-primary text-black' : 'bg-surface-2 text-white/85 hover:bg-white/10'}`}>{label}{n > 0 && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${tab === id ? 'bg-black/20' : 'bg-gold-primary/20 text-gold-light'}`}>{n}</span>}</button>
+      className={`h-10 rounded-xl px-4 text-sm font-bold ${tab === id ? 'bg-[#FFC61A] text-black' : 'bg-[#161E27] text-white/85 hover:bg-white/10'}`}>{label}{n > 0 && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${tab === id ? 'bg-black/20' : 'bg-[#FFC61A]/20 text-gold-light'}`}>{n}</span>}</button>
   );
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-2xl font-bold text-white">Negocios nuevos</h1>
-        <p className="mt-1 text-[15px] text-text-secondary">Los que se registran solos en <b className="text-white">/restaurante</b>. Revisa, mejora las fotos y aprueba para publicarlos.</p>
+        <p className="mt-1 text-[15px] text-[#9CA3AF]">Los que se registran solos en <b className="text-white">/restaurante</b>. Revisa, mejora las fotos y aprueba para publicarlos.</p>
       </div>
 
       {ads.length > 0 && (
-        <section className="space-y-2 rounded-2xl border border-gold-primary/30 bg-gold-primary/[0.07] p-4">
+        <section className="space-y-2 rounded-2xl border border-[#FFC61A]/30 bg-[#FFC61A]/[0.07] p-4">
           <h2 className="text-[15px] font-bold text-gold-light">📣 Piden publicidad ({ads.length})</h2>
           {ads.map((a) => (
             <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 text-[15px]">
@@ -261,8 +261,8 @@ export function RestaurantRequests({ onUnauthorized }: { onUnauthorized: () => v
                   const r = await fetch('/api/admin/delivery', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'setPlan', id: a.restaurantId, plan: a.plan, weeks: a.weeks }) }).then((x) => x.json());
                   if (!r.ok) return setErr(r.error || 'No se pudo activar.');
                   await api('POST', { action: 'closeAdRequest', id: a.id }); void load();
-                }} className="h-9 rounded-lg bg-gold-primary px-3 text-sm font-bold text-black">Ya cobré: activar</button>
-                <button onClick={async () => { await api('POST', { action: 'closeAdRequest', id: a.id }); void load(); }} className="h-9 rounded-lg border border-white/12 px-3 text-sm text-white">Descartar</button>
+                }} className="h-9 rounded-lg bg-[#FFC61A] px-3 text-sm font-bold text-black">Ya cobré: activar</button>
+                <button onClick={async () => { await api('POST', { action: 'closeAdRequest', id: a.id }); void load(); }} className="h-9 rounded-lg border border-[#1F2937] px-3 text-sm text-white">Descartar</button>
               </span>
             </div>
           ))}
@@ -275,8 +275,8 @@ export function RestaurantRequests({ onUnauthorized }: { onUnauthorized: () => v
         {tabBtn('all', 'Todos', (list || []).length)}
       </div>
       {err && <p role="alert" className="text-rose-300">{err}</p>}
-      {list === null && !err && <p className="text-text-secondary">Cargando…</p>}
-      {list && shown.length === 0 && <p className="rounded-2xl border border-dashed border-white/12 p-8 text-center text-text-secondary">{tab === 'pending' ? 'No hay negocios esperando revisión.' : tab === 'photos' ? 'No hay fotos por mejorar. 🎉' : 'Todavía no se registró ningún negocio.'}</p>}
+      {list === null && !err && <p className="text-[#9CA3AF]">Cargando…</p>}
+      {list && shown.length === 0 && <p className="rounded-2xl border border-dashed border-[#1F2937] p-8 text-center text-[#9CA3AF]">{tab === 'pending' ? 'No hay negocios esperando revisión.' : tab === 'photos' ? 'No hay fotos por mejorar. 🎉' : 'Todavía no se registró ningún negocio.'}</p>}
       <div className="space-y-3">
         {shown.map((r) => <Card key={r.id} r={r} open={openId === r.id} onToggle={() => setOpenId(openId === r.id ? '' : r.id)} onChanged={load} onUnauthorized={onUnauthorized} />)}
       </div>

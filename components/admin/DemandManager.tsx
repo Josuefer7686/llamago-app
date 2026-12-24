@@ -6,10 +6,10 @@ import { Flame } from 'lucide-react';
 import type { Hotspot } from '@/lib/hotspots';
 import { boliviaHour } from '@/lib/surge';
 
-const DemandMap = dynamic(() => import('./DemandMap'), { ssr: false, loading: () => <div className="grid h-full place-items-center text-sm text-text-secondary">Cargando mapa…</div> });
+const DemandMap = dynamic(() => import('./DemandMap'), { ssr: false, loading: () => <div className="grid h-full place-items-center text-sm text-[#9CA3AF]">Cargando mapa…</div> });
 
 type Report = { hotspots: Hotspot[]; byHour: number[]; totals: { rides: number; delivery: number }; points: number };
-const sel = 'h-10 rounded-xl border border-white/10 bg-surface-2 px-3 text-[15px]';
+const sel = 'h-10 rounded-xl border border-[#1F2937] bg-[#161E27] px-3 text-[15px]';
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
 /** Panel: dónde y cuándo se piden más viajes y deliverys (para entender la ciudad y guiar a los conductores). */
@@ -42,7 +42,7 @@ export function DemandManager({ onUnauthorized }: { onUnauthorized: () => void }
     <div className="min-w-0 max-w-5xl">
       <header className="mb-5">
         <h1 className="font-display text-2xl font-extrabold">Demanda y zonas calientes</h1>
-        <p className="mt-1 text-[15px] text-text-secondary">Dónde y a qué hora se piden más viajes. Los conductores ven las zonas 🔥 en su mapa para esperar cerca, y los pedidos avisan primero a los más cercanos.</p>
+        <p className="mt-1 text-[15px] text-[#9CA3AF]">Dónde y a qué hora se piden más viajes. Los conductores ven las zonas 🔥 en su mapa para esperar cerca, y los pedidos avisan primero a los más cercanos.</p>
       </header>
 
       <div className="mb-4 flex flex-wrap gap-2">
@@ -56,7 +56,7 @@ export function DemandManager({ onUnauthorized }: { onUnauthorized: () => void }
         <select aria-label="Tipo" className={sel} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
           <option value="all">Viajes y delivery</option><option value="ride">Solo viajes</option><option value="delivery">Solo delivery</option>
         </select>
-        {loading && <span className="self-center text-sm text-text-secondary">Calculando…</span>}
+        {loading && <span className="self-center text-sm text-[#9CA3AF]">Calculando…</span>}
       </div>
       {err && <p role="alert" className="mb-3 text-sm text-red-300">{err}</p>}
 
@@ -67,46 +67,46 @@ export function DemandManager({ onUnauthorized }: { onUnauthorized: () => void }
               ['Viajes', data.totals.rides], ['Pedidos delivery', data.totals.delivery],
               ['Hora pico', peak >= 0 && data.points ? hh(peak) : '—'], ['Zonas detectadas', data.hotspots.length],
             ].map(([k, v]) => (
-              <div key={k as string} className="rounded-2xl border border-white/10 bg-surface p-4">
-                <p className="text-sm text-text-secondary">{k}</p>
+              <div key={k as string} className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-4">
+                <p className="text-sm text-[#9CA3AF]">{k}</p>
                 <p className="mt-1 font-display text-2xl font-extrabold tabular-nums">{v}</p>
               </div>
             ))}
           </div>
 
-          <section className="mb-5 rounded-2xl border border-white/10 bg-surface p-4" aria-label="Pedidos por hora">
-            <h2 className="mb-3 font-display text-base font-extrabold">Pedidos por hora del día <span className="text-sm font-normal text-text-secondary">(toca una barra para ver sus zonas)</span></h2>
+          <section className="mb-5 rounded-2xl border border-[#1F2937] bg-[#0E141B] p-4" aria-label="Pedidos por hora">
+            <h2 className="mb-3 font-display text-base font-extrabold">Pedidos por hora del día <span className="text-sm font-normal text-[#9CA3AF]">(toca una barra para ver sus zonas)</span></h2>
             <div className="flex h-32 items-end gap-[3px]">
               {data.byHour.map((n, h) => (
                 <button
                   key={h} type="button" onClick={() => setHour(hour === h ? 'all' : h)} title={`${hh(h)}: ${n} pedidos`} aria-label={`${hh(h)}: ${n} pedidos`}
-                  className={`group relative flex-1 rounded-t-md transition-colors ${hour === h ? 'bg-gold-primary' : h === nowHour ? 'bg-orange-400/80' : 'bg-white/20 hover:bg-white/35'}`}
+                  className={`group relative flex-1 rounded-t-md transition-colors ${hour === h ? 'bg-[#FFC61A]' : h === nowHour ? 'bg-orange-400/80' : 'bg-white/20 hover:bg-white/35'}`}
                   style={{ height: `${Math.max(3, (n / max) * 100)}%` }}
                 />
               ))}
             </div>
-            <div className="mt-1 flex justify-between text-[11px] tabular-nums text-text-secondary"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+            <div className="mt-1 flex justify-between text-[11px] tabular-nums text-[#9CA3AF]"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
           </section>
 
           <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
-            <div className="h-[420px] overflow-hidden rounded-2xl border border-white/10"><DemandMap hotspots={data.hotspots} /></div>
+            <div className="h-[420px] overflow-hidden rounded-2xl border border-[#1F2937]"><DemandMap hotspots={data.hotspots} /></div>
             <section aria-label="Zonas más calientes">
               {!data.hotspots.length ? (
-                <div className="rounded-2xl border border-dashed border-white/15 p-6 text-center">
+                <div className="rounded-2xl border border-dashed border-[#1F2937] p-6 text-center">
                   <Flame className="mx-auto h-7 w-7 text-orange-300" aria-hidden />
                   <p className="mt-2 font-semibold">Todavía no hay pedidos en este periodo</p>
-                  <p className="mt-1 text-sm text-text-secondary">Mientras tanto, los conductores ven zonas típicas (mercado, plaza, terminal, hospital…). Con unos 15 viajes la app empieza a aprender sola.</p>
+                  <p className="mt-1 text-sm text-[#9CA3AF]">Mientras tanto, los conductores ven zonas típicas (mercado, plaza, terminal, hospital…). Con unos 15 viajes la app empieza a aprender sola.</p>
                 </div>
               ) : (
-                <ol className="divide-y divide-white/10 rounded-2xl border border-white/10">
+                <ol className="divide-y divide-[#1F2937] rounded-2xl border border-[#1F2937]">
                   {data.hotspots.slice(0, 12).map((h, i) => (
                     <li key={h.id} className="flex items-center gap-3 px-4 py-3">
-                      <span className="w-6 text-right font-display font-extrabold tabular-nums text-text-secondary">{i + 1}</span>
+                      <span className="w-6 text-right font-display font-extrabold tabular-nums text-[#9CA3AF]">{i + 1}</span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold">{h.name || `Zona ${h.lat.toFixed(4)}, ${h.lng.toFixed(4)}`}</p>
                         <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-yellow-300 to-orange-500" style={{ width: `${h.heat}%` }} /></div>
                       </div>
-                      <span className="shrink-0 text-right text-sm tabular-nums"><b>{h.total}</b><span className="block text-xs text-text-secondary">pedidos</span></span>
+                      <span className="shrink-0 text-right text-sm tabular-nums"><b>{h.total}</b><span className="block text-xs text-[#9CA3AF]">pedidos</span></span>
                     </li>
                   ))}
                 </ol>

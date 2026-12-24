@@ -14,13 +14,13 @@ export interface Col {
   wrap?: boolean;
 }
 
-const dim = (t: ReactNode) => <span className="text-text-secondary">{t}</span>;
+const dim = (t: ReactNode) => <span className="text-[#9CA3AF]">{t}</span>;
 const when = (...keys: string[]) => (d: AdminDoc) => fmtDate(toMs(pick(d, ...keys)));
 const route = (a: string, b: string) =>
   function RouteCell(d: AdminDoc) {
     return (
       <span>
-        {placeName(d.data[a])} <span className="text-text-secondary">→</span> {placeName(d.data[b])}
+        {placeName(d.data[a])} <span className="text-[#9CA3AF]">→</span> {placeName(d.data[b])}
       </span>
     );
   };
@@ -46,7 +46,7 @@ const ridesCols: Col[] = [
           </div>
         )}
         {maxOffer > 0 && (
-          <div className="text-[11px] font-semibold text-gold-primary">
+          <div className="text-[11px] font-semibold text-[#FFC61A]">
             Oferta en curso: {money(maxOffer)}
           </div>
         )}
@@ -97,7 +97,7 @@ export const COLUMNS: Record<string, Col[]> = {
   chat_reports: [
     { label: 'Cuándo', render: when('createdAtMs', 'createdAt') },
     { label: 'Motivo', render: (d) => <Chip tone="warn">{d.data.reason || 'Observación'}</Chip> },
-    { label: 'Reportado', render: (d) => <span className="font-semibold">{d.data.reportedName || '—'} <span className="font-normal text-text-secondary">({roleLabel(d.data.reportedRole)})</span></span> },
+    { label: 'Reportado', render: (d) => <span className="font-semibold">{d.data.reportedName || '—'} <span className="font-normal text-[#9CA3AF]">({roleLabel(d.data.reportedRole)})</span></span> },
     { label: 'Teléfono', render: (d) => d.data.reportedPhone || '—' },
     { label: 'Lo reportó', render: (d) => d.data.reporterName || '—' },
     { label: 'Mensajes', align: 'right', render: (d) => d.data.messageCount ?? 0 },
@@ -157,7 +157,7 @@ export const COLUMNS: Record<string, Col[]> = {
           </div>
         )}
         {maxOffer > 0 && (
-          <div className="text-[11px] font-semibold text-gold-primary">
+          <div className="text-[11px] font-semibold text-[#FFC61A]">
             Oferta en curso: {money(maxOffer)}
           </div>
         )}
@@ -169,7 +169,7 @@ export const COLUMNS: Record<string, Col[]> = {
     { label: 'Hora', render: when('createdAtMs', 'createdAt') },
     { label: 'Quién', render: (d) => <Chip tone={d.data.sender === 'DRIVER' ? 'warn' : 'info'}>{d.data.sender === 'DRIVER' ? 'Conductor' : 'Pasajero'}</Chip> },
     { label: 'Mensaje', wrap: true, render: (d) => <span className="whitespace-normal break-words">{d.data.text || '—'}</span> },
-    { label: 'Viaje', render: (d) => <span className="font-mono text-xs text-text-secondary">{d.path.split('/')[1]?.slice(0, 14) ?? '—'}</span> },
+    { label: 'Viaje', render: (d) => <span className="font-mono text-xs text-[#9CA3AF]">{d.path.split('/')[1]?.slice(0, 14) ?? '—'}</span> },
   ],
   wallet_recharges: [
     // Las recargas viejas guardadas por la app (antes del bot) quedaron como COMPLETED.
@@ -182,13 +182,13 @@ export const COLUMNS: Record<string, Col[]> = {
   ],
   errand_orders: [
     { label: 'Estado', render: (d) => <StatusChip status={d.data.status} /> },
-    { label: 'Tipo', render: (d) => <span className="font-semibold text-gold-primary">{d.data.categoryLabel || d.data.category || 'Mandado'}</span> },
+    { label: 'Tipo', render: (d) => <span className="font-semibold text-[#FFC61A]">{d.data.categoryLabel || d.data.category || 'Mandado'}</span> },
     { label: 'Cliente', render: (d, n) => <Person name={d.data.passengerName} id={d.data.passengerId} names={n} /> },
     { label: 'Conductor', render: (d, n) => (d.data.driverId ? <Person name={d.data.driverName} id={d.data.driverId} names={n} /> : dim('Sin asignar')) },
     { label: 'Mandado', wrap: true, render: (d) => (
       <div className="space-y-0.5">
         <div className="line-clamp-2 font-medium">{d.data.description || '—'}</div>
-        <div className="text-[11px] text-text-secondary">
+        <div className="text-[11px] text-[#9CA3AF]">
           {d.data.storePlace?.name || 'Donde quede más cerca'} → {d.data.deliveryPlace?.name || 'Entrega'}
         </div>
       </div>
@@ -207,7 +207,7 @@ export const COLUMNS: Record<string, Col[]> = {
           <div className="font-semibold tabular-nums">{money(total)}</div>
           {extra > 0
             ? <div className="text-[11px] font-semibold text-emerald-300">Base {money(base)} +Bs {extra}</div>
-            : <div className="text-[11px] text-text-secondary">Base {money(base)}</div>}
+            : <div className="text-[11px] text-[#9CA3AF]">Base {money(base)}</div>}
         </div>
       );
     } },
@@ -217,7 +217,7 @@ export const COLUMNS: Record<string, Col[]> = {
     { label: 'Hora', render: when('createdAtMs', 'createdAt') },
     { label: 'Quién', render: (d) => <Chip tone={d.data.sender === 'DRIVER' || d.data.senderRole === 'DRIVER' ? 'warn' : 'info'}>{d.data.sender === 'DRIVER' || d.data.senderRole === 'DRIVER' ? 'Conductor' : 'Pasajero'}</Chip> },
     { label: 'Mensaje', wrap: true, render: (d) => <span className="whitespace-normal break-words">{d.data.text || (d.data.imageData ? `[Imagen ${d.data.type || 'foto'}]` : '—')}</span> },
-    { label: 'Pedido', render: (d) => <span className="font-mono text-xs text-text-secondary">{d.path.split('/')[1]?.slice(0, 14) ?? '—'}</span> },
+    { label: 'Pedido', render: (d) => <span className="font-mono text-xs text-[#9CA3AF]">{d.path.split('/')[1]?.slice(0, 14) ?? '—'}</span> },
   ],
   terminal_departures: [
     { label: 'Ruta', render: (d) => <span className="font-semibold">{d.data.route || '—'}</span> },
@@ -247,7 +247,7 @@ export const COLUMNS: Record<string, Col[]> = {
           </div>
         )}
         {maxOffer > 0 && (
-          <div className="text-[11px] font-semibold text-gold-primary">
+          <div className="text-[11px] font-semibold text-[#FFC61A]">
             Oferta en curso: {money(maxOffer)}
           </div>
         )}
@@ -258,7 +258,7 @@ export const COLUMNS: Record<string, Col[]> = {
   ],
   terminal_expresos: [
     { label: 'Pasajero', render: (d, n) => <Person name={d.data.passengerName} id={d.data.passengerId} names={n} /> },
-    { label: 'Trayecto', wrap: true, render: (d) => (<span>{d.data.pickupAddress || '—'} <span className="text-text-secondary">→</span> {d.data.destinationAddress || '—'}</span>) },
+    { label: 'Trayecto', wrap: true, render: (d) => (<span>{d.data.pickupAddress || '—'} <span className="text-[#9CA3AF]">→</span> {d.data.destinationAddress || '—'}</span>) },
     { label: 'Salida', render: (d) => [d.data.departureDate, d.data.departureTime].filter(Boolean).join(' · ') || '—' },
     { label: 'Precio', align: 'right', render: (d) => {
     const price = Number(d.data.price);
@@ -275,7 +275,7 @@ export const COLUMNS: Record<string, Col[]> = {
           </div>
         )}
         {maxOffer > 0 && (
-          <div className="text-[11px] font-semibold text-gold-primary">
+          <div className="text-[11px] font-semibold text-[#FFC61A]">
             Oferta en curso: {money(maxOffer)}
           </div>
         )}
@@ -288,7 +288,7 @@ export const COLUMNS: Record<string, Col[]> = {
     { label: 'Código', render: (d) => <span className="font-mono font-semibold">{d.data.trackingCode || d.id}</span> },
     { label: 'Envía', render: (d, n) => <Person name={d.data.senderName} id={d.data.senderId} names={n} /> },
     { label: 'Recibe', render: (d) => d.data.recipientName || '—' },
-    { label: 'Trayecto', wrap: true, render: (d) => (<span>{d.data.origin || '—'} <span className="text-text-secondary">→</span> {d.data.destination || '—'}</span>) },
+    { label: 'Trayecto', wrap: true, render: (d) => (<span>{d.data.origin || '—'} <span className="text-[#9CA3AF]">→</span> {d.data.destination || '—'}</span>) },
     { label: 'Precio', align: 'right', render: (d) => {
     const price = Number(d.data.price);
     const start = d.data.initialPrice ?? d.data.boostStartPrice;
@@ -304,7 +304,7 @@ export const COLUMNS: Record<string, Col[]> = {
           </div>
         )}
         {maxOffer > 0 && (
-          <div className="text-[11px] font-semibold text-gold-primary">
+          <div className="text-[11px] font-semibold text-[#FFC61A]">
             Oferta en curso: {money(maxOffer)}
           </div>
         )}

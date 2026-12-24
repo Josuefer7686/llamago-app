@@ -103,18 +103,18 @@ export function UnfinishedDrivers({ onUnauthorized }: { onUnauthorized: () => vo
   return (
     <div className="min-w-0 max-w-4xl">
       <header className="mb-5">
-        <h1 className="flex items-center gap-2 font-display text-2xl font-extrabold"><UserX className="h-6 w-6 text-gold-primary" /> Sin terminar verificación</h1>
-        <p className="mt-1 text-[15px] text-text-secondary">
+        <h1 className="flex items-center gap-2 font-display text-2xl font-extrabold"><UserX className="h-6 w-6 text-[#FFC61A]" /> Sin terminar verificación</h1>
+        <p className="mt-1 text-[15px] text-[#9CA3AF]">
           Se registraron como conductor pero nunca enviaron su solicitud, por eso no salen en «Verificación de conductores». Puedes enviarles una notificación directo a la app o escribirles por WhatsApp.
         </p>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          {items ? <p className="text-sm text-text-secondary"><b className="text-white">{items.length}</b> de {total} conductores registrados no terminaron.</p> : <span />}
+          {items ? <p className="text-sm text-[#9CA3AF]"><b className="text-white">{items.length}</b> de {total} conductores registrados no terminaron.</p> : <span />}
           {items && items.length > 0 && (
             <button
               type="button"
               disabled={pushBusy !== null}
               onClick={() => void sendPushReminder('all')}
-              className={`${btn} bg-gold-primary text-background disabled:opacity-50`}
+              className={`${btn} bg-[#FFC61A] text-background disabled:opacity-50`}
             >
               <BellRing className="h-4 w-4" aria-hidden />
               {pushBusy === 'all' ? 'Enviando…' : 'Notificar a todos en la app'}
@@ -125,7 +125,7 @@ export function UnfinishedDrivers({ onUnauthorized }: { onUnauthorized: () => vo
 
       {notice && <p role="status" className="mb-4 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300">{notice}</p>}
       {err && <p role="status" className="mb-4 rounded-xl border border-rose-400/30 px-4 py-2.5 text-sm text-rose-300">Error: {err}</p>}
-      {!items && !err && <p className="text-text-secondary">Cargando…</p>}
+      {!items && !err && <p className="text-[#9CA3AF]">Cargando…</p>}
       {items?.length === 0 && <p className="rounded-xl border border-emerald-400/30 px-4 py-3 text-emerald-300">Todos los conductores registrados ya enviaron su verificación ✓</p>}
 
       <ul className="space-y-3">
@@ -133,10 +133,10 @@ export function UnfinishedDrivers({ onUnauthorized }: { onUnauthorized: () => vo
           const link = waLink(i.phone, i.name);
           const sentAt = done[i.id];
           return (
-            <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface p-4">
+            <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#1F2937] bg-[#0E141B] p-4">
               <div className="min-w-0">
                 <p className="break-words font-bold">{i.name}</p>
-                <p className="text-sm tabular-nums text-text-secondary">{i.phone || 'Sin teléfono'} · se registró {ago(i.createdAtMs, now)}</p>
+                <p className="text-sm tabular-nums text-[#9CA3AF]">{i.phone || 'Sin teléfono'} · se registró {ago(i.createdAtMs, now)}</p>
                 {sentAt && <p className="mt-1 text-xs text-emerald-300">Ya abriste el mensaje {ago(sentAt, now)}</p>}
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -144,7 +144,7 @@ export function UnfinishedDrivers({ onUnauthorized }: { onUnauthorized: () => vo
                   type="button"
                   disabled={pushBusy !== null}
                   onClick={() => void sendPushReminder(i.id)}
-                  className={`${btn} border border-gold-primary/40 bg-gold-primary/15 text-gold-primary disabled:opacity-50`}
+                  className={`${btn} border border-[#FFC61A]/40 bg-[#FFC61A]/15 text-[#FFC61A] disabled:opacity-50`}
                 >
                   <BellRing className="h-4 w-4" aria-hidden />
                   {pushBusy === i.id ? 'Enviando…' : 'Enviar notificación'}

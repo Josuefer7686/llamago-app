@@ -7,10 +7,10 @@ import { PLACE_CATEGORIES, inServiceArea, type Place } from '@/lib/places';
 import { fmtCoords, parseCoords } from '@/lib/coords';
 import { TagInput } from './TagInput';
 
-const PickerMap = dynamic(() => import('./PlacePickerMap'), { ssr: false, loading: () => <div className="grid h-full place-items-center text-sm text-text-secondary">Cargando mapa…</div> });
+const PickerMap = dynamic(() => import('./PlacePickerMap'), { ssr: false, loading: () => <div className="grid h-full place-items-center text-sm text-[#9CA3AF]">Cargando mapa…</div> });
 
-const input = 'h-11 w-full rounded-xl border border-white/10 bg-surface-2 px-3 text-[15px] text-white placeholder:text-text-secondary focus:border-gold-primary/60 focus:outline-none';
-const label = 'mb-1.5 block text-sm font-semibold text-text-secondary';
+const input = 'h-11 w-full rounded-xl border border-[#1F2937] bg-[#161E27] px-3 text-[15px] text-white placeholder:text-[#9CA3AF] focus:border-[#FFC61A]/60 focus:outline-none';
+const label = 'mb-1.5 block text-sm font-semibold text-[#9CA3AF]';
 const catLabel = (id: string) => PLACE_CATEGORIES.find((c) => c.id === id)?.label ?? 'Otro';
 
 type Draft = { id?: string; name: string; category: Place['category']; kind: string; address: string; aliases: string[]; lat: number | null; lng: number | null; active: boolean };
@@ -71,8 +71,8 @@ export function PlaceForm({ draft, onClose, onSaved, onUnauthorized }: { draft: 
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label={d.id ? 'Editar lugar' : 'Nuevo lugar'}>
-      <div className="flex max-h-[100dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-white/10 bg-surface sm:rounded-2xl">
-        <header className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+      <div className="flex max-h-[100dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-[#1F2937] bg-[#0E141B] sm:rounded-2xl">
+        <header className="flex items-center justify-between border-b border-[#1F2937] px-5 py-4">
           <h2 className="font-display text-lg font-extrabold">{d.id ? 'Editar lugar' : 'Nuevo lugar'}</h2>
           <button onClick={onClose} aria-label="Cerrar" className="grid h-10 w-10 place-items-center rounded-xl hover:bg-white/[0.06]"><X className="h-5 w-5" /></button>
         </header>
@@ -88,27 +88,27 @@ export function PlaceForm({ draft, onClose, onSaved, onUnauthorized }: { draft: 
             <div><label className={label} htmlFor="pl-addr">Dirección o referencia</label><input id="pl-addr" className={input} value={d.address} maxLength={120} onChange={(e) => setD({ ...d, address: e.target.value })} placeholder="Ej.: Av. Ejército, frente al mercado" /></div>
             <div><label className={label} htmlFor="pl-alias">Otros nombres (como lo conoce la gente)</label>
               <TagInput id="pl-alias" value={d.aliases} onChange={(aliases) => setD({ ...d, aliases })} placeholder="Escribe y presiona Enter. Ej.: botica" />
-              <p className="mt-1 text-xs text-text-secondary">Cada nombre queda en un cuadrito. Así lo encuentran aunque lo busquen distinto.</p>
+              <p className="mt-1 text-xs text-[#9CA3AF]">Cada nombre queda en un cuadrito. Así lo encuentran aunque lo busquen distinto.</p>
             </div>
             <label className="flex items-center gap-2.5 text-[15px]"><input type="checkbox" className="h-5 w-5 accent-[#FCEA0D]" checked={d.active} onChange={(e) => setD({ ...d, active: e.target.checked })} /> Visible en la app</label>
           </div>
           <div className="flex min-h-[320px] flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-text-secondary">{point ? 'Punto marcado. Puedes arrastrarlo.' : 'Toca el mapa donde está el lugar'}</span>
-              <button type="button" onClick={here} disabled={locating} className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-sm font-semibold hover:bg-white/[0.05] disabled:opacity-50"><Crosshair className="h-4 w-4" />{locating ? 'Buscando…' : 'Estoy aquí'}</button>
+              <span className="text-sm font-semibold text-[#9CA3AF]">{point ? 'Punto marcado. Puedes arrastrarlo.' : 'Toca el mapa donde está el lugar'}</span>
+              <button type="button" onClick={here} disabled={locating} className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#1F2937] px-3 text-sm font-semibold hover:bg-white/[0.05] disabled:opacity-50"><Crosshair className="h-4 w-4" />{locating ? 'Buscando…' : 'Estoy aquí'}</button>
             </div>
-            <div className="min-h-[280px] flex-1 overflow-hidden rounded-xl border border-white/10"><PickerMap value={point} onChange={setPoint} /></div>
+            <div className="min-h-[280px] flex-1 overflow-hidden rounded-xl border border-[#1F2937]"><PickerMap value={point} onChange={setPoint} /></div>
             <div>
               <label className={label} htmlFor="pl-coords">Coordenadas (latitud, longitud)</label>
               <input id="pl-coords" className={`${input} font-mono tabular-nums`} value={coordText} onChange={(e) => applyCoords(e.target.value)} placeholder="-11.005500, -66.070000" inputMode="text" autoComplete="off" spellCheck={false} />
-              <p className={`mt-1 text-xs ${coordErr ? 'text-red-300' : 'text-text-secondary'}`}>{coordErr || 'Escríbelas o pégalas (también sirve un enlace con coordenadas). El punto del mapa se mueve solo.'}</p>
+              <p className={`mt-1 text-xs ${coordErr ? 'text-red-300' : 'text-[#9CA3AF]'}`}>{coordErr || 'Escríbelas o pégalas (también sirve un enlace con coordenadas). El punto del mapa se mueve solo.'}</p>
             </div>
           </div>
         </div>
-        <footer className="flex items-center justify-end gap-2 border-t border-white/10 px-5 py-4">
+        <footer className="flex items-center justify-end gap-2 border-t border-[#1F2937] px-5 py-4">
           {err && <p role="alert" className="mr-auto text-sm text-red-300">{err}</p>}
-          <button onClick={onClose} className="h-11 rounded-xl border border-white/10 px-4 text-sm font-semibold">Cancelar</button>
-          <button onClick={save} disabled={busy} className="h-11 rounded-xl bg-gold-primary px-5 text-sm font-black text-background disabled:opacity-60">{busy ? 'Guardando…' : 'Guardar'}</button>
+          <button onClick={onClose} className="h-11 rounded-xl border border-[#1F2937] px-4 text-sm font-semibold">Cancelar</button>
+          <button onClick={save} disabled={busy} className="h-11 rounded-xl bg-[#FFC61A] px-5 text-sm font-black text-background disabled:opacity-60">{busy ? 'Guardando…' : 'Guardar'}</button>
         </footer>
       </div>
     </div>
@@ -151,41 +151,41 @@ export function PlacesManager({ onUnauthorized }: { onUnauthorized: () => void }
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold">Lugares</h1>
-          <p className="mt-1 text-[15px] text-text-secondary">Todo lo que está aquí sale en el buscador y como icono en el mapa de la app. {places ? `${places.length} lugares.` : ''}</p>
+          <p className="mt-1 text-[15px] text-[#9CA3AF]">Todo lo que está aquí sale en el buscador y como icono en el mapa de la app. {places ? `${places.length} lugares.` : ''}</p>
         </div>
-        <button onClick={() => setEditing(EMPTY)} className="flex h-11 items-center gap-2 rounded-xl bg-gold-primary px-4 text-sm font-black text-background"><Plus className="h-4 w-4" /> Agregar lugar</button>
+        <button onClick={() => setEditing(EMPTY)} className="flex h-11 items-center gap-2 rounded-xl bg-[#FFC61A] px-4 text-sm font-black text-background"><Plus className="h-4 w-4" /> Agregar lugar</button>
       </header>
 
       <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-        <label className="flex h-11 items-center gap-2 rounded-xl border border-white/10 bg-surface-2 px-3">
-          <Search className="h-4 w-4 text-text-secondary" aria-hidden />
-          <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} placeholder="Buscar por nombre, tipo o dirección" aria-label="Buscar lugar" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-text-secondary" />
+        <label className="flex h-11 items-center gap-2 rounded-xl border border-[#1F2937] bg-[#161E27] px-3">
+          <Search className="h-4 w-4 text-[#9CA3AF]" aria-hidden />
+          <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} placeholder="Buscar por nombre, tipo o dirección" aria-label="Buscar lugar" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-[#9CA3AF]" />
         </label>
-        <select aria-label="Filtrar por tipo" value={cat} onChange={(e) => { setCat(e.target.value); setLimit(60); }} className="h-11 rounded-xl border border-white/10 bg-surface-2 px-3 text-[15px]">
+        <select aria-label="Filtrar por tipo" value={cat} onChange={(e) => { setCat(e.target.value); setLimit(60); }} className="h-11 rounded-xl border border-[#1F2937] bg-[#161E27] px-3 text-[15px]">
           <option value="">Todos los tipos</option>
           {PLACE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
-        <select aria-label="Filtrar por origen" value={src} onChange={(e) => { setSrc(e.target.value); setLimit(60); }} className="h-11 rounded-xl border border-white/10 bg-surface-2 px-3 text-[15px]">
+        <select aria-label="Filtrar por origen" value={src} onChange={(e) => { setSrc(e.target.value); setLimit(60); }} className="h-11 rounded-xl border border-[#1F2937] bg-[#161E27] px-3 text-[15px]">
           <option value="">Todo origen</option>
           {Object.entries(SOURCE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
 
       {err && <p role="alert" className="mb-3 text-sm text-red-300">{err}</p>}
-      {places === null ? <p className="py-6 text-sm text-text-secondary">Cargando…</p> : !shown.length ? (
-        <div className="rounded-2xl border border-dashed border-white/15 p-8 text-center">
-          <MapPin className="mx-auto h-8 w-8 text-gold-primary" aria-hidden />
+      {places === null ? <p className="py-6 text-sm text-[#9CA3AF]">Cargando…</p> : !shown.length ? (
+        <div className="rounded-2xl border border-dashed border-[#1F2937] p-8 text-center">
+          <MapPin className="mx-auto h-8 w-8 text-[#FFC61A]" aria-hidden />
           <p className="mt-2 font-display text-lg font-extrabold">{places.length ? 'Ningún lugar coincide' : 'Todavía no agregaste lugares'}</p>
-          <p className="mt-1 text-sm text-text-secondary">Toca “Agregar lugar”, escribe el nombre y márcalo en el mapa.</p>
+          <p className="mt-1 text-sm text-[#9CA3AF]">Toca “Agregar lugar”, escribe el nombre y márcalo en el mapa.</p>
         </div>
       ) : (
-        <ul className="divide-y divide-white/10 rounded-2xl border border-white/10">
+        <ul className="divide-y divide-[#1F2937] rounded-2xl border border-[#1F2937]">
           {shown.slice(0, limit).map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-4 py-3">
-              <MapPin className={`h-5 w-5 shrink-0 ${p.active ? 'text-gold-primary' : 'text-text-secondary'}`} aria-hidden />
+              <MapPin className={`h-5 w-5 shrink-0 ${p.active ? 'text-[#FFC61A]' : 'text-[#9CA3AF]'}`} aria-hidden />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{p.name}{!p.active && <span className="ml-2 text-xs font-normal text-text-secondary">(oculto)</span>}</p>
-                <p className="truncate text-sm text-text-secondary">{p.kind || catLabel(p.category)}{p.address ? ` · ${p.address}` : ''} · <span className="text-white/50">{SOURCE[p.source || 'admin']}</span></p>
+                <p className="truncate font-semibold">{p.name}{!p.active && <span className="ml-2 text-xs font-normal text-[#9CA3AF]">(oculto)</span>}</p>
+                <p className="truncate text-sm text-[#9CA3AF]">{p.kind || catLabel(p.category)}{p.address ? ` · ${p.address}` : ''} · <span className="text-white/50">{SOURCE[p.source || 'admin']}</span></p>
               </div>
               <button onClick={() => setEditing(toDraft(p))} aria-label={`Editar ${p.name}`} className="grid h-10 w-10 place-items-center rounded-lg hover:bg-white/[0.06]"><Pencil className="h-4 w-4" /></button>
               <button onClick={() => setConfirmDel(p)} aria-label={`Borrar ${p.name}`} className="grid h-10 w-10 place-items-center rounded-lg text-red-300 hover:bg-red-400/10"><Trash2 className="h-4 w-4" /></button>
@@ -193,7 +193,7 @@ export function PlacesManager({ onUnauthorized }: { onUnauthorized: () => void }
           ))}
           {shown.length > limit && (
             <li className="p-3 text-center">
-              <button onClick={() => setLimit((l) => l + 120)} className="h-10 rounded-xl border border-white/10 px-4 text-sm font-semibold hover:bg-white/[0.05]">Ver más ({shown.length - limit} restantes)</button>
+              <button onClick={() => setLimit((l) => l + 120)} className="h-10 rounded-xl border border-[#1F2937] px-4 text-sm font-semibold hover:bg-white/[0.05]">Ver más ({shown.length - limit} restantes)</button>
             </li>
           )}
         </ul>
@@ -202,11 +202,11 @@ export function PlacesManager({ onUnauthorized }: { onUnauthorized: () => void }
       {editing && <PlaceForm draft={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} onUnauthorized={onUnauthorized} />}
       {confirmDel && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 px-5" role="dialog" aria-modal="true" aria-label="Borrar lugar">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6">
+          <div className="w-full max-w-md rounded-2xl border border-[#1F2937] bg-[#0E141B] p-6">
             <h2 className="font-display text-lg font-extrabold">¿Borrar “{confirmDel.name}”?</h2>
-            <p className="mt-2 text-[15px] text-text-secondary">Deja de salir en el buscador. Si solo quieres esconderlo un tiempo, edítalo y quita “Visible en la app”.</p>
+            <p className="mt-2 text-[15px] text-[#9CA3AF]">Deja de salir en el buscador. Si solo quieres esconderlo un tiempo, edítalo y quita “Visible en la app”.</p>
             <div className="mt-5 flex justify-end gap-2">
-              <button onClick={() => setConfirmDel(null)} className="h-11 rounded-xl border border-white/10 px-4 text-sm font-semibold">Cancelar</button>
+              <button onClick={() => setConfirmDel(null)} className="h-11 rounded-xl border border-[#1F2937] px-4 text-sm font-semibold">Cancelar</button>
               <button onClick={() => remove(confirmDel)} className="h-11 rounded-xl bg-red-500 px-4 text-sm font-black text-white">Borrar</button>
             </div>
           </div>

@@ -153,7 +153,7 @@ function ReadinessGauge({ percent, tone }: { percent: number; tone: 'good' | 'wa
         <span className="font-display text-4xl font-black tabular-nums leading-none text-white">
           {percent}%
         </span>
-        <span className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+        <span className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF]">
           estimado
         </span>
       </div>
@@ -280,20 +280,20 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
     return (
       <div className="max-w-5xl space-y-4">
         <div className="h-8 w-64 animate-pulse rounded-lg bg-white/10" />
-        <div className="h-52 animate-pulse rounded-2xl border border-white/10 bg-surface" />
-        <div className="h-72 animate-pulse rounded-2xl border border-white/10 bg-surface" />
+        <div className="h-52 animate-pulse rounded-2xl border border-[#1F2937] bg-[#0E141B]" />
+        <div className="h-72 animate-pulse rounded-2xl border border-[#1F2937] bg-[#0E141B]" />
       </div>
     );
   }
 
   if (error && !data) {
     return (
-      <div className="max-w-2xl rounded-2xl border border-rose-400/30 bg-surface p-6">
+      <div className="max-w-2xl rounded-2xl border border-rose-400/30 bg-[#0E141B] p-6">
         <p className="font-bold text-rose-300">No se pudo cargar el informe</p>
-        <p className="mt-1 text-sm text-text-secondary">{error}</p>
+        <p className="mt-1 text-sm text-[#9CA3AF]">{error}</p>
         <button
           onClick={() => void load(true)}
-          className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-gold-primary px-4 text-sm font-black text-background"
+          className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-[#FFC61A] px-4 text-sm font-black text-background"
         >
           <RefreshCw className="h-4 w-4" aria-hidden /> Reintentar
         </button>
@@ -312,10 +312,10 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-gold-primary" aria-hidden />
+            <ShieldCheck className="h-6 w-6 text-[#FFC61A]" aria-hidden />
             <h1 className="font-display text-2xl font-extrabold">Prueba Play Store (14 días)</h1>
           </div>
-          <p className="mt-1 text-[15px] text-text-secondary">
+          <p className="mt-1 text-[15px] text-[#9CA3AF]">
             Seguimiento diario de pasajeros y conductores que abrieron la app desde el{' '}
             <strong className="text-white">{data.testStartLabel}</strong> hasta hoy ({data.today}).
           </p>
@@ -323,7 +323,7 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={copyReport}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 px-3.5 text-sm font-semibold text-white/90 hover:bg-white/[0.06]"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#1F2937] px-3.5 text-sm font-semibold text-white/90 hover:bg-white/[0.06]"
           >
             {copied ? (
               <>
@@ -338,7 +338,7 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
           <button
             onClick={() => void load(true)}
             disabled={refreshing}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-gold-primary px-4 text-sm font-black text-background disabled:opacity-60"
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#FFC61A] px-4 text-sm font-black text-background disabled:opacity-60"
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden />
             {refreshing ? 'Actualizando…' : 'Actualizar'}
@@ -357,8 +357,8 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
               onClick={() => setScope(k)}
               className={`h-9 rounded-full px-3.5 text-sm font-semibold transition-colors ${
                 scope === k
-                  ? 'bg-gold-primary text-background'
-                  : 'border border-white/15 text-white/80 hover:bg-white/[0.06]'
+                  ? 'bg-[#FFC61A] text-background'
+                  : 'border border-[#1F2937] text-white/80 hover:bg-white/[0.06]'
               }`}
             >
               {SCOPE_LABELS[k]}
@@ -373,7 +373,7 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
             className={`h-9 rounded-full px-3 text-xs font-semibold transition-colors ${
               range === 'test'
                 ? 'bg-white/15 text-white'
-                : 'border border-white/10 text-text-secondary hover:text-white'
+                : 'border border-[#1F2937] text-[#9CA3AF] hover:text-white'
             }`}
           >
             Desde {data.testStartLabel}
@@ -385,7 +385,7 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
             className={`h-9 rounded-full px-3 text-xs font-semibold transition-colors ${
               range === 'all'
                 ? 'bg-white/15 text-white'
-                : 'border border-white/10 text-text-secondary hover:text-white'
+                : 'border border-[#1F2937] text-[#9CA3AF] hover:text-white'
             }`}
           >
             Todo ({data.earliestRecordedLabel}+)
@@ -394,7 +394,7 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
       </div>
 
       {/* Tarjeta principal: Gauge de probabilidad + resumen rápido */}
-      <section className="rounded-2xl border border-gold-primary/30 bg-surface p-5 md:p-6">
+      <section className="rounded-2xl border border-[#FFC61A]/30 bg-[#0E141B] p-5 md:p-6">
         <div className="flex flex-col items-center gap-6 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
             <ReadinessGauge percent={score.percent} tone={score.tone} />
@@ -410,13 +410,13 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
                   <span className="ml-2 text-base font-bold text-emerald-300">¡Completado!</span>
                 )}
               </h2>
-              <p className="mt-1 max-w-md text-sm leading-relaxed text-text-secondary">
+              <p className="mt-1 max-w-md text-sm leading-relaxed text-[#9CA3AF]">
                 Estimación orientativa basada en los días cumplidos, actividad diaria de{' '}
                 <strong className="text-white">{SCOPE_LABELS[scope]}</strong>, base de verificadores y
                 pedidos reales.{' '}
                 <span className="text-white/70">Meta en Play Console: {data.targetEndLabel}.</span>
               </p>
-              <p className="mt-1.5 text-xs text-text-secondary">
+              <p className="mt-1.5 text-xs text-[#9CA3AF]">
                 Actualizado a las {fmtTime(data.generatedAt)}
                 {data.cached ? ' · caché 1 min' : ''}
               </p>
@@ -425,26 +425,26 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
 
           {/* En línea ahora */}
           <div className="grid w-full grid-cols-2 gap-2.5 sm:w-auto sm:min-w-[230px]">
-            <div className="rounded-xl border border-white/10 bg-background/60 px-3.5 py-2.5">
-              <p className="text-xs text-text-secondary">En línea ahora</p>
-              <p className="font-display text-2xl font-extrabold tabular-nums text-gold-primary">
+            <div className="rounded-xl border border-[#1F2937] bg-background/60 px-3.5 py-2.5">
+              <p className="text-xs text-[#9CA3AF]">En línea ahora</p>
+              <p className="font-display text-2xl font-extrabold tabular-nums text-[#FFC61A]">
                 {data.onlineNow.total}
               </p>
             </div>
-            <div className="rounded-xl border border-white/10 bg-background/60 px-3.5 py-2.5">
-              <p className="text-xs text-text-secondary">En Play Store</p>
+            <div className="rounded-xl border border-[#1F2937] bg-background/60 px-3.5 py-2.5">
+              <p className="text-xs text-[#9CA3AF]">En Play Store</p>
               <p className="font-display text-2xl font-extrabold tabular-nums text-emerald-300">
                 {data.onlineNow.playStore}
               </p>
             </div>
-            <div className="rounded-xl border border-white/10 bg-background/60 px-3.5 py-2.5">
-              <p className="text-xs text-text-secondary">Pasajeros ahora</p>
+            <div className="rounded-xl border border-[#1F2937] bg-background/60 px-3.5 py-2.5">
+              <p className="text-xs text-[#9CA3AF]">Pasajeros ahora</p>
               <p className="font-display text-xl font-extrabold tabular-nums text-white">
                 {data.onlineNow.passengers}
               </p>
             </div>
-            <div className="rounded-xl border border-white/10 bg-background/60 px-3.5 py-2.5">
-              <p className="text-xs text-text-secondary">Conductores ahora</p>
+            <div className="rounded-xl border border-[#1F2937] bg-background/60 px-3.5 py-2.5">
+              <p className="text-xs text-[#9CA3AF]">Conductores ahora</p>
               <p className="font-display text-xl font-extrabold tabular-nums text-white">
                 {data.onlineNow.drivers}
               </p>
@@ -453,36 +453,36 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
         </div>
 
         {/* KPIs rápidos del período */}
-        <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/10 pt-5 md:grid-cols-4">
-          <div className="rounded-xl border border-white/10 bg-background/40 px-4 py-3">
-            <p className="text-xs text-text-secondary">Únicos desde {data.testStartLabel}</p>
+        <div className="mt-6 grid grid-cols-2 gap-3 border-t border-[#1F2937] pt-5 md:grid-cols-4">
+          <div className="rounded-xl border border-[#1F2937] bg-background/40 px-4 py-3">
+            <p className="text-xs text-[#9CA3AF]">Únicos desde {data.testStartLabel}</p>
             <p className="mt-0.5 font-display text-2xl font-extrabold tabular-nums text-white">
               {scopeTotals.total}
             </p>
-            <p className="text-xs text-text-secondary">
+            <p className="text-xs text-[#9CA3AF]">
               {scopeTotals.passengers} P · {scopeTotals.drivers} D
             </p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-background/40 px-4 py-3">
-            <p className="text-xs text-text-secondary">Días ≥ {data.targetDailyUsers} activos</p>
+          <div className="rounded-xl border border-[#1F2937] bg-background/40 px-4 py-3">
+            <p className="text-xs text-[#9CA3AF]">Días ≥ {data.targetDailyUsers} activos</p>
             <p className="mt-0.5 font-display text-2xl font-extrabold tabular-nums text-emerald-300">
               {score.daysMeeting12}/{score.completedDays}
             </p>
-            <p className="text-xs text-text-secondary">Racha actual: {score.streakDays} d</p>
+            <p className="text-xs text-[#9CA3AF]">Racha actual: {score.streakDays} d</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-background/40 px-4 py-3">
-            <p className="text-xs text-text-secondary">Promedio diario</p>
-            <p className="mt-0.5 font-display text-2xl font-extrabold tabular-nums text-gold-primary">
+          <div className="rounded-xl border border-[#1F2937] bg-background/40 px-4 py-3">
+            <p className="text-xs text-[#9CA3AF]">Promedio diario</p>
+            <p className="mt-0.5 font-display text-2xl font-extrabold tabular-nums text-[#FFC61A]">
               {score.avgLast3}
             </p>
-            <p className="text-xs text-text-secondary">Últ. 3 d · 7 d: {score.avgLast7}</p>
+            <p className="text-xs text-[#9CA3AF]">Últ. 3 d · 7 d: {score.avgLast7}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-background/40 px-4 py-3">
-            <p className="text-xs text-text-secondary">Pedidos en la prueba</p>
+          <div className="rounded-xl border border-[#1F2937] bg-background/40 px-4 py-3">
+            <p className="text-xs text-[#9CA3AF]">Pedidos en la prueba</p>
             <p className="mt-0.5 font-display text-2xl font-extrabold tabular-nums text-white">
               {data.totals.orders.total}
             </p>
-            <p className="text-xs text-text-secondary">
+            <p className="text-xs text-[#9CA3AF]">
               {data.totals.orders.rides} viajes · {data.totals.orders.deliveries} deliv ·{' '}
               {data.totals.orders.errands} mand
             </p>
@@ -491,20 +491,20 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
       </section>
 
       {/* Gráfica diaria apilada */}
-      <section className="rounded-2xl border border-white/10 bg-surface p-5">
+      <section className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-extrabold">
               Personas que abrieron la app por día
             </h2>
-            <p className="text-xs text-text-secondary">
+            <p className="text-xs text-[#9CA3AF]">
               Toca una barra para ver el detalle. La línea punteada marca el mínimo de{' '}
               {data.targetDailyUsers} personas/día.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
             <span className="inline-flex items-center gap-1.5 text-white/90">
-              <span className="h-2.5 w-2.5 rounded-sm bg-gold-primary" aria-hidden /> Pasajeros
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#FFC61A]" aria-hidden /> Pasajeros
             </span>
             <span className="inline-flex items-center gap-1.5 text-white/90">
               <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" aria-hidden /> Conductores
@@ -517,7 +517,7 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
         </div>
 
         <div className="mt-5 overflow-x-auto pb-2">
-          <div className="relative flex h-56 min-w-[420px] items-end gap-1.5 border-b border-white/15 px-1 pt-4">
+          <div className="relative flex h-56 min-w-[420px] items-end gap-1.5 border-b border-[#1F2937] px-1 pt-4">
             {/* Línea de meta 12 */}
             <div
               className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-rose-300/60"
@@ -573,7 +573,7 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
                     )}
                     {b.passengers > 0 && (
                       <div
-                        className="w-full bg-gold-primary"
+                        className="w-full bg-[#FFC61A]"
                         style={{ height: `${(b.passengers / Math.max(1, sumPD)) * 100}%` }}
                       />
                     )}
@@ -592,7 +592,7 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
                     ? 'font-bold text-gold-light'
                     : row.isToday
                       ? 'font-semibold text-sky-300'
-                      : 'text-text-secondary'
+                      : 'text-[#9CA3AF]'
                 }`}
               >
                 {row.label.replace(' dic', '')}
@@ -604,7 +604,7 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
 
         {/* Detalle del día seleccionado */}
         {activeRow && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-background/50 px-4 py-3 text-sm">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1F2937] bg-background/50 px-4 py-3 text-sm">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="font-display font-extrabold text-white">
                 {activeRow.label} ({activeRow.date})
@@ -625,7 +625,7 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
               </span>
               <span>
                 Pasajeros:{' '}
-                <strong className="text-gold-primary">{activeRow[scope].passengers}</strong>
+                <strong className="text-[#FFC61A]">{activeRow[scope].passengers}</strong>
               </span>
               <span>
                 Conductores:{' '}
@@ -634,7 +634,7 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
               <span>
                 Pedidos: <strong className="text-white">{activeRow.orders.total}</strong>
               </span>
-              <span className="text-text-secondary">{activeRow.hoursLogged} h con señal</span>
+              <span className="text-[#9CA3AF]">{activeRow.hoursLogged} h con señal</span>
             </div>
           </div>
         )}
@@ -642,9 +642,9 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
 
       {/* Desglose del puntaje + Consejos */}
       <div className="grid gap-6 lg:grid-cols-5">
-        <section className="rounded-2xl border border-white/10 bg-surface p-5 lg:col-span-3">
+        <section className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-5 lg:col-span-3">
           <h2 className="font-display text-lg font-extrabold">¿Cómo se calcula el {score.percent}%?</h2>
-          <p className="mt-1 text-xs text-text-secondary">
+          <p className="mt-1 text-xs text-[#9CA3AF]">
             Cada punto refleja qué tan sólidos son los datos antes de pedir acceso a producción.
           </p>
           <ul className="mt-4 space-y-4">
@@ -661,13 +661,13 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
                         />
                       ) : (
                         <AlertTriangle
-                          className="mt-0.5 h-4 w-4 shrink-0 text-gold-primary"
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[#FFC61A]"
                           aria-hidden
                         />
                       )}
                       <div>
                         <p className="font-semibold text-white">{item.label}</p>
-                        <p className="text-xs text-text-secondary">{item.detail}</p>
+                        <p className="text-xs text-[#9CA3AF]">{item.detail}</p>
                       </div>
                     </div>
                     <span className="shrink-0 font-display text-sm font-extrabold tabular-nums text-white">
@@ -677,7 +677,7 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
                   <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${
-                        item.ok ? 'bg-emerald-400' : 'bg-gold-primary'
+                        item.ok ? 'bg-emerald-400' : 'bg-[#FFC61A]'
                       }`}
                       style={{ width: `${pct}%` }}
                     />
@@ -689,22 +689,22 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
         </section>
 
         <section className="space-y-4 lg:col-span-2">
-          <div className="rounded-2xl border border-white/10 bg-surface p-5">
+          <div className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-5">
             <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-gold-primary" aria-hidden />
+              <Users className="h-4 w-4 text-[#FFC61A]" aria-hidden />
               <h2 className="font-display text-lg font-extrabold">Qué hacer ahora</h2>
             </div>
             <ul className="mt-3 space-y-2.5 text-sm leading-relaxed text-white/90">
               {data.tips.map((t, i) => (
                 <li key={i} className="flex gap-2">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-primary" />
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFC61A]" />
                   <span>{t}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-surface p-5 text-xs leading-relaxed text-text-secondary">
+          <div className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-5 text-xs leading-relaxed text-[#9CA3AF]">
             <p className="font-semibold text-white">Sobre estos números</p>
             <p className="mt-1.5">
               La base actual detectada en <code className="text-white/80">presence</code> es de{' '}
@@ -719,18 +719,18 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
       </div>
 
       {/* Tabla detallada por día */}
-      <section className="rounded-2xl border border-white/10 bg-surface p-5">
+      <section className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-5">
         <h2 className="font-display text-lg font-extrabold">
           Informe diario completo ({rows.length} días)
         </h2>
-        <p className="mt-1 text-xs text-text-secondary">
+        <p className="mt-1 text-xs text-[#9CA3AF]">
           Personas distintas que abrieron la app al menos 1 vez en el día (hora de Bolivia, UTC-4).
         </p>
 
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[600px] border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-white/10 text-xs font-semibold text-text-secondary">
+              <tr className="border-b border-[#1F2937] text-xs font-semibold text-[#9CA3AF]">
                 <th className="py-2.5 pr-3">Día</th>
                 <th className="px-3 py-2.5 text-right">Pasajeros</th>
                 <th className="px-3 py-2.5 text-right">Conductores</th>
@@ -749,12 +749,12 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
                     key={row.date}
                     onClick={() => setSelectedDay(row.date)}
                     className={`cursor-pointer transition-colors hover:bg-white/[0.04] ${
-                      isSel ? 'bg-gold-primary/[0.07]' : ''
+                      isSel ? 'bg-[#FFC61A]/[0.07]' : ''
                     }`}
                   >
                     <td className="py-2.5 pr-3 font-semibold text-white">
                       {row.label}
-                      <span className="ml-2 text-xs font-normal text-text-secondary">
+                      <span className="ml-2 text-xs font-normal text-[#9CA3AF]">
                         {row.date}
                       </span>
                     </td>
@@ -767,14 +767,14 @@ export function PlayReadinessView({ onUnauthorized }: { onUnauthorized: () => vo
                     <td className="px-3 py-2.5 text-right font-bold tabular-nums text-white">
                       {b.total}
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-text-secondary">
+                    <td className="px-3 py-2.5 text-right tabular-nums text-[#9CA3AF]">
                       {row.orders.total > 0 ? (
                         <span className="text-white/90">{row.orders.total}</span>
                       ) : (
                         '—'
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-text-secondary">
+                    <td className="px-3 py-2.5 text-right tabular-nums text-[#9CA3AF]">
                       {row.hoursLogged} h
                     </td>
                     <td className="py-2.5 pl-3 text-right">

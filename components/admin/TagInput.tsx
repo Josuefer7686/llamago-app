@@ -25,10 +25,10 @@ export function TagInput({ id, value, onChange, placeholder, max = 10 }: { id?: 
   return (
     <div
       onClick={() => ref.current?.focus()}
-      className="flex min-h-11 w-full cursor-text flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-surface-2 px-2 py-1.5 focus-within:border-gold-primary/60"
+      className="flex min-h-11 w-full cursor-text flex-wrap items-center gap-1.5 rounded-xl border border-[#1F2937] bg-[#161E27] px-2 py-1.5 focus-within:border-[#FFC61A]/60"
     >
       {value.map((tag) => (
-        <span key={tag} className="inline-flex max-w-full items-center gap-1 rounded-lg border border-gold-primary/40 bg-gold-primary/15 py-1 pl-2.5 pr-1 text-sm font-semibold text-gold-light">
+        <span key={tag} className="inline-flex max-w-full items-center gap-1 rounded-lg border border-[#FFC61A]/40 bg-[#FFC61A]/15 py-1 pl-2.5 pr-1 text-sm font-semibold text-gold-light">
           <span className="truncate">{tag}</span>
           <button type="button" aria-label={`Quitar ${tag}`} onClick={(e) => { e.stopPropagation(); onChange(value.filter((t) => t !== tag)); }} className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-gold-light/80 hover:bg-white/10 hover:text-white">
             <X className="h-3.5 w-3.5" />
@@ -47,7 +47,7 @@ export function TagInput({ id, value, onChange, placeholder, max = 10 }: { id?: 
           onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/[,;\n]/.test(t)) { e.preventDefault(); add(text + t); } }}
           placeholder={value.length ? 'Agregar otro…' : placeholder}
           enterKeyHint="enter" autoComplete="off"
-          className="h-8 min-w-[8rem] flex-1 bg-transparent px-1.5 text-[15px] text-white outline-none placeholder:text-text-secondary"
+          className="h-8 min-w-[8rem] flex-1 bg-transparent px-1.5 text-[15px] text-white outline-none placeholder:text-[#9CA3AF]"
         />
       )}
     </div>

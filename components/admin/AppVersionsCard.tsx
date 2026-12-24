@@ -81,13 +81,13 @@ export function AppVersionsCard({ onUnauthorized }: { onUnauthorized: () => void
     : [];
 
   return (
-    <section className="mb-8 max-w-3xl rounded-2xl border border-white/10 bg-surface p-5">
+    <section className="mb-8 max-w-3xl rounded-2xl border border-[#1F2937] bg-[#0E141B] p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-extrabold text-white">
             Versiones de la app y Web
           </h2>
-          <p className="text-sm text-text-secondary">
+          <p className="text-sm text-[#9CA3AF]">
             Quiénes ya tienen la APK {data ? `v${data.latestVersionName}` : 'última'}, quiénes siguen en una APK anterior y quiénes entran por navegador.
           </p>
         </div>
@@ -95,7 +95,7 @@ export function AppVersionsCard({ onUnauthorized }: { onUnauthorized: () => void
           type="button"
           onClick={() => void load()}
           disabled={refreshing}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs font-semibold text-white/80 transition-colors hover:bg-white/[0.08] disabled:opacity-50"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#1F2937] bg-white/[0.04] px-3 text-xs font-semibold text-white/80 transition-colors hover:bg-white/[0.08] disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           Actualizar
@@ -105,7 +105,7 @@ export function AppVersionsCard({ onUnauthorized }: { onUnauthorized: () => void
       {err && <p className="mb-3 text-sm text-red-400">{err}</p>}
 
       {!data ? (
-        <p className="py-4 text-sm text-text-secondary">Cargando datos de versiones…</p>
+        <p className="py-4 text-sm text-[#9CA3AF]">Cargando datos de versiones…</p>
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -145,13 +145,13 @@ export function AppVersionsCard({ onUnauthorized }: { onUnauthorized: () => void
               {pctOld > 0 && <div style={{ width: `${pctOld}%` }} className="bg-amber-400 transition-all" />}
               {pctWeb > 0 && <div style={{ width: `${pctWeb}%` }} className="bg-sky-400/80 transition-all" />}
             </div>
-            <p className="mt-2 text-xs text-text-secondary">
+            <p className="mt-2 text-xs text-[#9CA3AF]">
               Toca cualquier tarjeta para ver la lista de personas. Los usuarios en v{data.latestVersionName} se detectan al abrir la app.
             </p>
           </div>
 
           {openTab && (
-            <div className="mt-4 rounded-xl border border-white/10 bg-black/30 p-3.5">
+            <div className="mt-4 rounded-xl border border-[#1F2937] bg-black/30 p-3.5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-bold text-white">
                   {openTab === 'apkLatest'
@@ -159,7 +159,7 @@ export function AppVersionsCard({ onUnauthorized }: { onUnauthorized: () => void
                     : openTab === 'apkOld'
                       ? 'En APK anterior (pendientes de actualizar)'
                       : 'En Web (navegador)'}{' '}
-                  <span className="font-normal text-text-secondary">({activeRows.length})</span>
+                  <span className="font-normal text-[#9CA3AF]">({activeRows.length})</span>
                 </p>
                 <div className="flex gap-1 rounded-lg bg-white/[0.06] p-0.5 text-xs">
                   {(['ALL', 'DRIVER', 'PASSENGER'] as const).map((r) => (
@@ -168,7 +168,7 @@ export function AppVersionsCard({ onUnauthorized }: { onUnauthorized: () => void
                       type="button"
                       onClick={() => setRoleFilter(r)}
                       className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
-                        roleFilter === r ? 'bg-gold-primary text-black' : 'text-white/75 hover:text-white'
+                        roleFilter === r ? 'bg-[#FFC61A] text-black' : 'text-white/75 hover:text-white'
                       }`}
                     >
                       {r === 'ALL' ? 'Todos' : r === 'DRIVER' ? 'Conductores' : 'Pasajeros'}
@@ -178,9 +178,9 @@ export function AppVersionsCard({ onUnauthorized }: { onUnauthorized: () => void
               </div>
 
               {activeRows.length === 0 ? (
-                <p className="py-3 text-sm text-text-secondary">Ningún usuario en este grupo.</p>
+                <p className="py-3 text-sm text-[#9CA3AF]">Ningún usuario en este grupo.</p>
               ) : (
-                <ul className="max-h-72 divide-y divide-white/10 overflow-y-auto pr-1">
+                <ul className="max-h-72 divide-y divide-[#1F2937] overflow-y-auto pr-1">
                   {activeRows.map((u) => (
                     <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                       <span className="min-w-0">
@@ -188,11 +188,11 @@ export function AppVersionsCard({ onUnauthorized }: { onUnauthorized: () => void
                           {u.onlineNow && <span className="h-2 w-2 rounded-full bg-emerald-400" title="En línea ahora" />}
                           {u.name}
                         </span>
-                        <span className="block text-xs text-text-secondary">
+                        <span className="block text-xs text-[#9CA3AF]">
                           {roleLabel(u.role)}{u.phone ? ` · ${u.phone}` : ''} · {u.appVersion}
                         </span>
                       </span>
-                      <span className="shrink-0 text-xs tabular-nums text-text-secondary">
+                      <span className="shrink-0 text-xs tabular-nums text-[#9CA3AF]">
                         {u.onlineNow ? 'En línea' : (u.lastSeenAt ? fmtAgo(u.lastSeenAt) : 'sin actividad reciente')}
                       </span>
                     </li>
@@ -230,7 +230,7 @@ function Tile({
       onClick={onClick}
       aria-expanded={active}
       className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition-colors ${
-        active ? ring : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]'
+        active ? ring : 'border-[#1F2937] bg-white/[0.03] hover:bg-white/[0.06]'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -250,7 +250,7 @@ function Tile({
           </span>
         )}
       </div>
-      <p className="mt-2 text-xs text-text-secondary">
+      <p className="mt-2 text-xs text-[#9CA3AF]">
         {stats.drivers} cond. · {stats.passengers} pasaj.
       </p>
     </button>

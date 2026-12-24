@@ -60,19 +60,19 @@ export function WeatherControl({ onUnauthorized }: { onUnauthorized: () => void 
   const btn = (m: WeatherMode, label: string, Icon: typeof Sun, on: boolean) => (
     <button
       type="button" disabled={busy || mode === null} onClick={() => set(m)} aria-pressed={on}
-      className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold disabled:opacity-50 ${on ? 'bg-gold-primary text-background' : 'border border-white/10 hover:bg-white/[0.04]'}`}
+      className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold disabled:opacity-50 ${on ? 'bg-[#FFC61A] text-background' : 'border border-[#1F2937] hover:bg-white/[0.04]'}`}
     >
       <Icon className="h-4 w-4" aria-hidden /> {label}
     </button>
   );
 
   return (
-    <section aria-label="Lluvia" className="mb-8 max-w-3xl rounded-2xl border border-white/10 bg-surface p-4">
+    <section aria-label="Lluvia" className="mb-8 max-w-3xl rounded-2xl border border-[#1F2937] bg-[#0E141B] p-4">
       <div className="flex items-center gap-3">
-        <CloudRain className={`h-6 w-6 shrink-0 ${raining ? 'text-sky-300' : 'text-text-secondary'}`} aria-hidden />
+        <CloudRain className={`h-6 w-6 shrink-0 ${raining ? 'text-sky-300' : 'text-[#9CA3AF]'}`} aria-hidden />
         <div className="min-w-0">
           <h2 className="font-display text-lg font-extrabold">Lluvia {raining ? '· con recargo' : '· sin recargo'}</h2>
-          <p className="text-sm text-text-secondary">{status}</p>
+          <p className="text-sm text-[#9CA3AF]">{status}</p>
         </div>
       </div>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -80,18 +80,18 @@ export function WeatherControl({ onUnauthorized }: { onUnauthorized: () => void 
         {btn('dry', 'Ya no llueve', Sun, mode === 'dry')}
         {btn('auto', 'Automático', Wand2, mode === 'auto')}
       </div>
-      <p className="mt-2 text-xs text-text-secondary">Lo forzado dura {FORCE_HOURS} horas y luego vuelve solo a automático. Los teléfonos lo ven en 2 minutos como máximo.</p>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+      <p className="mt-2 text-xs text-[#9CA3AF]">Lo forzado dura {FORCE_HOURS} horas y luego vuelve solo a automático. Los teléfonos lo ven en 2 minutos como máximo.</p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#1F2937] pt-4">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 font-display text-sm font-extrabold">
-            <Sparkles className="h-4 w-4 text-gold-primary" aria-hidden />
+            <Sparkles className="h-4 w-4 text-[#FFC61A]" aria-hidden />
             Modo Navidad en toda la app
           </p>
-          <p className="text-xs text-text-secondary">Logo festivo, luces, nieve, Papá Noel y renos en el mapa. Apágalo para volver al diseño original.</p>
+          <p className="text-xs text-[#9CA3AF]">Logo festivo, luces, nieve, Papá Noel y renos en el mapa. Apágalo para volver al diseño original.</p>
         </div>
         <button
           type="button" disabled={busy} onClick={toggleChristmas} aria-pressed={christmasMode}
-          className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-bold disabled:opacity-50 ${christmasMode ? 'bg-emerald-500 text-background' : 'border border-white/15 text-white/80'}`}
+          className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-bold disabled:opacity-50 ${christmasMode ? 'bg-emerald-500 text-background' : 'border border-[#1F2937] text-white/80'}`}
         >
           {christmasMode ? 'Activo 🎄' : 'Apagado'}
         </button>

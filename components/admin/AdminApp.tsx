@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, Eraser, Flame, LayoutDashboard, LogOut, MapPin, MessageCircle, Bug, Radio, Share2, ShieldCheck, Store, Tag, Trophy, UserX, UtensilsCrossed } from 'lucide-react';
+import { BellRing, Eraser, Flame, LayoutDashboard, LogOut, MapPin, Menu, MessageCircle, Bug, Radio, Share2, ShieldCheck, Store, Tag, Trophy, UserX, UtensilsCrossed } from 'lucide-react';
 import { ADMIN_COLLECTIONS, GROUP_LABELS, type CollectionGroupId, findCollection } from '@/lib/adminCollections';
 import { canAccessSection, notifyNativeSessionLogout, notifyNativeSessionReady, resolveSafeSection, type ClientRole } from '@/lib/adminBridge';
 import { AdminLogin, type LoginSession } from './AdminLogin';
+import { AdminMoreMenu } from './AdminMoreMenu';
 import { CollectionView } from './CollectionView';
 import { Overview } from './Overview';
 import { ManagerOverview } from './ManagerOverview';
@@ -85,7 +86,7 @@ export function AdminApp() {
   useEffect(() => {
     const read = () => {
       const h = window.location.hash.replace('#', '');
-      setView(h && (h === 'social' || h === 'whatsapp' || h === 'playtest' || h === 'delivery' || h === 'places' || h === 'demand' || h === 'rewards' || h === 'fares' || h === 'unfinished' || h === 'messages' || h === 'livemap' || h === 'errors' || h === 'requests' || findCollection(h)) ? h : 'overview');
+      setView(h && (h === 'more' || h === 'social' || h === 'whatsapp' || h === 'playtest' || h === 'delivery' || h === 'places' || h === 'demand' || h === 'rewards' || h === 'fares' || h === 'unfinished' || h === 'messages' || h === 'livemap' || h === 'errors' || h === 'requests' || findCollection(h)) ? h : 'overview');
     };
     read();
     window.addEventListener('hashchange', read);
@@ -216,7 +217,7 @@ export function AdminApp() {
     );
   }
 
-  const current = view === 'overview' || view === 'social' || view === 'whatsapp' || view === 'playtest' || view === 'delivery' || view === 'places' || view === 'demand' || view === 'rewards' || view === 'fares' || view === 'unfinished' || view === 'messages' || view === 'errors' || view === 'livemap' || view === 'requests' ? null : findCollection(view) ?? null;
+  const current = view === 'more' || view === 'overview' || view === 'social' || view === 'whatsapp' || view === 'playtest' || view === 'delivery' || view === 'places' || view === 'demand' || view === 'rewards' || view === 'fares' || view === 'unfinished' || view === 'messages' || view === 'errors' || view === 'livemap' || view === 'requests' ? null : findCollection(view) ?? null;
   const groups = (Object.keys(GROUP_LABELS) as CollectionGroupId[]).map((g) => ({
     id: g,
     items: ADMIN_COLLECTIONS.filter((c) => c.group === g),
@@ -283,21 +284,7 @@ export function AdminApp() {
         </div>
       )}
 
-      {/* Navegación en teléfono: tira superior solo para Admin (Manager usa la barra flotante inferior) */}
-      {!isManager && (
-        <nav aria-label="Secciones" className="no-scrollbar flex gap-2 overflow-x-auto border-b border-white/10 px-4 py-2.5 md:hidden">
-          {[{ id: 'overview', label: 'Resumen' }, { id: 'whatsapp', label: 'WhatsApp' }, { id: 'social', label: 'Redes' }, { id: 'playtest', label: 'Prueba Play Store' }, { id: 'delivery', label: 'Restaurantes, tiendas y menú' }, { id: 'requests', label: 'Negocios nuevos' }, { id: 'places', label: 'Lugares' }, { id: 'demand', label: 'Demanda' }, { id: 'rewards', label: 'Recompensas' }, { id: 'fares', label: 'Tarifas' }, { id: 'livemap', label: 'Mapa en vivo' }, { id: 'errors', label: 'Errores de la app' }, { id: 'messages', label: 'Mensajes y pedidos' }, { id: 'unfinished', label: 'Sin terminar verificación' }, ...ADMIN_COLLECTIONS].map((c) => (
-            <button
-              key={c.id}
-              onClick={() => go(c.id)}
-              aria-current={view === c.id ? 'page' : undefined}
-              className={`h-10 shrink-0 rounded-full px-4 text-sm font-semibold ${view === c.id ? 'bg-gold-primary text-background' : 'border border-white/10 text-white/80'}`}
-            >
-              {c.label}
-            </button>
-          ))}
-        </nav>
-      )}
+      {/* En móvil se usa la barra inferior fija de 4 pestañas (Inicio · Chats · Redes · Más), sin tira horizontal */}
 
       <div className="flex min-h-0 flex-1">
         <nav aria-label="Secciones" className="hidden w-64 shrink-0 overflow-y-auto border-r border-white/10 px-3 py-5 md:block">
@@ -374,11 +361,18 @@ export function AdminApp() {
           )}
         </nav>
 
-        <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8">
+        <main className="min-w-0 flex-1 px-4 pb-24 pt-5 md:px-8 md:py-8">
           {isManager && !canAccessSection('MANAGER', view) ? (
             <RestrictedAccess
               onGoWhatsApp={() => go('whatsapp')}
               onGoOverview={() => go('overview')}
+            />
+          ) : view === 'more' && !isManager ? (
+            <AdminMoreMenu
+              counts={counts}
+              onOpen={go}
+              onCleanup={() => setConfirmClean(true)}
+              cleaning={cleaning}
             />
           ) : view === 'social' ? (
             <SocialHub onUnauthorized={loggedOut} />
@@ -437,6 +431,7 @@ export function AdminApp() {
           { id: 'overview', label: 'Inicio', icon: LayoutDashboard },
           { id: 'whatsapp', label: 'Chats', icon: MessageCircle },
           { id: 'social', label: 'Redes', icon: Share2 },
+          ...(!isManager ? [{ id: 'more', label: 'Más', icon: Menu }] : []),
         ].map((item) => {
           const Icon = item.icon;
           const active = view === item.id;

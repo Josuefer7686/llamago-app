@@ -12,11 +12,11 @@ import { PlayAccessCard } from './PlayAccessCard';
 function Row({ n, title, hint, onOpen }: { n: number | string; title: string; hint: string; onOpen: () => void }) {
   return (
     <li>
-      <button onClick={onOpen} className="flex w-full items-baseline gap-5 border-b border-white/10 px-1 py-4 text-left transition-colors hover:bg-white/[0.03]">
-        <span className="w-16 shrink-0 text-right font-display text-4xl font-extrabold leading-none tabular-nums text-gold-primary">{n}</span>
+      <button onClick={onOpen} className="flex w-full items-baseline gap-5 border-b border-[#1F2937] px-1 py-4 text-left transition-colors hover:bg-white/[0.03]">
+        <span className="w-16 shrink-0 text-right font-display text-4xl font-extrabold leading-none tabular-nums text-[#FFC61A]">{n}</span>
         <span className="min-w-0">
           <span className="block text-[17px] font-semibold">{title}</span>
-          <span className="block text-sm text-text-secondary">{hint}</span>
+          <span className="block text-sm text-[#9CA3AF]">{hint}</span>
         </span>
       </button>
     </li>
@@ -27,7 +27,7 @@ function Block({ title, empty, children, count }: { title: string; empty: string
   return (
     <section className="min-w-0">
       <h2 className="mb-2 font-display text-lg font-extrabold">{title}</h2>
-      {count === 0 ? <p className="py-4 text-sm text-text-secondary">{empty}</p> : children}
+      {count === 0 ? <p className="py-4 text-sm text-[#9CA3AF]">{empty}</p> : children}
     </section>
   );
 }
@@ -53,7 +53,7 @@ export function Overview({ names, onOpen, onUnauthorized }: { names: Names; onOp
     <div className="min-w-0">
       <header className="mb-6">
         <h1 className="font-display text-2xl font-extrabold">Resumen</h1>
-        <p className="mt-1 text-[15px] text-text-secondary">
+        <p className="mt-1 text-[15px] text-[#9CA3AF]">
           {loading ? 'Cargando lo que está pasando…' : 'Lo que está pasando en LlamaGO ahora mismo. Se actualiza solo.'}
         </p>
       </header>
@@ -66,7 +66,7 @@ export function Overview({ names, onOpen, onUnauthorized }: { names: Names; onOp
 
       <WeatherControl onUnauthorized={onUnauthorized} />
 
-      <ul className="mb-10 max-w-3xl border-t border-white/10">
+      <ul className="mb-10 max-w-3xl border-t border-[#1F2937]">
         <Row n={onlineNow} title={onlineNow === 1 ? 'conductor conectado' : 'conductores conectados'} hint={ghostDrivers > 0 ? `Con señal en los últimos 3 minutos. Hay ${ghostDrivers} más que quedaron "conectados" sin señal.` : 'Aparecen en el mapa de los pasajeros.'} onOpen={() => onOpen('online_drivers')} />
         <Row n={activeRides.length} title={activeRides.length === 1 ? 'viaje en curso' : 'viajes en curso'} hint={abandoned > 0 ? `Pedidos recientes que no terminan. Hay ${abandoned} más de días anteriores que quedaron sin cerrar.` : 'Pedidos que todavía no terminan ni se cancelan.'} onOpen={() => onOpen('rides')} />
         <Row n={pending.length} title={pending.length === 1 ? 'recarga pendiente' : 'recargas pendientes'} hint="Esperan que las apruebes en Telegram." onOpen={() => onOpen('wallet_recharges')} />
@@ -75,41 +75,41 @@ export function Overview({ names, onOpen, onUnauthorized }: { names: Names; onOp
 
       <div className="grid gap-10 xl:grid-cols-2">
         <Block title="Viajes en curso" empty="Ningún viaje activo en este momento." count={activeRides.length}>
-          <ul className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-surface">
+          <ul className="divide-y divide-[#1F2937] rounded-2xl border border-[#1F2937] bg-[#0E141B]">
             {activeRides.slice(0, 6).map((d: AdminDoc) => (
               <li key={d.path} className="px-4 py-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <StatusChip status={rideStatus(d)} />
-                  <span className="tabular-nums text-text-secondary">{serviceLabel(d.data.serviceType)} · {money(d.data.price)} · {fmtAgo(recency(d))}</span>
+                  <span className="tabular-nums text-[#9CA3AF]">{serviceLabel(d.data.serviceType)} · {money(d.data.price)} · {fmtAgo(recency(d))}</span>
                 </div>
                 <p className="mt-1.5">
                   <Person name={d.data.passengerName} id={d.data.passengerId} names={names} />
-                  <span className="text-text-secondary"> con </span>
-                  {d.data.driverId || d.data.driverName ? <Person name={d.data.driverName} id={d.data.driverId} names={names} /> : <span className="text-text-secondary">nadie todavía</span>}
+                  <span className="text-[#9CA3AF]"> con </span>
+                  {d.data.driverId || d.data.driverName ? <Person name={d.data.driverName} id={d.data.driverId} names={names} /> : <span className="text-[#9CA3AF]">nadie todavía</span>}
                 </p>
-                <p className="text-text-secondary">{placeName(d.data.pickup)} → {placeName(d.data.destination)}</p>
+                <p className="text-[#9CA3AF]">{placeName(d.data.pickup)} → {placeName(d.data.destination)}</p>
               </li>
             ))}
           </ul>
         </Block>
 
         <Block title="Recargas pendientes" empty="No hay recargas esperando aprobación." count={pending.length}>
-          <ul className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-surface">
+          <ul className="divide-y divide-[#1F2937] rounded-2xl border border-[#1F2937] bg-[#0E141B]">
             {pending.slice(0, 6).map((d) => (
               <li key={d.path} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                <span><Person name={d.data.driverName} id={d.data.driverId} names={names} /><span className="block text-text-secondary">{fmtAgo(toMs(d.data.createdAtMs))}</span></span>
-                <span className="font-display text-lg font-extrabold tabular-nums text-gold-primary">{money(d.data.amount)}</span>
+                <span><Person name={d.data.driverName} id={d.data.driverId} names={names} /><span className="block text-[#9CA3AF]">{fmtAgo(toMs(d.data.createdAtMs))}</span></span>
+                <span className="font-display text-lg font-extrabold tabular-nums text-[#FFC61A]">{money(d.data.amount)}</span>
               </li>
             ))}
           </ul>
         </Block>
 
         <Block title="Últimos registrados" empty="Todavía no hay usuarios." count={newest.length}>
-          <ul className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-surface">
+          <ul className="divide-y divide-[#1F2937] rounded-2xl border border-[#1F2937] bg-[#0E141B]">
             {newest.map((d) => (
               <li key={d.path} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                <span><span className="font-semibold">{d.data.name || 'Sin nombre'}</span><span className="block text-text-secondary">{roleLabel(d.data.role)} · {d.data.phone || 'sin teléfono'}</span></span>
-                <span className="text-text-secondary tabular-nums">{fmtDate(toMs(d.data.createdAt))}</span>
+                <span><span className="font-semibold">{d.data.name || 'Sin nombre'}</span><span className="block text-[#9CA3AF]">{roleLabel(d.data.role)} · {d.data.phone || 'sin teléfono'}</span></span>
+                <span className="text-[#9CA3AF] tabular-nums">{fmtDate(toMs(d.data.createdAt))}</span>
               </li>
             ))}
           </ul>

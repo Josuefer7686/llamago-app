@@ -54,18 +54,18 @@ export function CollectionView({ cfg, names, onUnauthorized }: { cfg: AdminColle
           <h1 id="coll-title" className="font-display text-2xl font-extrabold">{cfg.label}</h1>
           <LiveBadge status={live.status} ago={fmtAgo(live.at)} />
         </div>
-        <p className="mt-1 max-w-3xl text-[15px] leading-relaxed text-text-secondary">{cfg.description}</p>
+        <p className="mt-1 max-w-3xl text-[15px] leading-relaxed text-[#9CA3AF]">{cfg.description}</p>
       </header>
 
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <label className="relative min-w-[14rem] flex-1 max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" aria-hidden />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9CA3AF]" aria-hidden />
           <input
             value={query}
             onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }}
             placeholder="Buscar por nombre, teléfono, lugar…"
             aria-label="Buscar"
-            className="h-11 w-full rounded-xl border border-white/10 bg-surface pl-10 pr-3 text-[15px] placeholder:text-text-secondary outline-none focus:border-gold-primary/70"
+            className="h-11 w-full rounded-xl border border-[#1F2937] bg-[#0E141B] pl-10 pr-3 text-[15px] placeholder:text-[#9CA3AF] outline-none focus:border-[#FFC61A]/70"
           />
         </label>
         {statuses.length > 0 && (
@@ -73,7 +73,7 @@ export function CollectionView({ cfg, names, onUnauthorized }: { cfg: AdminColle
             value={status}
             onChange={(e) => { setStatus(e.target.value); setLimit(PAGE); }}
             aria-label="Filtrar por estado"
-            className="h-11 rounded-xl border border-white/10 bg-surface px-3 text-[15px] outline-none focus:border-gold-primary/70"
+            className="h-11 rounded-xl border border-[#1F2937] bg-[#0E141B] px-3 text-[15px] outline-none focus:border-[#FFC61A]/70"
           >
             <option value="">Todos los estados</option>
             {statuses.map((s) => (
@@ -81,7 +81,7 @@ export function CollectionView({ cfg, names, onUnauthorized }: { cfg: AdminColle
             ))}
           </select>
         )}
-        <p className="ml-auto text-sm text-text-secondary tabular-nums">
+        <p className="ml-auto text-sm text-[#9CA3AF] tabular-nums">
           {rows.length === live.docs.length
             ? `${live.docs.length} ${live.docs.length === 1 ? 'registro' : 'registros'}`
             : `${rows.length} de ${live.docs.length}`}
@@ -89,10 +89,10 @@ export function CollectionView({ cfg, names, onUnauthorized }: { cfg: AdminColle
         </p>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-white/10 bg-surface">
+      <div className="overflow-x-auto rounded-2xl border border-[#1F2937] bg-[#0E141B]">
         <table className="w-full min-w-[44rem] border-collapse text-left text-[14px]">
           <thead>
-            <tr className="border-b border-white/10 text-xs font-semibold text-text-secondary">
+            <tr className="border-b border-[#1F2937] text-xs font-semibold text-[#9CA3AF]">
               {cols.map((c) => (
                 <th key={c.label} scope="col" className={`whitespace-nowrap px-4 py-3 ${c.align === 'right' ? 'text-right' : ''}`}>
                   {c.label}
@@ -108,7 +108,7 @@ export function CollectionView({ cfg, names, onUnauthorized }: { cfg: AdminColle
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setSelected(d))}
                 tabIndex={0}
                 className={`cursor-pointer border-b border-white/5 transition-colors last:border-0 hover:bg-white/[0.04] focus-visible:bg-white/[0.06] ${
-                  live.fresh.has(d.path) ? 'bg-gold-primary/10' : ''
+                  live.fresh.has(d.path) ? 'bg-[#FFC61A]/10' : ''
                 }`}
               >
                 {cols.map((c) => (
@@ -122,10 +122,10 @@ export function CollectionView({ cfg, names, onUnauthorized }: { cfg: AdminColle
         </table>
 
         {live.status === 'connecting' && live.docs.length === 0 && (
-          <p className="px-4 py-10 text-center text-text-secondary">Cargando…</p>
+          <p className="px-4 py-10 text-center text-[#9CA3AF]">Cargando…</p>
         )}
         {live.status === 'live' && rows.length === 0 && (
-          <p className="px-4 py-10 text-center text-text-secondary">
+          <p className="px-4 py-10 text-center text-[#9CA3AF]">
             {live.docs.length === 0 ? 'Todavía no hay registros en esta sección.' : 'Nada coincide con tu búsqueda.'}
           </p>
         )}
@@ -134,7 +134,7 @@ export function CollectionView({ cfg, names, onUnauthorized }: { cfg: AdminColle
       {rows.length > limit && (
         <button
           onClick={() => setLimit((n) => n + PAGE)}
-          className="mt-4 h-11 rounded-xl border border-white/10 px-5 text-sm font-semibold hover:bg-white/[0.04]"
+          className="mt-4 h-11 rounded-xl border border-[#1F2937] px-5 text-sm font-semibold hover:bg-white/[0.04]"
         >
           Mostrar {Math.min(PAGE, rows.length - limit)} más
         </button>

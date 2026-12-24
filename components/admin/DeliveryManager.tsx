@@ -7,8 +7,8 @@ import { compressToLimit } from '@/lib/imageUtils';
 
 type ActiveOrder = { id: string; restaurantName: string; customerName: string; status: OrderStatus; total: number; createdAtMs: number; driverName: string };
 
-const input = 'h-11 w-full rounded-xl border border-white/10 bg-surface-2 px-3 text-[15px] text-white placeholder:text-text-secondary focus:border-gold-primary/60 focus:outline-none';
-const label = 'mb-1.5 block text-sm font-semibold text-text-secondary';
+const input = 'h-11 w-full rounded-xl border border-[#1F2937] bg-[#161E27] px-3 text-[15px] text-white placeholder:text-[#9CA3AF] focus:border-[#FFC61A]/60 focus:outline-none';
+const label = 'mb-1.5 block text-sm font-semibold text-[#9CA3AF]';
 
 async function api(method: 'GET' | 'POST', body?: unknown, qs = ''): Promise<any> {
   const r = await fetch(`/api/admin/delivery${qs}`, {
@@ -77,13 +77,13 @@ function PhotoField({ value, onChange, text }: { value: string; onChange: (v: st
   return (
     <div onPaste={handlePaste} tabIndex={0} className="outline-none">
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-sm font-semibold text-text-secondary">{text}</span>
+        <span className="text-sm font-semibold text-[#9CA3AF]">{text}</span>
         <button type="button" onClick={pasteFromClipboard} disabled={busy}
-          className="flex h-8 items-center gap-1.5 rounded-lg border border-gold-primary/40 bg-gold-primary/10 px-2.5 text-xs font-bold text-gold-light hover:bg-gold-primary/20 disabled:opacity-50">
+          className="flex h-8 items-center gap-1.5 rounded-lg border border-[#FFC61A]/40 bg-[#FFC61A]/10 px-2.5 text-xs font-bold text-gold-light hover:bg-[#FFC61A]/20 disabled:opacity-50">
           <ClipboardPaste className="h-3.5 w-3.5" aria-hidden /> Pegar imagen
         </button>
       </div>
-      <label className="flex h-36 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-dashed border-white/20 bg-surface-2 text-text-secondary hover:border-gold-primary/50">
+      <label className="flex h-36 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-dashed border-white/20 bg-[#161E27] text-[#9CA3AF] hover:border-[#FFC61A]/50">
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={value} alt="" className="h-full w-full object-cover" />
@@ -92,7 +92,7 @@ function PhotoField({ value, onChange, text }: { value: string; onChange: (v: st
         )}
         <input type="file" accept="image/*" className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
       </label>
-      <div className="mt-1.5 flex items-center justify-between text-xs text-text-secondary">
+      <div className="mt-1.5 flex items-center justify-between text-xs text-[#9CA3AF]">
         <span>{busy ? 'Procesando…' : value ? 'Toca la foto para cambiarla o Ctrl+V' : 'JPG, PNG o imagen copiada del portapapeles'}</span>
         {value && <button type="button" onClick={() => onChange('')} className="font-semibold text-red-300">Quitar</button>}
       </div>
@@ -149,17 +149,17 @@ function HoursPicker({ value, onChange }: { value: string; onChange: (v: string)
   };
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-white/10 bg-surface-2 p-3">
+    <div className="space-y-2.5 rounded-xl border border-[#1F2937] bg-[#161E27] p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-text-secondary">Días y horario de atención</span>
-        <span className="rounded-lg bg-gold-primary/15 px-2.5 py-1 text-xs font-bold text-gold-light">{value || formatHoursValue(days, openTime, closeTime)}</span>
+        <span className="text-sm font-semibold text-[#9CA3AF]">Días y horario de atención</span>
+        <span className="rounded-lg bg-[#FFC61A]/15 px-2.5 py-1 text-xs font-bold text-gold-light">{value || formatHoursValue(days, openTime, closeTime)}</span>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {([['Todos', [...WEEK_DAYS]], ['Lun–Sáb', ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']], ['Lun–Vie', ['Lun', 'Mar', 'Mié', 'Jue', 'Vie']]] as const).map(([lbl, list]) => {
           const active = list.length === days.length && list.every((d) => days.includes(d));
           return (
             <button key={lbl} type="button" onClick={() => commit([...list], openTime, closeTime)}
-              className={`h-8 rounded-lg border px-2.5 text-xs font-bold ${active ? 'border-gold-primary bg-gold-primary/20 text-gold-light' : 'border-white/10 text-text-secondary hover:text-white'}`}>
+              className={`h-8 rounded-lg border px-2.5 text-xs font-bold ${active ? 'border-[#FFC61A] bg-[#FFC61A]/20 text-gold-light' : 'border-[#1F2937] text-[#9CA3AF] hover:text-white'}`}>
               {lbl}
             </button>
           );
@@ -170,7 +170,7 @@ function HoursPicker({ value, onChange }: { value: string; onChange: (v: string)
           const on = days.includes(d);
           return (
             <button key={d} type="button" onClick={() => toggleDay(d)}
-              className={`h-9 rounded-lg border text-xs font-bold transition ${on ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200' : 'border-white/10 bg-surface text-text-secondary'}`}>
+              className={`h-9 rounded-lg border text-xs font-bold transition ${on ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200' : 'border-[#1F2937] bg-[#0E141B] text-[#9CA3AF]'}`}>
               {d}
             </button>
           );
@@ -178,18 +178,18 @@ function HoursPicker({ value, onChange }: { value: string; onChange: (v: string)
       </div>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => setPicking(picking === 'open' ? null : 'open')}
-          className={`flex h-10 items-center justify-between rounded-xl border px-3 text-sm font-semibold ${picking === 'open' ? 'border-gold-primary bg-gold-primary/15 text-gold-light' : 'border-white/10 bg-surface text-white'}`}>
-          <span className="text-xs text-text-secondary">Abre</span>
+          className={`flex h-10 items-center justify-between rounded-xl border px-3 text-sm font-semibold ${picking === 'open' ? 'border-[#FFC61A] bg-[#FFC61A]/15 text-gold-light' : 'border-[#1F2937] bg-[#0E141B] text-white'}`}>
+          <span className="text-xs text-[#9CA3AF]">Abre</span>
           <span className="font-bold tabular-nums">{openTime}</span>
         </button>
         <button type="button" onClick={() => setPicking(picking === 'close' ? null : 'close')}
-          className={`flex h-10 items-center justify-between rounded-xl border px-3 text-sm font-semibold ${picking === 'close' ? 'border-gold-primary bg-gold-primary/15 text-gold-light' : 'border-white/10 bg-surface text-white'}`}>
-          <span className="text-xs text-text-secondary">Cierra</span>
+          className={`flex h-10 items-center justify-between rounded-xl border px-3 text-sm font-semibold ${picking === 'close' ? 'border-[#FFC61A] bg-[#FFC61A]/15 text-gold-light' : 'border-[#1F2937] bg-[#0E141B] text-white'}`}>
+          <span className="text-xs text-[#9CA3AF]">Cierra</span>
           <span className="font-bold tabular-nums">{closeTime}</span>
         </button>
       </div>
       {picking && (
-        <div className="grid max-h-44 grid-cols-4 gap-1.5 overflow-y-auto rounded-xl border border-white/10 bg-surface p-2 sm:grid-cols-6">
+        <div className="grid max-h-44 grid-cols-4 gap-1.5 overflow-y-auto rounded-xl border border-[#1F2937] bg-[#0E141B] p-2 sm:grid-cols-6">
           {TIME_SLOTS.map((t) => {
             const selected = (picking === 'open' ? openTime : closeTime) === t;
             return (
@@ -198,7 +198,7 @@ function HoursPicker({ value, onChange }: { value: string; onChange: (v: string)
                 else commit(days, openTime, t);
                 setPicking(null);
               }}
-                className={`h-8 rounded-lg text-xs font-bold tabular-nums ${selected ? 'bg-gold-primary text-background' : 'bg-surface-2 text-white/85 hover:bg-white/10'}`}>
+                className={`h-8 rounded-lg text-xs font-bold tabular-nums ${selected ? 'bg-[#FFC61A] text-background' : 'bg-[#161E27] text-white/85 hover:bg-white/10'}`}>
                 {t}
               </button>
             );
@@ -219,8 +219,8 @@ const textToOpts = (t: string) =>
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 px-4 py-6" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="w-full max-w-xl rounded-2xl border border-white/10 bg-surface p-5">
-        <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-lg font-extrabold">{title}</h2><button onClick={onClose} className="h-10 rounded-xl border border-white/10 px-3 text-sm font-semibold">Cerrar</button></div>
+      <div className="w-full max-w-xl rounded-2xl border border-[#1F2937] bg-[#0E141B] p-5">
+        <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-lg font-extrabold">{title}</h2><button onClick={onClose} className="h-10 rounded-xl border border-[#1F2937] px-3 text-sm font-semibold">Cerrar</button></div>
         {children}
       </div>
     </div>
@@ -258,7 +258,7 @@ function RestaurantForm({ initial, onDone }: { initial: Partial<Restaurant>; onD
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de negocio">
           {([['RESTAURANT', 'Restaurante (comida preparada)'], ['STORE', 'Tienda o pulpería (productos)']] as const).map(([k, t]) => (
             <button key={k} type="button" role="radio" aria-checked={f.kind === k} onClick={() => set('kind', k)}
-              className={`min-h-12 rounded-xl border px-3 text-sm font-semibold ${f.kind === k ? 'border-gold-primary bg-gold-primary/10 text-gold-light' : 'border-white/10 text-white/80'}`}>{t}</button>
+              className={`min-h-12 rounded-xl border px-3 text-sm font-semibold ${f.kind === k ? 'border-[#FFC61A] bg-[#FFC61A]/10 text-gold-light' : 'border-[#1F2937] text-white/80'}`}>{t}</button>
           ))}
         </div>
       </div>
@@ -274,14 +274,14 @@ function RestaurantForm({ initial, onDone }: { initial: Partial<Restaurant>; onD
       <div>
         <label className={label}>Frase del anuncio (opcional)</label>
         <input className={input} value={f.adHeadline} onChange={(e) => set('adHeadline', e.target.value)} maxLength={70} placeholder="Ej.: Las mejores hamburguesas de Riberalta" />
-        <p className="mt-1.5 text-xs text-text-secondary">Se muestra en el carrusel y en “Mientras esperas” cuando el negocio tiene plan. Si la dejas vacía se usa la descripción.</p>
+        <p className="mt-1.5 text-xs text-[#9CA3AF]">Se muestra en el carrusel y en “Mientras esperas” cuando el negocio tiene plan. Si la dejas vacía se usa la descripción.</p>
       </div>
       <PhotoField value={f.coverUrl} onChange={(v) => set('coverUrl', v)} text="Foto de portada" />
       <div><label className={label}>Dirección</label><input className={input} value={f.address} onChange={(e) => set('address', e.target.value)} maxLength={120} placeholder="Calle y barrio" /></div>
       <div>
         <label className={label}>Ubicación en el mapa</label>
         <input className={input} value={f.coords} onChange={(e) => set('coords', e.target.value)} placeholder="-11.0067, -66.0642" />
-        <p className="mt-1.5 text-xs text-text-secondary">En Google Maps mantén presionado el local y copia los números que aparecen arriba. Con eso se calcula el envío.</p>
+        <p className="mt-1.5 text-xs text-[#9CA3AF]">En Google Maps mantén presionado el local y copia los números que aparecen arriba. Con eso se calcula el envío.</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div><label className={label}>WhatsApp / teléfono</label><input className={input} inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+59171234567" /></div>
@@ -289,10 +289,10 @@ function RestaurantForm({ initial, onDone }: { initial: Partial<Restaurant>; onD
         <div><label className={label}>Calificación (1 a 5)</label><input className={input} inputMode="decimal" value={f.rating} onChange={(e) => set('rating', e.target.value)} placeholder="4.8" /></div>
       </div>
       <HoursPicker value={f.hours} onChange={(v) => set('hours', v)} />
-      <div className="flex items-center justify-between rounded-xl bg-surface-2 px-4 py-3"><span className="text-[15px] font-semibold">Abierto ahora</span><Switch on={f.open} onChange={(v) => set('open', v)} label="Abierto ahora" /></div>
-      <div className="flex items-center justify-between rounded-xl bg-surface-2 px-4 py-3"><span className="text-[15px] font-semibold">Visible en la app</span><Switch on={f.active} onChange={(v) => set('active', v)} label="Visible en la app" /></div>
+      <div className="flex items-center justify-between rounded-xl bg-[#161E27] px-4 py-3"><span className="text-[15px] font-semibold">Abierto ahora</span><Switch on={f.open} onChange={(v) => set('open', v)} label="Abierto ahora" /></div>
+      <div className="flex items-center justify-between rounded-xl bg-[#161E27] px-4 py-3"><span className="text-[15px] font-semibold">Visible en la app</span><Switch on={f.active} onChange={(v) => set('active', v)} label="Visible en la app" /></div>
       {err && <p role="alert" className="rounded-xl bg-red-400/10 px-3 py-2 text-sm text-red-200">{err}</p>}
-      <button onClick={save} disabled={busy} className="h-12 w-full rounded-xl bg-gold-primary font-black text-background disabled:opacity-50">{busy ? 'Guardando…' : 'Guardar restaurante'}</button>
+      <button onClick={save} disabled={busy} className="h-12 w-full rounded-xl bg-[#FFC61A] font-black text-background disabled:opacity-50">{busy ? 'Guardando…' : 'Guardar restaurante'}</button>
     </div>
   );
 }
@@ -323,25 +323,25 @@ function ItemForm({ restaurantId, initial, categories, onDone }: { restaurantId:
       <div><label className={label}>Nombre del plato</label><input className={input} value={f.name} onChange={(e) => set('name', e.target.value)} maxLength={60} /></div>
       <div>
         <div className="mb-1.5 flex items-center justify-between">
-          <label className="text-sm font-semibold text-text-secondary">Descripción</label>
-          <span className="text-xs text-text-secondary tabular-nums">{f.description.length}/400</span>
+          <label className="text-sm font-semibold text-[#9CA3AF]">Descripción</label>
+          <span className="text-xs text-[#9CA3AF] tabular-nums">{f.description.length}/400</span>
         </div>
-        <textarea className="w-full rounded-xl border border-white/10 bg-surface-2 px-3 py-2.5 text-[15px] text-white placeholder:text-text-secondary focus:border-gold-primary/60 focus:outline-none" rows={3} value={f.description} onChange={(e) => set('description', e.target.value)} maxLength={400} placeholder="Qué lleva, guarniciones, salsas, tamaño aproximado..." />
+        <textarea className="w-full rounded-xl border border-[#1F2937] bg-[#161E27] px-3 py-2.5 text-[15px] text-white placeholder:text-[#9CA3AF] focus:border-[#FFC61A]/60 focus:outline-none" rows={3} value={f.description} onChange={(e) => set('description', e.target.value)} maxLength={400} placeholder="Qué lleva, guarniciones, salsas, tamaño aproximado..." />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div><label className={label}>Precio (Bs)</label><input className={input} inputMode="decimal" value={f.price} onChange={(e) => set('price', e.target.value)} /></div>
         <div><label className={label}>Sección del menú</label><input className={input} list="cats" value={f.category} onChange={(e) => set('category', e.target.value)} placeholder="Ej.: Combos" /><datalist id="cats">{categories.map((c) => <option key={c} value={c} />)}</datalist></div>
       </div>
       <PhotoField value={f.photo} onChange={(v) => set('photo', v)} text="Foto del plato" />
-      <div className="rounded-xl bg-surface-2 p-4 text-sm">
-        <p className="mb-3 font-semibold">Opciones (una por línea: <span className="text-gold-primary">nombre, costo extra en Bs</span>)</p>
+      <div className="rounded-xl bg-[#161E27] p-4 text-sm">
+        <p className="mb-3 font-semibold">Opciones (una por línea: <span className="text-[#FFC61A]">nombre, costo extra en Bs</span>)</p>
         {([['sizes', 'Tamaños (se elige uno)', 'Personal, 0\nFamiliar, 25'], ['extras', 'Extras (se eligen varios)', 'Queso extra, 5\nHuevo, 3'], ['sauces', 'Salsas (se eligen varias)', 'Ají, 0\nMayonesa, 0']] as const).map(([k, t, ph]) => (
-          <div key={k} className="mb-3 last:mb-0"><label className={label}>{t}</label><textarea className="w-full rounded-xl border border-white/10 bg-surface px-3 py-2 text-[15px] text-white placeholder:text-text-secondary focus:border-gold-primary/60 focus:outline-none" rows={2} value={f[k]} onChange={(e) => set(k, e.target.value)} placeholder={ph} /></div>
+          <div key={k} className="mb-3 last:mb-0"><label className={label}>{t}</label><textarea className="w-full rounded-xl border border-[#1F2937] bg-[#0E141B] px-3 py-2 text-[15px] text-white placeholder:text-[#9CA3AF] focus:border-[#FFC61A]/60 focus:outline-none" rows={2} value={f[k]} onChange={(e) => set(k, e.target.value)} placeholder={ph} /></div>
         ))}
       </div>
-      <div className="flex items-center justify-between rounded-xl bg-surface-2 px-4 py-3"><span className="text-[15px] font-semibold">Disponible</span><Switch on={f.available} onChange={(v) => set('available', v)} label="Disponible" /></div>
+      <div className="flex items-center justify-between rounded-xl bg-[#161E27] px-4 py-3"><span className="text-[15px] font-semibold">Disponible</span><Switch on={f.available} onChange={(v) => set('available', v)} label="Disponible" /></div>
       {err && <p role="alert" className="rounded-xl bg-red-400/10 px-3 py-2 text-sm text-red-200">{err}</p>}
-      <button onClick={save} disabled={busy} className="h-12 w-full rounded-xl bg-gold-primary font-black text-background disabled:opacity-50">{busy ? 'Guardando…' : 'Guardar plato'}</button>
+      <button onClick={save} disabled={busy} className="h-12 w-full rounded-xl bg-[#FFC61A] font-black text-background disabled:opacity-50">{busy ? 'Guardando…' : 'Guardar plato'}</button>
     </div>
   );
 }
@@ -377,33 +377,33 @@ export function DeliveryManager({ onUnauthorized }: { onUnauthorized: () => void
     const cats = [...new Set((items || []).map((i) => i.category))];
     return (
       <div className="space-y-5">
-        <button onClick={() => { setMenuOf(null); load(); }} className="flex h-10 items-center gap-1 text-sm font-semibold text-text-secondary"><ChevronLeft className="h-4 w-4" aria-hidden /> Restaurantes</button>
+        <button onClick={() => { setMenuOf(null); load(); }} className="flex h-10 items-center gap-1 text-sm font-semibold text-[#9CA3AF]"><ChevronLeft className="h-4 w-4" aria-hidden /> Restaurantes</button>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h1 className="font-display text-2xl font-extrabold">{menuOf.name}</h1><p className="text-sm text-text-secondary">Menú del restaurante</p></div>
-          <button onClick={() => setEditI({})} className="flex h-11 items-center gap-2 rounded-xl bg-gold-primary px-4 text-sm font-black text-background"><Plus className="h-4 w-4" aria-hidden /> Nuevo plato</button>
+          <div><h1 className="font-display text-2xl font-extrabold">{menuOf.name}</h1><p className="text-sm text-[#9CA3AF]">Menú del restaurante</p></div>
+          <button onClick={() => setEditI({})} className="flex h-11 items-center gap-2 rounded-xl bg-[#FFC61A] px-4 text-sm font-black text-background"><Plus className="h-4 w-4" aria-hidden /> Nuevo plato</button>
         </div>
-        {items === null && <p className="text-text-secondary">Cargando…</p>}
-        {items && !items.length && <p className="rounded-2xl border border-white/10 bg-surface p-6 text-center text-text-secondary">Aún no hay platos. Agrega el primero.</p>}
+        {items === null && <p className="text-[#9CA3AF]">Cargando…</p>}
+        {items && !items.length && <p className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-6 text-center text-[#9CA3AF]">Aún no hay platos. Agrega el primero.</p>}
         <ul className="grid gap-3 md:grid-cols-2">
           {(items || []).sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name)).map((i) => (
-            <li key={i.id} className="flex gap-3 rounded-2xl border border-white/10 bg-surface p-3">
+            <li key={i.id} className="flex gap-3 rounded-2xl border border-[#1F2937] bg-[#0E141B] p-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {i.photo ? <img src={i.photo} alt="" className="h-20 w-20 shrink-0 rounded-xl object-cover" /> : <div className="h-20 w-20 shrink-0 rounded-xl bg-surface-2" />}
+              {i.photo ? <img src={i.photo} alt="" className="h-20 w-20 shrink-0 rounded-xl object-cover" /> : <div className="h-20 w-20 shrink-0 rounded-xl bg-[#161E27]" />}
               <div className="min-w-0 flex-1">
                 <p className="truncate font-bold">{i.name}</p>
-                <p className="text-xs text-text-secondary">{i.category} · <span className="text-white">{bs(i.price)}</span></p>
+                <p className="text-xs text-[#9CA3AF]">{i.category} · <span className="text-white">{bs(i.price)}</span></p>
                 <div className="mt-2 flex items-center gap-2">
                   <Switch on={i.available} label={`${i.name} disponible`} onChange={async (v) => { if (await act({ action: 'setAvailable', id: i.id, available: v }, v ? 'Disponible' : 'Marcado como agotado')) loadItems(menuOf.id); }} />
-                  <span className="text-xs text-text-secondary">{i.available ? 'Disponible' : 'Agotado'}</span>
-                  <button onClick={() => setEditI(i)} aria-label="Editar" className="ml-auto grid h-9 w-9 place-items-center rounded-lg border border-white/10"><Pencil className="h-4 w-4" aria-hidden /></button>
-                  <button onClick={async () => { if (window.confirm(`¿Borrar "${i.name}"?`) && await act({ action: 'deleteItem', id: i.id }, 'Plato borrado')) loadItems(menuOf.id); }} aria-label="Borrar" className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 text-red-300"><Trash2 className="h-4 w-4" aria-hidden /></button>
+                  <span className="text-xs text-[#9CA3AF]">{i.available ? 'Disponible' : 'Agotado'}</span>
+                  <button onClick={() => setEditI(i)} aria-label="Editar" className="ml-auto grid h-9 w-9 place-items-center rounded-lg border border-[#1F2937]"><Pencil className="h-4 w-4" aria-hidden /></button>
+                  <button onClick={async () => { if (window.confirm(`¿Borrar "${i.name}"?`) && await act({ action: 'deleteItem', id: i.id }, 'Plato borrado')) loadItems(menuOf.id); }} aria-label="Borrar" className="grid h-9 w-9 place-items-center rounded-lg border border-[#1F2937] text-red-300"><Trash2 className="h-4 w-4" aria-hidden /></button>
                 </div>
               </div>
             </li>
           ))}
         </ul>
         {editI && <Modal title={editI.id ? 'Editar plato' : 'Nuevo plato'} onClose={() => setEditI(null)}><ItemForm restaurantId={menuOf.id} initial={editI} categories={cats} onDone={() => { setEditI(null); flash('Plato guardado'); loadItems(menuOf.id); }} /></Modal>}
-        {msg && <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-white/10 bg-surface px-4 py-3 text-sm shadow-xl">{msg}</div>}
+        {msg && <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-[#1F2937] bg-[#0E141B] px-4 py-3 text-sm shadow-xl">{msg}</div>}
       </div>
     );
   }
@@ -411,52 +411,52 @@ export function DeliveryManager({ onUnauthorized }: { onUnauthorized: () => void
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="font-display text-2xl font-extrabold">Restaurantes, tiendas y menú</h1><p className="mt-1 max-w-xl text-[15px] text-text-secondary">Aquí das de alta los restaurantes y las tiendas o pulperías del Delivery, subes su menú o sus productos y marcas cuándo están abiertos. Lo que cambies se ve al instante en la app.</p></div>
-        <button onClick={() => setEditR({})} className="flex h-11 items-center gap-2 rounded-xl bg-gold-primary px-4 text-sm font-black text-background"><Plus className="h-4 w-4" aria-hidden /> Nuevo negocio</button>
+        <div><h1 className="font-display text-2xl font-extrabold">Restaurantes, tiendas y menú</h1><p className="mt-1 max-w-xl text-[15px] text-[#9CA3AF]">Aquí das de alta los restaurantes y las tiendas o pulperías del Delivery, subes su menú o sus productos y marcas cuándo están abiertos. Lo que cambies se ve al instante en la app.</p></div>
+        <button onClick={() => setEditR({})} className="flex h-11 items-center gap-2 rounded-xl bg-[#FFC61A] px-4 text-sm font-black text-background"><Plus className="h-4 w-4" aria-hidden /> Nuevo negocio</button>
       </div>
 
       <div className="flex gap-2" role="tablist" aria-label="Sección">
         {([['list', 'Negocios y menú', null], ['results', 'Publicidad y resultados', BarChart3]] as const).map(([k, t, Icon]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-bold ${tab === k ? 'border-gold-primary bg-gold-primary/10 text-gold-light' : 'border-white/10 text-white/80'}`}>{Icon && <Icon className="h-4 w-4" aria-hidden />}{t}</button>
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-bold ${tab === k ? 'border-[#FFC61A] bg-[#FFC61A]/10 text-gold-light' : 'border-[#1F2937] text-white/80'}`}>{Icon && <Icon className="h-4 w-4" aria-hidden />}{t}</button>
         ))}
       </div>
 
       {tab === 'results' && <Results onUnauthorized={onUnauthorized} />}
 
       {tab === 'list' && !!orders.length && (
-        <section className="rounded-2xl border border-gold-primary/30 bg-gold-primary/5 p-4">
+        <section className="rounded-2xl border border-[#FFC61A]/30 bg-[#FFC61A]/5 p-4">
           <h2 className="mb-3 font-display text-base font-extrabold">Pedidos en curso ({orders.length})</h2>
           <ul className="space-y-2">
             {orders.map((o) => (
-              <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-surface px-3 py-2 text-sm">
-                <span className="font-bold">{o.restaurantName}</span><span className="text-text-secondary">{o.customerName}</span>
-                <span className="tabular-nums">{bs(o.total)}</span><span className="text-gold-primary">{STATUS_LABEL[o.status]}{o.driverName ? ` · ${o.driverName}` : ''}</span>
-                <button onClick={async () => { if (window.confirm('¿Cancelar este pedido?') && await act({ action: 'cancelOrder', id: o.id }, 'Pedido cancelado')) load(); }} className="ml-auto h-9 rounded-lg border border-white/10 px-3 text-xs font-semibold text-red-300">Cancelar</button>
+              <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-[#0E141B] px-3 py-2 text-sm">
+                <span className="font-bold">{o.restaurantName}</span><span className="text-[#9CA3AF]">{o.customerName}</span>
+                <span className="tabular-nums">{bs(o.total)}</span><span className="text-[#FFC61A]">{STATUS_LABEL[o.status]}{o.driverName ? ` · ${o.driverName}` : ''}</span>
+                <button onClick={async () => { if (window.confirm('¿Cancelar este pedido?') && await act({ action: 'cancelOrder', id: o.id }, 'Pedido cancelado')) load(); }} className="ml-auto h-9 rounded-lg border border-[#1F2937] px-3 text-xs font-semibold text-red-300">Cancelar</button>
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      {tab === 'list' && restaurants === null && <p className="text-text-secondary">Cargando…</p>}
-      {tab === 'list' && restaurants && !restaurants.length && <p className="rounded-2xl border border-white/10 bg-surface p-8 text-center text-text-secondary">Todavía no hay negocios. Crea el primero con “Nuevo negocio”.</p>}
+      {tab === 'list' && restaurants === null && <p className="text-[#9CA3AF]">Cargando…</p>}
+      {tab === 'list' && restaurants && !restaurants.length && <p className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-8 text-center text-[#9CA3AF]">Todavía no hay negocios. Crea el primero con “Nuevo negocio”.</p>}
       {tab === 'list' && <ul className="grid gap-3 lg:grid-cols-2">
         {(restaurants || []).sort((a, b) => a.name.localeCompare(b.name)).map((r) => (
-          <li key={r.id} className="flex gap-3 rounded-2xl border border-white/10 bg-surface p-3">
+          <li key={r.id} className="flex gap-3 rounded-2xl border border-[#1F2937] bg-[#0E141B] p-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {r.coverUrl ? <img src={r.coverUrl} alt="" className="h-24 w-24 shrink-0 rounded-xl object-cover" /> : <div className="h-24 w-24 shrink-0 rounded-xl bg-surface-2" />}
+            {r.coverUrl ? <img src={r.coverUrl} alt="" className="h-24 w-24 shrink-0 rounded-xl object-cover" /> : <div className="h-24 w-24 shrink-0 rounded-xl bg-[#161E27]" />}
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 truncate font-bold">{r.name}{isStore(r) && <span className="rounded-full bg-sky-400/15 px-2 py-0.5 text-[11px] font-bold text-sky-300">Tienda</span>}{r.demo && <span className="rounded-full bg-gold-primary/15 px-2 py-0.5 text-[11px] font-bold text-gold-primary">Demo</span>}{!r.active && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-text-secondary">Oculto</span>}{activePlan(r) && <span className="rounded-full bg-gold-primary/15 px-2 py-0.5 text-[11px] font-bold text-gold-primary">{AD_PLANS[activePlan(r)!].label} · {daysLeft(r.planUntilMs)} d</span>}</p>
-              <p className="truncate text-xs text-text-secondary">{r.category} · {r.address}</p>
+              <p className="flex items-center gap-2 truncate font-bold">{r.name}{isStore(r) && <span className="rounded-full bg-sky-400/15 px-2 py-0.5 text-[11px] font-bold text-sky-300">Tienda</span>}{r.demo && <span className="rounded-full bg-[#FFC61A]/15 px-2 py-0.5 text-[11px] font-bold text-[#FFC61A]">Demo</span>}{!r.active && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-[#9CA3AF]">Oculto</span>}{activePlan(r) && <span className="rounded-full bg-[#FFC61A]/15 px-2 py-0.5 text-[11px] font-bold text-[#FFC61A]">{AD_PLANS[activePlan(r)!].label} · {daysLeft(r.planUntilMs)} d</span>}</p>
+              <p className="truncate text-xs text-[#9CA3AF]">{r.category} · {r.address}</p>
               <div className="mt-2 flex items-center gap-2">
                 <Switch on={r.open} label={`${r.name} abierto`} onChange={async (v) => { if (await act({ action: 'setOpen', id: r.id, open: v }, v ? 'Abierto' : 'Cerrado')) load(); }} />
-                <span className="text-xs text-text-secondary">{r.open ? 'Abierto' : 'Cerrado'}</span>
+                <span className="text-xs text-[#9CA3AF]">{r.open ? 'Abierto' : 'Cerrado'}</span>
               </div>
               <div className="mt-2 flex gap-2">
                 <button onClick={() => setMenuOf(r)} className="h-9 rounded-lg bg-white/[0.08] px-3 text-sm font-semibold">Menú</button>
-                <button onClick={() => setEditR(r)} className="h-9 rounded-lg border border-white/10 px-3 text-sm font-semibold">Editar</button>
-                <button onClick={() => setPlanOf(r)} className="flex h-9 items-center gap-1.5 rounded-lg border border-gold-primary/40 px-3 text-sm font-semibold text-gold-light"><Megaphone className="h-3.5 w-3.5" aria-hidden /> Plan</button>
-                <button onClick={async () => { if (window.confirm(`¿Borrar "${r.name}" y todo su menú? No se puede deshacer.`) && await act({ action: 'deleteRestaurant', id: r.id }, 'Restaurante borrado')) load(); }} aria-label="Borrar restaurante" className="ml-auto grid h-9 w-9 place-items-center rounded-lg border border-white/10 text-red-300"><Trash2 className="h-4 w-4" aria-hidden /></button>
+                <button onClick={() => setEditR(r)} className="h-9 rounded-lg border border-[#1F2937] px-3 text-sm font-semibold">Editar</button>
+                <button onClick={() => setPlanOf(r)} className="flex h-9 items-center gap-1.5 rounded-lg border border-[#FFC61A]/40 px-3 text-sm font-semibold text-gold-light"><Megaphone className="h-3.5 w-3.5" aria-hidden /> Plan</button>
+                <button onClick={async () => { if (window.confirm(`¿Borrar "${r.name}" y todo su menú? No se puede deshacer.`) && await act({ action: 'deleteRestaurant', id: r.id }, 'Restaurante borrado')) load(); }} aria-label="Borrar restaurante" className="ml-auto grid h-9 w-9 place-items-center rounded-lg border border-[#1F2937] text-red-300"><Trash2 className="h-4 w-4" aria-hidden /></button>
               </div>
             </div>
           </li>
@@ -465,7 +465,7 @@ export function DeliveryManager({ onUnauthorized }: { onUnauthorized: () => void
 
       {editR && <Modal title={editR.id ? 'Editar negocio' : 'Nuevo negocio'} onClose={() => setEditR(null)}><RestaurantForm initial={editR} onDone={() => { setEditR(null); flash('Restaurante guardado'); load(); }} /></Modal>}
       {planOf && <Modal title={`Plan de ${planOf.name}`} onClose={() => setPlanOf(null)}><PlanModal r={planOf} onClose={() => setPlanOf(null)} onDone={(m) => { setPlanOf(null); flash(m); load(); }} /></Modal>}
-      {msg && <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-white/10 bg-surface px-4 py-3 text-sm shadow-xl">{msg}</div>}
+      {msg && <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-[#1F2937] bg-[#0E141B] px-4 py-3 text-sm shadow-xl">{msg}</div>}
     </div>
   );
 }
@@ -493,17 +493,17 @@ function PlanModal({ r, onClose, onDone }: { r: Restaurant; onClose: () => void;
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl bg-surface-2 p-4 text-sm">
-        {cur ? <p>Plan actual: <b className="text-gold-primary">{AD_PLANS[cur].label}</b> · vence el {dateEs(r.planUntilMs!)} (faltan {daysLeft(r.planUntilMs)} días)</p> : <p className="text-text-secondary">Este negocio no tiene plan. Aparece normal en la lista, gratis.</p>}
+      <div className="rounded-xl bg-[#161E27] p-4 text-sm">
+        {cur ? <p>Plan actual: <b className="text-[#FFC61A]">{AD_PLANS[cur].label}</b> · vence el {dateEs(r.planUntilMs!)} (faltan {daysLeft(r.planUntilMs)} días)</p> : <p className="text-[#9CA3AF]">Este negocio no tiene plan. Aparece normal en la lista, gratis.</p>}
       </div>
       <div>
         <span className={label}>Plan</span>
         <div className="grid gap-2" role="radiogroup" aria-label="Plan">
           {(Object.keys(AD_PLANS) as AdPlan[]).map((k) => (
             <button key={k} type="button" role="radio" aria-checked={plan === k} onClick={() => setPlan(k)}
-              className={`rounded-xl border p-3 text-left ${plan === k ? 'border-gold-primary bg-gold-primary/10' : 'border-white/10'}`}>
-              <span className="flex items-baseline justify-between"><b>{AD_PLANS[k].label}</b><span className="font-display font-extrabold text-gold-primary">{bs(AD_PLANS[k].weekly)} / semana</span></span>
-              <span className="mt-1 block text-xs text-text-secondary">{AD_PLANS[k].perks}</span>
+              className={`rounded-xl border p-3 text-left ${plan === k ? 'border-[#FFC61A] bg-[#FFC61A]/10' : 'border-[#1F2937]'}`}>
+              <span className="flex items-baseline justify-between"><b>{AD_PLANS[k].label}</b><span className="font-display font-extrabold text-[#FFC61A]">{bs(AD_PLANS[k].weekly)} / semana</span></span>
+              <span className="mt-1 block text-xs text-[#9CA3AF]">{AD_PLANS[k].perks}</span>
             </button>
           ))}
         </div>
@@ -511,18 +511,18 @@ function PlanModal({ r, onClose, onDone }: { r: Restaurant; onClose: () => void;
       <div>
         <span className={label}>Semanas que pagó</span>
         <div className="grid grid-cols-4 gap-2">
-          {[1, 2, 4, 8].map((w) => <button key={w} type="button" onClick={() => setWeeks(w)} className={`h-11 rounded-xl border font-bold ${weeks === w ? 'border-gold-primary bg-gold-primary/10 text-gold-light' : 'border-white/10'}`}>{w}</button>)}
+          {[1, 2, 4, 8].map((w) => <button key={w} type="button" onClick={() => setWeeks(w)} className={`h-11 rounded-xl border font-bold ${weeks === w ? 'border-[#FFC61A] bg-[#FFC61A]/10 text-gold-light' : 'border-[#1F2937]'}`}>{w}</button>)}
         </div>
       </div>
       {err && <p role="alert" className="rounded-xl bg-red-400/10 px-3 py-2 text-sm text-red-200">{err}</p>}
       <button disabled={busy} onClick={() => { if (window.confirm(`¿Ya te pagó ${bs(total)}? Se activa ${AD_PLANS[plan].label} por ${weeks} semana${weeks > 1 ? 's' : ''} y queda registrado el cobro.`)) void run({ action: 'setPlan', id: r.id, plan, weeks }, () => `Plan ${AD_PLANS[plan].label} activado (${bs(total)})`); }}
-        className="h-12 w-full rounded-xl bg-gold-primary font-black text-background disabled:opacity-50">{busy ? 'Guardando…' : `Activar y registrar cobro de ${bs(total)}`}</button>
-      {cur && <button disabled={busy} onClick={() => { if (window.confirm('¿Quitar el plan ahora? No se devuelve el cobro registrado.')) void run({ action: 'clearPlan', id: r.id }, () => 'Plan quitado'); }} className="h-11 w-full rounded-xl border border-white/10 text-sm font-semibold text-red-300 disabled:opacity-50">Quitar plan</button>}
+        className="h-12 w-full rounded-xl bg-[#FFC61A] font-black text-background disabled:opacity-50">{busy ? 'Guardando…' : `Activar y registrar cobro de ${bs(total)}`}</button>
+      {cur && <button disabled={busy} onClick={() => { if (window.confirm('¿Quitar el plan ahora? No se devuelve el cobro registrado.')) void run({ action: 'clearPlan', id: r.id }, () => 'Plan quitado'); }} className="h-11 w-full rounded-xl border border-[#1F2937] text-sm font-semibold text-red-300 disabled:opacity-50">Quitar plan</button>}
 
       {cur === 'PREMIUM' && (
-        <div className="space-y-3 rounded-xl border border-gold-primary/30 bg-gold-primary/5 p-4">
-          <p className="flex items-center gap-2 font-bold"><Megaphone className="h-4 w-4 text-gold-primary" aria-hidden /> Aviso al celular (1 por semana)</p>
-          <p className="text-xs text-text-secondary">Les llega a los clientes que tienen los avisos activados y no recibieron 3 esta semana. Al tocarlo se abre el menú de este restaurante.</p>
+        <div className="space-y-3 rounded-xl border border-[#FFC61A]/30 bg-[#FFC61A]/5 p-4">
+          <p className="flex items-center gap-2 font-bold"><Megaphone className="h-4 w-4 text-[#FFC61A]" aria-hidden /> Aviso al celular (1 por semana)</p>
+          <p className="text-xs text-[#9CA3AF]">Les llega a los clientes que tienen los avisos activados y no recibieron 3 esta semana. Al tocarlo se abre el menú de este restaurante.</p>
           <input className={input} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} aria-label="Título del aviso" />
           <input className={input} value={body} onChange={(e) => setBody(e.target.value)} maxLength={120} aria-label="Texto del aviso" />
           <button disabled={busy} onClick={() => { if (window.confirm('¿Enviar el aviso ahora a los clientes?')) void run({ action: 'sendPromo', id: r.id, title, body }, (j) => `Aviso enviado a ${j.people} personas`); }}
@@ -553,29 +553,29 @@ function Results({ onUnauthorized }: { onUnauthorized: () => void }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex gap-2" role="tablist" aria-label="Período">
-          {[7, 30].map((d) => <button key={d} role="tab" aria-selected={days === d} onClick={() => setDays(d)} className={`h-10 rounded-xl border px-4 text-sm font-bold ${days === d ? 'border-gold-primary bg-gold-primary/10 text-gold-light' : 'border-white/10'}`}>Últimos {d} días</button>)}
+          {[7, 30].map((d) => <button key={d} role="tab" aria-selected={days === d} onClick={() => setDays(d)} className={`h-10 rounded-xl border px-4 text-sm font-bold ${days === d ? 'border-[#FFC61A] bg-[#FFC61A]/10 text-gold-light' : 'border-[#1F2937]'}`}>Últimos {d} días</button>)}
         </div>
       </div>
-      {!data && <p className="text-text-secondary">Cargando…</p>}
+      {!data && <p className="text-[#9CA3AF]">Cargando…</p>}
       {data && (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-gold-primary/30 bg-gold-primary/5 p-4"><p className="text-sm text-text-secondary">Cobrado por planes</p><p className="font-display text-3xl font-extrabold text-gold-primary">{bs(data.income)}</p><p className="text-xs text-text-secondary">{data.payments} cobro{data.payments === 1 ? '' : 's'}</p></div>
-            <div className="rounded-2xl border border-white/10 bg-surface p-4"><p className="text-sm text-text-secondary">Vistas de anuncios</p><p className="font-display text-3xl font-extrabold">{data.rows.reduce((t, r) => t + r.views, 0)}</p></div>
-            <div className="rounded-2xl border border-white/10 bg-surface p-4"><p className="text-sm text-text-secondary">Pedidos desde anuncios</p><p className="font-display text-3xl font-extrabold">{data.rows.reduce((t, r) => t + r.adOrders, 0)}</p></div>
+            <div className="rounded-2xl border border-[#FFC61A]/30 bg-[#FFC61A]/5 p-4"><p className="text-sm text-[#9CA3AF]">Cobrado por planes</p><p className="font-display text-3xl font-extrabold text-[#FFC61A]">{bs(data.income)}</p><p className="text-xs text-[#9CA3AF]">{data.payments} cobro{data.payments === 1 ? '' : 's'}</p></div>
+            <div className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-4"><p className="text-sm text-[#9CA3AF]">Vistas de anuncios</p><p className="font-display text-3xl font-extrabold">{data.rows.reduce((t, r) => t + r.views, 0)}</p></div>
+            <div className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-4"><p className="text-sm text-[#9CA3AF]">Pedidos desde anuncios</p><p className="font-display text-3xl font-extrabold">{data.rows.reduce((t, r) => t + r.adOrders, 0)}</p></div>
           </div>
-          {!rows.length && <p className="rounded-2xl border border-white/10 bg-surface p-6 text-center text-text-secondary">Todavía no hay datos. Activa un plan a un restaurante y aquí verás sus vistas, toques y pedidos.</p>}
+          {!rows.length && <p className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-6 text-center text-[#9CA3AF]">Todavía no hay datos. Activa un plan a un restaurante y aquí verás sus vistas, toques y pedidos.</p>}
           <ul className="space-y-3">
             {rows.map((r) => (
-              <li key={r.id} className="rounded-2xl border border-white/10 bg-surface p-4">
+              <li key={r.id} className="rounded-2xl border border-[#1F2937] bg-[#0E141B] p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-display text-lg font-extrabold">{r.name}</p>
-                  {r.plan ? <span className="rounded-full bg-gold-primary/15 px-2.5 py-0.5 text-xs font-bold text-gold-primary">{AD_PLANS[r.plan].label} · {daysLeft(r.planUntilMs)} días</span> : <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-bold text-text-secondary">Sin plan</span>}
-                  <button onClick={() => copy(r)} className="ml-auto flex h-9 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-sm font-semibold"><Copy className="h-4 w-4" aria-hidden /> {copied === r.id ? '¡Copiado!' : 'Copiar informe'}</button>
+                  {r.plan ? <span className="rounded-full bg-[#FFC61A]/15 px-2.5 py-0.5 text-xs font-bold text-[#FFC61A]">{AD_PLANS[r.plan].label} · {daysLeft(r.planUntilMs)} días</span> : <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-bold text-[#9CA3AF]">Sin plan</span>}
+                  <button onClick={() => copy(r)} className="ml-auto flex h-9 items-center gap-1.5 rounded-lg border border-[#1F2937] px-3 text-sm font-semibold"><Copy className="h-4 w-4" aria-hidden /> {copied === r.id ? '¡Copiado!' : 'Copiar informe'}</button>
                 </div>
                 <dl className="mt-3 grid grid-cols-3 gap-3 text-center sm:grid-cols-6">
                   {([['Vistas', r.views], ['Toques', r.clicks], ['Guardaron', r.later], ['Pedidos', r.orders], ['De anuncios', r.adOrders], ['Ventas', bs(r.sales)]] as const).map(([k, v]) => (
-                    <div key={k} className="rounded-xl bg-surface-2 py-2"><dd className="font-display text-xl font-extrabold tabular-nums">{v}</dd><dt className="text-[11px] text-text-secondary">{k}</dt></div>
+                    <div key={k} className="rounded-xl bg-[#161E27] py-2"><dd className="font-display text-xl font-extrabold tabular-nums">{v}</dd><dt className="text-[11px] text-[#9CA3AF]">{k}</dt></div>
                   ))}
                 </dl>
               </li>
