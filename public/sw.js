@@ -1,4 +1,4 @@
-const CACHE_NAME = 'llamago-v4.94';
+const CACHE_NAME = 'llamago-v4.95';
 const ASSETS_TO_CACHE = [
   '/',
   '/manifest.json',
@@ -65,8 +65,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // Do not intercept or cache any Next.js API routes (/api/*)
-  if (url.pathname.startsWith('/api/')) {
+  // Do not intercept or cache any Next.js API routes (/api/*) or /admin panel
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin') || url.pathname.includes('/admin/')) {
     return;
   }
 
