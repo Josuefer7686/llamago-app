@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { getAdminSession } from '@/lib/adminAuth';
+import { getSocialApiStatus, syncOfficialSocialApis } from '@/lib/socialApi';
 import { getOrRefreshRecommendations } from '@/lib/socialRecommendations';
 
 export const runtime = 'nodejs';
@@ -37,10 +38,11 @@ export async function GET(req: NextRequest) {
   if (!db) return NextResponse.json({ ok: false, error: 'Firebase Admin sin configurar' }, { status: 503 });
 
   try {
-    const [accountsSnap, postsSnap, metricsSnap, recommendations] = await Promise.all([
+    const [accountsSnap, postsSnap, metricsSnap, videosSnap, recommendations] = await Promise.all([
       db.collection('system_config').doc('social_accounts').get().catch(() => null),
       db.collection('social_posts').orderBy('updatedAtMs', 'desc').limit(60).get().catch(() => db.collection('social_posts').limit(60).get()),
       db.collection('social_metrics').orderBy('recordedAtMs', 'desc').limit(24).get().catch(() => db.collection('social_metrics').limit(24).get()),
+      db.collection('social_videos').limit(20).get().catch(() => null),
       getOrRefreshRecommendations(false),
     ]);
 
@@ -64,13 +66,19 @@ export async function GET(req: NextRequest) {
 
     const posts = postsSnap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
     const metrics = metricsSnap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
+    const topVideos = (videosSnap?.docs || [])
+      .map((d) => ({ id: d.id, ...(d.data() || {}) }))
+      .sort((a: any, b: any) => (Number(b.views) || 0) - (Number(a.views) || 0))
+      .slice(0, 10);
 
     return NextResponse.json({
       ok: true,
       role: session.role,
+      apiStatus: getSocialApiStatus(),
       accounts,
       posts,
       metrics,
+      topVideos,
       recommendations,
     });
   } catch (err) {
@@ -230,6 +238,12 @@ export async function POST(req: NextRequest) {
   if (action === 'refresh_recommendations') {
     const recommendations = await getOrRefreshRecommendations(true);
     return NextResponse.json({ ok: true, recommendations });
+  }
+
+  if (action === 'sync_now') {
+    const sync = await syncOfficialSocialApis();
+    const recommendations = await getOrRefreshRecommendations(false);
+    return NextResponse.json({ ok: true, sync, recommendations });
   }
 
   return NextResponse.json({ ok: false, error: 'Acción no válida.' }, { status: 400 });

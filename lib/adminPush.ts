@@ -9,12 +9,14 @@ export type TeamAlertKind =
   | 'human_escalation'
   | 'unanswered_urgent'
   | 'play_gmail'
+  | 'social_milestone'
   | 'system';
 
 export interface TeamPushPayload {
   title: string;
   body: string;
   phone?: string;
+  route?: string;
   kind: TeamAlertKind;
   /** Si es true, usa el canal Android de alarma/llamada insistente (vibración y sonido largos). */
   urgent?: boolean;
@@ -66,7 +68,7 @@ export async function sendTeamPushAlert(payload: TeamPushPayload): Promise<{ sen
             body: payload.body.slice(0, 240),
           },
           data: {
-            route: '/admin#whatsapp',
+            route: payload.route || '/admin#whatsapp',
             phone: String(payload.phone || ''),
             kind: payload.kind,
             urgent: urgent ? '1' : '0',
