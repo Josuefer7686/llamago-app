@@ -71,6 +71,10 @@ env:
     secret: ADMIN_PANEL_PASSWORD
     availability:
       - RUNTIME
+  - variable: MANAGER_PANEL_PASSWORD
+    secret: MANAGER_PANEL_PASSWORD
+    availability:
+      - RUNTIME
   - variable: ADMIN_SESSION_SECRET
     secret: ADMIN_SESSION_SECRET
     availability:
