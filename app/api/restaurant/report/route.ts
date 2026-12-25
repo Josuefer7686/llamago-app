@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { activePlan, dayKey, type Restaurant } from '@/lib/delivery';
 import { getRestSession } from '@/lib/restaurantAuth';
+import { getDemoOrdersPayload, getDemoReportPayload, isDemoReviewerSession } from '@/lib/restaurantDemo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,6 +18,12 @@ const ACTIVE = ['PLACED', 'ACCEPTED', 'PICKED_UP'];
 export async function GET(req: NextRequest) {
   const s = await getRestSession(req);
   if (!s) return NextResponse.json({ ok: false }, { status: 401 });
+  if (isDemoReviewerSession(s.accountId)) {
+    if (req.nextUrl.searchParams.get('view') === 'orders') {
+      return NextResponse.json(getDemoOrdersPayload());
+    }
+    return NextResponse.json(getDemoReportPayload(Number(req.nextUrl.searchParams.get('days'))));
+  }
   const db = getAdminDb();
   if (!db) return NextResponse.json({ ok: false }, { status: 503 });
   const rid = s.restaurantId;

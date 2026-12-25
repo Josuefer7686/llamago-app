@@ -158,6 +158,22 @@ export function HomeScreen({
         </div>
       </header>
 
+      {/* Aviso de bienvenida exclusivo para el revisor de Google Play */}
+      {restaurant.id === 'rest-demo-google-play' && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={IOS_SPRING}
+          className="mt-4 rounded-[18px] border border-[#E5B84B]/50 bg-[#E5B84B]/12 px-4 py-3 text-[13px] leading-snug text-[#FDE68A]"
+        >
+          <p className="font-bold text-[#F2CE72]">¡Bienvenido, Revisor de Google Play!</p>
+          <p className="mt-0.5 text-white/85">
+            Esta es una cuenta demo exclusiva con datos de ejemplo para explorar todo el panel sin
+            afectar negocios reales.
+          </p>
+        </motion.div>
+      )}
+
       {/* Si es borrador o rechazado: tarjeta guiada para publicar en LlamaGO */}
       {!isApproved ? (
         <motion.section

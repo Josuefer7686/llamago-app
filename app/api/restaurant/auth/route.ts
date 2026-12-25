@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { businessType, normalizePhone } from '@/lib/business';
 import { REST_COOKIE, REST_COOKIE_MAX_AGE, checkPassword, countTry, createRestToken, getRestSession, hashPassword, restAuthConfigured, tooManyTries } from '@/lib/restaurantAuth';
+import { DEMO_ACCOUNT_ID, DEMO_PHONE, checkDemoReviewerLogin } from '@/lib/restaurantDemo';
 import { clearSessionSlot, setSessionSlot } from '@/lib/sessionCookie';
 
 export const runtime = 'nodejs';
@@ -41,6 +42,7 @@ export async function POST(req: NextRequest) {
   if (tooManyTries(ip)) return bad('Demasiados intentos. Espera unos minutos y vuelve a probar.', 429);
 
   if (b.action === 'register') {
+    if (phone === DEMO_PHONE) return bad('Ese número está reservado. Usa "Entrar" para acceder.');
     const ownerName = clean(b.ownerName, 60);
     if (ownerName.length < 2) return bad('Escribe tu nombre.');
     if (password.length < 6 || password.length > 80) return bad('La contraseña debe tener al menos 6 caracteres.');
@@ -85,6 +87,9 @@ export async function POST(req: NextRequest) {
   }
 
   if (b.action === 'login') {
+    if (checkDemoReviewerLogin(phone, password)) {
+      return withCookie(req, NextResponse.json({ ok: true }), DEMO_ACCOUNT_ID);
+    }
     const accountId = `acc_${phone}`;
     const d = (await db.collection('restaurant_accounts').doc(accountId).get()).data();
     if (!d || !checkPassword(password, String(d.salt), String(d.hash))) {

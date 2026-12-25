@@ -7,6 +7,7 @@ import { BUSINESS_TYPES, PHOTO_FIELDS, businessType, itemImageKey, missingForSub
 import { AD_PLANS, DELIVERY_CATEGORIES, type AdPlan, type ItemOption } from '@/lib/delivery';
 import { deleteImages, saveImage, validImage } from '@/lib/imageStore';
 import { checkPassword, getRestSession, hashPassword } from '@/lib/restaurantAuth';
+import { getDemoMePayload, isDemoReviewerSession } from '@/lib/restaurantDemo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,7 @@ const COMIDA_DEFAULT: Record<string, string> = { restaurante: 'Almuerzos', pollo
 export async function GET(req: NextRequest) {
   const s = await getRestSession(req);
   if (!s) return NextResponse.json({ ok: false }, { status: 401 });
+  if (isDemoReviewerSession(s.accountId)) return NextResponse.json(getDemoMePayload());
   const db = getAdminDb();
   if (!db) return NextResponse.json({ ok: false }, { status: 503 });
   const [r, items] = await Promise.all([
@@ -39,6 +41,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const s = await getRestSession(req);
   if (!s) return NextResponse.json({ ok: false, error: 'Tu sesión venció. Entra de nuevo.' }, { status: 401 });
+  if (isDemoReviewerSession(s.accountId)) return NextResponse.json({ ok: true });
   const db = getAdminDb();
   if (!db) return NextResponse.json({ ok: false, error: 'El servicio no está disponible por ahora.' }, { status: 503 });
   const b = await req.json().catch(() => ({}));
