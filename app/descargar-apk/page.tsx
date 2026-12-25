@@ -9,6 +9,7 @@ import {
   MessageCircle,
   Plus,
   Sparkles,
+  Store,
 } from 'lucide-react';
 import './landing.css';
 
@@ -118,6 +119,25 @@ function SnowCapSvg() {
   );
 }
 
+function GooglePlayIcon() {
+  return (
+    <svg className="landing-primary-play" viewBox="0 0 28 32" fill="none" aria-hidden="true">
+      <path d="M13.54 15.28.12 29.34a3.64 3.64 0 0 0 5.33 2.16l15.1-8.6-7.01-7.62Z" fill="#ea4335" />
+      <path d="m27.11 12.89-6.53-3.74-7.35 6.45 7.38 7.28 6.48-3.7a3.55 3.55 0 0 0 0-6.29Z" fill="#fbbc04" />
+      <path d="M.12 2.66a3.46 3.46 0 0 0-.12.92v24.84c0 .31.04.62.12.92L14 15.64.12 2.66Z" fill="#4285f4" />
+      <path d="m13.64 16 6.94-6.85L5.5.51A3.72 3.72 0 0 0 3.63 0 3.64 3.64 0 0 0 .12 2.65L13.64 16Z" fill="#34a853" />
+    </svg>
+  );
+}
+
+function AppleIcon() {
+  return (
+    <svg className="apple-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.18 0-.36-.02-.53-.06-.01-.18-.04-.56-.04-.95 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
+    </svg>
+  );
+}
+
 function PlayStoreButton({
   title = 'Google Play',
   subtitle = 'Disponible en',
@@ -142,11 +162,7 @@ function PlayStoreButton({
         className="landing-primary"
       >
         <span className="landing-primary-left">
-          <img
-            src="/google-play-logo.svg"
-            alt=""
-            className="landing-primary-play"
-          />
+          <GooglePlayIcon />
           <span className="landing-primary-text">
             <small>{subtitle}</small>
             <span>{title}</span>
@@ -275,16 +291,27 @@ export default function DownloadPage() {
             </Link>
           </div>
 
-          <div className="landing-meta-links">
-            <span>
-              ¿Usas iPhone?{' '}
-              <a href="https://llamago-bo.web.app">Abrir LlamaGO Web</a>
-            </span>
-            <span>·</span>
-            <span>
-              ¿Tienes negocio?{' '}
-              <a href="https://llamago-bo.web.app/restaurante">Registrarlo</a>
-            </span>
+          <div className="landing-alt-actions">
+            <a href="https://llamago-bo.web.app" className="alt-pill alt-pill-apple">
+              <span className="alt-pill-icon">
+                <AppleIcon />
+              </span>
+              <span className="alt-pill-copy">
+                <small>¿Usas iPhone?</small>
+                <strong>Abrir LlamaGO Web</strong>
+              </span>
+              <ArrowUpRight size={15} className="alt-pill-arrow" aria-hidden />
+            </a>
+            <a href="https://llamago-bo.web.app/restaurante" className="alt-pill alt-pill-store">
+              <span className="alt-pill-icon gold">
+                <Store size={17} aria-hidden />
+              </span>
+              <span className="alt-pill-copy">
+                <small>¿Tienes negocio?</small>
+                <strong>Registrar mi local</strong>
+              </span>
+              <ArrowUpRight size={15} className="alt-pill-arrow" aria-hidden />
+            </a>
           </div>
         </div>
 
@@ -403,6 +430,29 @@ export default function DownloadPage() {
             </p>
           </article>
         </div>
+      </section>
+
+      {/* Tarjeta elegante para negocios */}
+      <section className="landing-wrap business-section">
+        <a href="https://llamago-bo.web.app/restaurante" className="business-card reveal">
+          <div className="business-card-left">
+            <span className="business-card-icon">
+              <Store size={24} aria-hidden />
+            </span>
+            <div>
+              <span className="business-card-kicker">RESTAURANTES Y TIENDAS</span>
+              <h3>¿Tienes un negocio? Vende más con LlamaGO</h3>
+              <p>
+                Registra tu local en minutos desde tu celular o compu, sin descargar otra app,
+                y recibe pedidos con delivery listo.
+              </p>
+            </div>
+          </div>
+          <span className="business-card-cta">
+            Registrar mi negocio
+            <ArrowUpRight size={17} aria-hidden />
+          </span>
+        </a>
       </section>
 
       {/* Bloque Soporte */}

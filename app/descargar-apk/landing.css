@@ -515,15 +515,16 @@
 }
 
 .landing-primary-play {
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 31px;
   flex-shrink: 0;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.14));
 }
 
 .landing-primary-left {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 13px;
 }
 
 .landing-button-arrow {
@@ -575,22 +576,169 @@
   transform: scale(0.965);
 }
 
-.landing-meta-links {
+.landing-alt-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 470px;
+  margin-top: 20px;
+}
+
+.alt-pill {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 14px 20px;
-  margin-top: 22px;
+  gap: 11px;
+  padding: 10px 13px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--hairline-strong);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 0.16s var(--ease-apple), background-color 0.2s var(--ease-apple), border-color 0.2s var(--ease-apple);
+}
+
+.alt-pill:active {
+  transform: scale(0.97);
+}
+
+.alt-pill-store {
+  background: rgba(255, 235, 18, 0.06);
+  border-color: rgba(255, 235, 18, 0.22);
+}
+
+.alt-pill-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.10);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.alt-pill-icon.gold {
+  background: rgba(255, 235, 18, 0.16);
+  color: var(--gold);
+}
+
+.apple-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.alt-pill-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.alt-pill-copy small {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.alt-pill-copy strong {
   font-size: 13px;
+  font-weight: 700;
+  color: #fafaf4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.alt-pill-arrow {
+  margin-left: auto;
+  color: var(--muted);
+  flex-shrink: 0;
+  transition: transform 0.2s var(--ease-apple), color 0.2s var(--ease-apple);
+}
+
+/* ---------- Tarjeta elegante ¿Tienes negocio? ---------- */
+.business-section {
+  margin-bottom: 18px;
+}
+
+.business-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 28px 32px;
+  border-radius: 28px;
+  text-decoration: none;
+  color: var(--text);
+  background:
+    radial-gradient(ellipse 60% 90% at 10% 50%, rgba(255, 235, 18, 0.11), transparent 65%),
+    rgba(22, 23, 19, 0.86);
+  border: 1px solid rgba(255, 235, 18, 0.24);
+  transition: transform 0.26s var(--ease-apple), border-color 0.24s var(--ease-apple), background-color 0.24s var(--ease-apple);
+}
+
+.business-card:active {
+  transform: scale(0.985);
+}
+
+.business-card-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  max-width: 650px;
+}
+
+.business-card-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: rgba(255, 235, 18, 0.15);
+  border: 1px solid rgba(255, 235, 18, 0.30);
+  color: var(--gold);
+  flex-shrink: 0;
+}
+
+.business-card-kicker {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+
+.business-card h3 {
+  margin: 0 0 6px;
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.business-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
   color: var(--muted);
 }
 
-.landing-meta-links a {
-  color: #e4e5db;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-color: rgba(255, 255, 255, 0.25);
+.business-card-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 100px;
+  background: var(--gold);
+  color: #10110d;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.2s var(--ease-spring), background-color 0.2s var(--ease-apple);
 }
 
 /* ---------- Showcase del teléfono ---------- */
@@ -1285,6 +1433,27 @@
     opacity: 0.92;
     transform: translate3d(0, -1px, 0);
   }
+  .alt-pill:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.30);
+    transform: translate3d(0, -2px, 0);
+  }
+  .alt-pill-store:hover {
+    background: rgba(255, 235, 18, 0.12);
+    border-color: rgba(255, 235, 18, 0.42);
+  }
+  .alt-pill:hover .alt-pill-arrow {
+    color: var(--text);
+    transform: translate3d(2px, -2px, 0);
+  }
+  .business-card:hover {
+    transform: translate3d(0, -3px, 0);
+    border-color: rgba(255, 235, 18, 0.46);
+  }
+  .business-card:hover .business-card-cta {
+    background: var(--gold-soft);
+    transform: scale(1.03);
+  }
 }
 
 /* ---------- Responsive móvil ---------- */
@@ -1312,6 +1481,15 @@
     flex-direction: column;
     align-items: flex-start;
     padding: 24px;
+  }
+  .business-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 24px;
+  }
+  .business-card-cta {
+    width: 100%;
+    justify-content: center;
   }
   .support-cta-group {
     width: 100%;
@@ -1357,6 +1535,10 @@
   .landing-hero-actions {
     flex-direction: column;
     align-items: stretch;
+  }
+  .landing-alt-actions {
+    grid-template-columns: 1fr;
+    max-width: none;
   }
   .snow-btn-wrap {
     width: 100%;
