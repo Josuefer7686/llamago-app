@@ -133,12 +133,9 @@ async function sendDeviceSelector(to: string, kind: 'user' | 'driver'): Promise<
 }
 
 const ANDROID_GMAIL_MSG =
-  'En *Android* se usa la app oficial de *Google Play Store*. Como estamos en *acceso anticipado (prueba cerrada)*, Google exige habilitar tu correo *Gmail* antes de dejarte descargarla.\n\n' +
-  '🔒 *Tranquilo, cero riesgo:*\n' +
-  '• SOLO necesitamos tu dirección de *Gmail*.\n' +
-  '• NO te pedimos contraseña, códigos ni datos bancarios.\n' +
-  '• NO lo usamos para nada más que habilitarte la descarga en Play Store.\n\n' +
-  'Escríbenos tu *Gmail* aquí y te agregamos en minutos. 🙌';
+  'En *Android* descarga *LlamaGO* gratis directo desde *Google Play Store*:\n' +
+  '👉 https://play.google.com/store/apps/details?id=bo.llamago.app\n\n' +
+  'Si todavía no te aparece disponible para instalar, escríbenos *"Soporte"* y te ayudamos en minutos. 🙌';
 
 const IPHONE_WEB_MSG =
   'En *iPhone* no necesitas descargar nada de Play Store. 🍎\n\n' +
