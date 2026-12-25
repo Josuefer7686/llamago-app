@@ -57,6 +57,14 @@ const nextConfig: NextConfig = {
         headers: noStore,
       },
       {
+        source: '/descargar-restaurantes/:path*',
+        headers: noStore,
+      },
+      {
+        source: '/descargar-restaurantes',
+        headers: noStore,
+      },
+      {
         source: '/soporte/:path*',
         headers: noStore,
       },

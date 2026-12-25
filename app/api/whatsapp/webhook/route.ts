@@ -144,9 +144,11 @@ const IPHONE_WEB_MSG =
   'Regístrate o inicia sesión y ya puedes pedir taxi, delivery o mandados al instante. _(También puedes darle "Compartir → Agregar a inicio" para tenerla como app.)_';
 
 const RESTAURANT_REGISTER_MSG =
-  'Para registrar tu *restaurante o tienda* NO necesitas descargar ninguna aplicación (funciona igual en Android y iPhone). 🏪\n\n' +
-  'Entra directo aquí y completa los datos de tu local:\n' +
-  '👉 https://llamago-bo.web.app/restaurante';
+  '¡Qué genial que quieras sumar tu *restaurante, tienda o emprendimiento* a *LlamaGO*! 🏪\n\n' +
+  '• *Si tienes Android:* la app *LlamaGO Restaurantes* está en acceso anticipado en Google Play. Pásanos *únicamente tu correo Gmail* aquí (NO pedimos contraseñas ni datos bancarios) o entra a:\n' +
+  '  👉 https://llamago-bo.web.app/descargar-restaurantes\n\n' +
+  '• *Si tienes iPhone o computadora:* entra directo aquí sin descargar nada:\n' +
+  '  👉 https://llamago-bo.web.app/restaurante';
 
 const MENU_RESET_MS = 12 * 60 * 60 * 1000; // Si pasaron >12 h, el primer mensaje vuelve a mostrar el menú (0 tokens)
 const GREETING_RE =
