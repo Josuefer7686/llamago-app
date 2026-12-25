@@ -5,9 +5,9 @@
 
 export type ClientRole = 'ADMIN' | 'MANAGER';
 
-export type ManagerSection = 'overview' | 'whatsapp' | 'social';
+export type ManagerSection = 'overview' | 'whatsapp' | 'ridechats' | 'social';
 
-export const MANAGER_ALLOWED_SECTIONS: readonly ManagerSection[] = ['overview', 'whatsapp', 'social'];
+export const MANAGER_ALLOWED_SECTIONS: readonly ManagerSection[] = ['overview', 'whatsapp', 'ridechats', 'social'];
 
 /** Determina si un perfil puede abrir una sección dada del panel `/admin`. */
 export function canAccessSection(role: ClientRole, sectionId: string): boolean {

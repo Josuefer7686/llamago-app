@@ -88,15 +88,29 @@ function renderValue(key: string, v: any, names: Names): ReactNode {
     );
   }
   if ((key === 'messages' || key === 'lastMessages') && Array.isArray(v)) {
-    return v.length === 0 ? 'Sin mensajes' : (
-      <ol className="space-y-1.5">
-        {v.map((m: any, i: number) => (
-          <li key={i} className="rounded-lg border border-[#1F2937] bg-background px-3 py-2">
-            <span className="text-xs text-[#9CA3AF]">{m.sender === 'DRIVER' ? 'Conductor' : 'Pasajero'} · {fmtDate(toMs(m.createdAtMs), true)}</span>
-            <p className="whitespace-pre-wrap break-words">{m.text}</p>
-          </li>
-        ))}
-      </ol>
+    const ordered = [...v].sort((a: any, b: any) => (toMs(a?.createdAt || a?.createdAtMs) ?? 0) - (toMs(b?.createdAt || b?.createdAtMs) ?? 0));
+    return ordered.length === 0 ? 'Sin mensajes' : (
+      <div className="space-y-2 rounded-xl border border-[#1F2937] bg-[#090D12] p-3">
+        {ordered.map((m: any, i: number) => {
+          const isDriver = m.sender === 'DRIVER';
+          const when = fmtDate(toMs(m.createdAt || m.createdAtMs), true);
+          return (
+            <div key={i} className={`flex flex-col ${isDriver ? 'items-end' : 'items-start'}`}>
+              <span className="mb-0.5 px-1 text-[10px] font-semibold text-[#9CA3AF]">
+                {isDriver ? 'Conductor' : 'Pasajero'}
+              </span>
+              <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
+                isDriver
+                  ? 'rounded-tr-sm border border-[#FFC61A]/35 bg-[#FFC61A]/15 text-[#FEF9C3]'
+                  : 'rounded-tl-sm border border-[#243040] bg-[#161E27] text-[#F9FAFB]'
+              }`}>
+                <p className="whitespace-pre-wrap break-words">{m.text}</p>
+                {when ? <p className={`mt-1 text-right text-[10px] tabular-nums ${isDriver ? 'text-[#FFC61A]/75' : 'text-[#9CA3AF]'}`}>{when}</p> : null}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     );
   }
   if (key === 'passengerLocation' && v && typeof v.lat === 'number') {

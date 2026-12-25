@@ -7,6 +7,7 @@ import {
   Eraser,
   Flame,
   MapPin,
+  MessageSquareText,
   Radio,
   ShieldCheck,
   Store,
@@ -27,6 +28,7 @@ interface AdminMoreMenuProps {
 const TOOL_ITEMS: { id: string; label: string; icon: typeof Radio; accent?: string }[] = [
   { id: 'livemap', label: 'Mapa en vivo', icon: Radio, accent: 'text-[#FFC61A]' },
   { id: 'demand', label: 'Demanda y zonas calientes', icon: Flame, accent: 'text-[#FFC61A]' },
+  { id: 'ridechats', label: 'Chats de viajes', icon: MessageSquareText, accent: 'text-[#FFC61A]' },
   { id: 'messages', label: 'Mensajes y avisos', icon: BellRing },
   { id: 'fares', label: 'Tarifas', icon: Tag },
   { id: 'places', label: 'Lugares del buscador', icon: MapPin },
