@@ -12,6 +12,12 @@
     ],
     "headers": [
       {
+        "source": "/sw.js",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, max-age=0" }
+        ]
+      },
+      {
         "source": "/admin",
         "headers": [
           { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, max-age=0" }
@@ -43,6 +49,30 @@
       },
       {
         "source": "/soporte/**",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, max-age=0" }
+        ]
+      },
+      {
+        "source": "/restaurante",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, max-age=0" }
+        ]
+      },
+      {
+        "source": "/restaurante/**",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, max-age=0" }
+        ]
+      },
+      {
+        "source": "/privacidad",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, max-age=0" }
+        ]
+      },
+      {
+        "source": "/eliminar-cuenta",
         "headers": [
           { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, max-age=0" }
         ]

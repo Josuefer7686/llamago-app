@@ -39,7 +39,7 @@
 | **Mapas** | Leaflet + React-Leaflet | `1.9.4` con OpenStreetMap |
 | **Audio** | Web Audio API nativa | Síntesis procedural en tiempo real (`AudioContext`), sin archivos MP3 pesados |
 | **Hápticos** | Navigator Vibrate API | Patrones rítmicos estilo iOS (`[20, 40, 25, 45, 60]`) |
-| **PWA & Offline** | Service Worker nativo | `public/sw.js` (Versión `llamago-v4.99`), caché Stale-While-Revalidate con bypass a `/api/*` |
+| **PWA & Offline** | Service Worker nativo | `public/sw.js` (Versión `llamago-v5.00`), caché Stale-While-Revalidate con bypass a `/api/*` |
 | **Hosting & Deploy** | Firebase App Hosting + Hosting | Dominio oficial: `https://llamago-bo.web.app` (Backend `llamago` en `us-central1`, conectado a GitHub `origin/main`; migrado 100% desde Vercel + Shorebird Patch #10) |
 | **Bot Telegram** | Telegram Bot API | `@LlamaGoBot` (token SOLO en variables de entorno, ver §6) |
 

@@ -22,18 +22,47 @@ const nextConfig: NextConfig = {
   },
   output: 'standalone',
   async headers() {
+    const noStore = [
+      { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, max-age=0' },
+      { key: 'CDN-Cache-Control', value: 'no-store' },
+      { key: 'Surrogate-Control', value: 'no-store' },
+    ];
     return [
       {
-        source: '/admin/:path*',
+        // Todas las páginas HTML (sin tocar assets estáticos con hash en /_next/static ni multimedia)
+        source: '/((?!_next/static|_next/image|api|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2|ttf|mp3|wav|ogg|json|js|css)).*)',
+        headers: noStore,
+      },
+      {
+        source: '/sw.js',
         headers: [
           { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, max-age=0' },
+          { key: 'CDN-Cache-Control', value: 'no-store' },
         ],
       },
       {
+        source: '/admin/:path*',
+        headers: noStore,
+      },
+      {
         source: '/admin',
-        headers: [
-          { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, max-age=0' },
-        ],
+        headers: noStore,
+      },
+      {
+        source: '/descargar-apk/:path*',
+        headers: noStore,
+      },
+      {
+        source: '/descargar-apk',
+        headers: noStore,
+      },
+      {
+        source: '/soporte/:path*',
+        headers: noStore,
+      },
+      {
+        source: '/soporte',
+        headers: noStore,
       },
     ];
   },
