@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
-import { normalizePhone } from '@/lib/business';
+import { businessType, normalizePhone } from '@/lib/business';
 import { REST_COOKIE, REST_COOKIE_MAX_AGE, checkPassword, countTry, createRestToken, getRestSession, hashPassword, restAuthConfigured, tooManyTries } from '@/lib/restaurantAuth';
 import { clearSessionSlot, setSessionSlot } from '@/lib/sessionCookie';
 
@@ -50,14 +50,35 @@ export async function POST(req: NextRequest) {
     if ((await accRef.get()).exists) return bad('Ese número ya tiene una cuenta. Toca "Ya tengo cuenta" para entrar.');
     const restaurantId = `rest-${randomBytes(5).toString('hex')}`;
     const { salt, hash } = hashPassword(password);
+    const bt = businessType(b.businessType === 'tienda' ? 'tienda' : String(b.businessType || 'restaurante'));
     const now = Date.now();
     const batch = db.batch();
     batch.create(accRef, { phone, ownerName, salt, hash, restaurantId, createdAtMs: now });
     // Borrador: no se ve en la app hasta que lo apruebe el administrador
     batch.set(db.collection('restaurants').doc(restaurantId), {
-      name: '', description: '', category: 'Almuerzos', kind: 'RESTAURANT', businessType: 'restaurante', coverUrl: '', logoUrl: '',
-      address: '', lat: 0, lng: 0, phone, hours: '', open: false, active: false, prepMinutes: 20, minOrder: 0, rating: 0,
-      status: 'DRAFT', ownerId: accountId, ownerName, createdAtMs: now, photoStates: {},
+      name: '',
+      description: '',
+      category: bt.kind === 'STORE' ? bt.label : 'Almuerzos',
+      kind: bt.kind,
+      businessType: bt.id,
+      coverUrl: '',
+      logoUrl: '',
+      address: '',
+      lat: 0,
+      lng: 0,
+      phone,
+      hours: bt.kind === 'STORE' ? '08:00 a 21:00' : '11:00 a 22:00',
+      open: false,
+      active: false,
+      prepMinutes: bt.kind === 'STORE' ? 10 : 20,
+      minOrder: 0,
+      rating: 0,
+      customCategories: [],
+      status: 'DRAFT',
+      ownerId: accountId,
+      ownerName,
+      createdAtMs: now,
+      photoStates: {},
     });
     try { await batch.commit(); } catch { return bad('Ese número ya tiene una cuenta. Toca "Ya tengo cuenta" para entrar.'); }
     return withCookie(req, NextResponse.json({ ok: true }), accountId);

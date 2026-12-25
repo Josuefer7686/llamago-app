@@ -70,6 +70,9 @@ export async function POST(req: NextRequest) {
         description: text(p.description, 160), hours: text(p.hours, 40), address: text(p.address, 120),
         prepMinutes: prep >= 5 && prep <= 90 ? prep : 20, minOrder,
       };
+      if (Array.isArray(p.customCategories)) {
+        data.customCategories = [...new Set(p.customCategories.map((c: unknown) => text(c, 30)).filter(Boolean))].slice(0, 25);
+      }
       if (name) data.name = name;
       if (hasLoc) { data.lat = lat; data.lng = lng; }
       await rRef.set(data, { merge: true });
@@ -163,6 +166,16 @@ export async function POST(req: NextRequest) {
       await db.collection('ad_requests').add({ restaurantId: rid, restaurantName: cur?.name || '', phone: cur?.phone || s.phone, plan, weeks, amount: AD_PLANS[plan].weekly * weeks, status: 'NEW', createdAtMs: Date.now() });
       void notifyAdmin(`📣 Pide publicidad: ${cur?.name} quiere el plan ${AD_PLANS[plan].label} por ${weeks} semana(s) = Bs ${AD_PLANS[plan].weekly * weeks}\nCel: +591 ${cur?.phone || s.phone}`);
       return NextResponse.json({ ok: true });
+    }
+
+    case 'addCategory': {
+      const cat = text(b.category, 30);
+      if (cat.length < 2) return bad('Escribe un nombre de categoría válido.');
+      const cur = await getR();
+      const prev: string[] = Array.isArray(cur?.customCategories) ? cur.customCategories : [];
+      const next = [...new Set([...prev, cat])].slice(0, 25);
+      await rRef.set({ customCategories: next }, { merge: true });
+      return NextResponse.json({ ok: true, customCategories: next });
     }
 
     case 'changePassword': {

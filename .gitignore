@@ -41,6 +41,7 @@ backups/
 .env.local.bak-*
 .cache-scz/
 
-# App nativa Flutter (aislada de Vercel Next.js)
+# App nativa Flutter / Android (aisladas de Vercel Next.js)
 llamago_flutter/
 llamago_admin_flutter/
+llamago_negocios_android/
