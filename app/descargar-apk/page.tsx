@@ -251,11 +251,6 @@ export default function DownloadPage() {
       {/* Hero */}
       <section className="landing-hero landing-wrap">
         <div className="landing-hero-copy">
-          <div className="landing-availability">
-            <span className="landing-dot-live" />
-            Ya en Google Play · Edición Navidad
-          </div>
-
           <h1>
             Tu ciudad.
             <br />

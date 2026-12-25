@@ -106,10 +106,6 @@ export default function SoportePage() {
       </div>
 
       <section className="landing-wrap support-hero">
-        <div className="landing-availability">
-          <span className="landing-dot-live" />
-          Centro de ayuda · LlamaGO
-        </div>
         <h1>
           ¿Necesitas ayuda?
           <br />

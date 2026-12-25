@@ -336,41 +336,6 @@
   animation: apple-rise 0.8s var(--ease-apple) both;
 }
 
-.landing-availability {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 7px 14px;
-  border-radius: 100px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--hairline);
-  color: #e4e5d8;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.landing-dot-live {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--xmas-green);
-  box-shadow: 0 0 10px rgba(34, 181, 115, 0.85);
-  animation: dot-pulse 2.2s ease-in-out infinite;
-}
-
-@keyframes dot-pulse {
-  0%, 100% {
-    opacity: 0.6;
-    transform: scale(0.88);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.16);
-  }
-}
-
 .landing-hero h1,
 .support-hero h1 {
   font-family: var(--nf-display), -apple-system, BlinkMacSystemFont, sans-serif;
@@ -378,7 +343,7 @@
   font-weight: 800;
   line-height: 0.96;
   letter-spacing: -0.045em;
-  margin: 22px 0 20px;
+  margin: 0 0 20px;
   color: #fafaf4;
 }
 
