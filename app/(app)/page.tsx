@@ -26,7 +26,13 @@ export default function App() {
   // van directo a /descargar-apk (iOS y escritorio siguen en la PWA).
   useEffect(() => {
     const ua = (navigator.userAgent || '').toLowerCase();
-    if (ua.includes('android') && !ua.startsWith('dart/')) {
+    const isCapacitorParam = new URLSearchParams(window.location.search).get('app') === 'capacitor';
+    const isNativeApp =
+      isCapacitorParam ||
+      ua.startsWith('dart/') ||
+      ua.includes('llamagoapp') ||
+      ua.includes('capacitor');
+    if (ua.includes('android') && !isNativeApp) {
       window.location.replace('/descargar-apk');
     }
   }, []);

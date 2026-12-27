@@ -72,5 +72,11 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  if (isNativeApp) {
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set('x-llamago-native', '1');
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
+
   return NextResponse.next();
 }
