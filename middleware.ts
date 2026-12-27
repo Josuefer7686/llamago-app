@@ -49,9 +49,16 @@ export function middleware(req: NextRequest) {
   }
 
   // Páginas: los navegadores web Android ven la página de descarga (Google Play).
-  // iOS, la app nativa Capacitor (`LlamaGOApp`) y escritorio entran directo al PWA.
+  // iOS, la app nativa Capacitor (`?app=capacitor` / `LlamaGOApp` / `X-Requested-With: bo.llamago.app`) y escritorio entran directo al PWA.
   const ua = (req.headers.get('user-agent') || '').toLowerCase();
-  const isNativeApp = ua.startsWith('dart/') || ua.includes('llamagoapp') || ua.includes('capacitor');
+  const xRequestedWith = (req.headers.get('x-requested-with') || '').toLowerCase();
+  const isCapacitorQuery = req.nextUrl.searchParams.get('app') === 'capacitor';
+  const isNativeApp =
+    isCapacitorQuery ||
+    xRequestedWith === 'bo.llamago.app' ||
+    ua.startsWith('dart/') ||
+    ua.includes('llamagoapp') ||
+    ua.includes('capacitor');
   const isAndroidBrowser = ua.includes('android') && !isNativeApp;
   const isExcludedPath =
     pathname.startsWith('/admin') ||

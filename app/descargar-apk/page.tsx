@@ -179,6 +179,14 @@ function PlayStoreButton({
 export default function DownloadPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
+  // Si el usuario llegó aquí desde la app nativa Capacitor (ej. al volver desde /soporte), regresarlo directo a la app.
+  useEffect(() => {
+    const ua = (navigator.userAgent || '').toLowerCase();
+    if (ua.includes('llamagoapp') || ua.includes('capacitor')) {
+      window.location.replace('/?app=capacitor');
+    }
+  }, []);
+
   // Scroll-reveal ligero con IntersectionObserver (cero setState en scroll)
   useEffect(() => {
     const els = Array.from(document.querySelectorAll<HTMLElement>('.reveal'));
