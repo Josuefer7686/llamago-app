@@ -48,15 +48,16 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // Páginas: los navegadores Android ven la página de descarga de APK.
-  // iOS y otros sistemas siguen la experiencia web normal.
-  // Excluir rutas de gestión (admin, negocios) para no romper al dueño.
+  // Páginas: los navegadores web Android ven la página de descarga (Google Play).
+  // iOS, la app nativa Capacitor (`LlamaGOApp`) y escritorio entran directo al PWA.
   const ua = (req.headers.get('user-agent') || '').toLowerCase();
-  const isAndroidBrowser = ua.includes('android') && !ua.startsWith('dart/');
+  const isNativeApp = ua.startsWith('dart/') || ua.includes('llamagoapp') || ua.includes('capacitor');
+  const isAndroidBrowser = ua.includes('android') && !isNativeApp;
   const isExcludedPath =
     pathname.startsWith('/admin') ||
     pathname.startsWith('/restaurante') ||
     pathname.startsWith('/descargar-apk') ||
+    pathname.startsWith('/descargar-restaurantes') ||
     pathname.startsWith('/android');
   if (isAndroidBrowser && pathname === '/' && !isExcludedPath) {
     const url = req.nextUrl.clone();

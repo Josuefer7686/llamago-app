@@ -17,6 +17,8 @@ import { useHotspots } from '@/hooks/useHotspots';
 import { usePassengersOnline } from '@/hooks/usePassengersOnline';
 import { placeIconHtml } from '@/lib/placeIcons';
 import { useSurge } from '@/hooks/useSurge';
+import { RainStormOverlay } from '@/components/shared/RainStormOverlay';
+import { FireworksCanvas } from '@/components/shared/FireworksCanvas';
 import type { DestinationOption } from '@/services/mockData';
 
 // Fix Leaflet default icon paths
@@ -367,6 +369,18 @@ export default function MapComponent() {
   } = useAppStore();
 
   const [currentZoom, setCurrentZoom] = useState<number>(15);
+  const [skyBurstKey, setSkyBurstKey] = useState<number>(0);
+  const skyArmedRef = useRef(true);
+
+  const handleZoomChange = (newZoom: number) => {
+    setCurrentZoom(newZoom);
+    if (newZoom <= 12 && skyArmedRef.current) {
+      skyArmedRef.current = false;
+      setSkyBurstKey((k) => k + 1);
+    } else if (newZoom >= 14) {
+      skyArmedRef.current = true;
+    }
+  };
 
   // Initial center on mount (never recalculated)
   // (sin GPS todavía: el centro de la región donde se usó la app la última vez, p. ej. Santa Cruz)
@@ -382,7 +396,8 @@ export default function MapComponent() {
   const serviceType = activeTrip?.serviceType || pendingRequest?.serviceType || urbanServiceType || 'MOTOTAXI';
   const isRescue = serviceType === 'REMOLCADA';
   const surge = useSurge();
-  const xmas = Boolean(surge.christmasMode);
+  // Sin gorros navideños en autos ni motos: siempre el ícono real de cada vehículo
+  const xmas = false;
 
   // Subscribe to real-time online drivers from Hybrid SyncBus & Firestore
   useEffect(() => {
@@ -496,7 +511,7 @@ export default function MapComponent() {
       <MapContainer 
         center={mapCenter} 
         zoom={15} 
-        minZoom={12}
+        minZoom={10}
         maxZoom={19}
         scrollWheelZoom={true} 
         zoomControl={false}
@@ -517,7 +532,7 @@ export default function MapComponent() {
         <PlaceMarkers canGo={role === 'PASSENGER' && ['IDLE', 'LOCATION_READY', 'LOCATION_LOADING', 'CONFIRMING'].includes(passengerState)} />
         <MapInteractionTracker 
           onMapClick={() => setSelectedDriverId(null)} 
-          onZoomChange={(newZoom) => setCurrentZoom(newZoom)}
+          onZoomChange={handleZoomChange}
         />
         
         {/* User / Driver Live Location */}
@@ -669,6 +684,14 @@ export default function MapComponent() {
           </>
         )}
       </MapContainer>
+
+      {/* Lluvia con nubes y relámpagos cuando está lloviendo */}
+      <RainStormOverlay enabled={surge.raining} />
+
+      {/* Fuegos artificiales: SOLO una única ráfaga breve al alejar el zoom hacia el cielo */}
+      {skyBurstKey > 0 && currentZoom <= 12 && (
+        <FireworksCanvas key={skyBurstKey} density="map" oneShot className="z-[415] opacity-90" />
+      )}
     </div>
   );
 }

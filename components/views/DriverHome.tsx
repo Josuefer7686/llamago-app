@@ -21,7 +21,6 @@ import { QrTopupModal } from '@/components/modals/QrTopupModal';
 import { NegotiationChatModal } from '@/components/modals/NegotiationChatModal';
 import { useSurge } from '@/hooks/useSurge';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
-import { FireworksCanvas } from '@/components/shared/FireworksCanvas';
 import { auth } from '@/lib/firebase';
 import { IosModal } from '@/components/shared/IosModal';
 import { useTripMeter, clearTripMeter } from '@/hooks/useTripMeter';
@@ -930,10 +929,9 @@ export const DriverHome = () => {
 
   return (
     <div className="w-full h-full relative flex flex-col justify-between overflow-hidden">
-      {/* Map Background + fuegos artificiales sutiles 2027 */}
+      {/* Map Background */}
       <div className="absolute inset-0 z-0">
         <MapView />
-        <FireworksCanvas density="subtle" className="opacity-65 z-[400]" />
       </div>
 
       {congrats && (

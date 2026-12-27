@@ -125,6 +125,15 @@ input {
   }
 }
 
+@keyframes ll-rain-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+  }
+  100% {
+    transform: translate3d(0, 110vh, 0);
+  }
+}
+
 /* iOS Radial Spinner Animation */
 @keyframes ios-spinner-fade {
   0% {

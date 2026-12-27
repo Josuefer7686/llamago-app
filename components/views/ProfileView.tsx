@@ -86,7 +86,7 @@ function IosToggle({ checked, onToggle, label }: { checked: boolean; onToggle: (
       }`}
     >
       <span
-        className={`absolute top-[3px] h-6 w-6 rounded-full bg-white shadow transition-transform ${
+        className={`absolute left-0 top-[3px] h-6 w-6 rounded-full bg-white shadow transition-transform ${
           checked ? 'translate-x-[23px]' : 'translate-x-[3px]'
         }`}
       />

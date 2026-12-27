@@ -34,7 +34,6 @@ import { TaxiMeter } from '@/components/shared/TaxiMeter';
 import { fmtKm, distanceKm } from '@/lib/delivery';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
 import { MapPicker } from '@/components/passenger/MapPicker';
-import { FireworksCanvas } from '@/components/shared/FireworksCanvas';
 import { WAVES, classAllows, etaMin } from '@/lib/dispatch';
 import { WaveStatus } from '@/components/passenger/WaveStatus';
 import { pushEvent } from '@/services/pushClient';
@@ -703,10 +702,9 @@ export const PassengerHome = () => {
           </div>
         </div>
       )}
-      {/* Background Leaflet Map + fuegos artificiales sutiles 2027 */}
+      {/* Background Leaflet Map */}
       <div className="absolute inset-0 z-0">
         <MapView />
-        <FireworksCanvas density="subtle" className="opacity-65 z-[400]" />
       </div>
 
       {/* Top: marca, notificaciones y buscador de destino */}
@@ -905,160 +903,140 @@ export const PassengerHome = () => {
             </BottomSheet>
           )}
 
-          {/* STATE 4: SEARCHING DRIVER (Radar oscuro 2027 + tips rotativos + subir precio real) */}
+          {/* STATE 4: SEARCHING DRIVER (Compacto y centrado en el medio de la pantalla) */}
           {passengerState === 'SEARCHING_DRIVER' && (
             <motion.div
               key="searching"
-              initial={{ scale: 0.94, opacity: 0, y: 18 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.94, opacity: 0, y: 18 }}
-              className="p-5 rounded-[28px] bg-[#0B0C09]/[0.96] border border-[#F5C542]/35 backdrop-blur-2xl shadow-[0_-16px_48px_rgba(0,0,0,0.85)] text-center space-y-4 max-h-[calc(100dvh-11rem)] overflow-y-auto overscroll-contain no-scrollbar pointer-events-auto"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 px-4 pb-20 pt-16 backdrop-blur-[2px] pointer-events-auto"
             >
-              {/* Radar oscuro con spinner iOS de 12 aspas */}
-              <div className="relative mx-auto flex h-16 w-16 items-center justify-center">
-                <motion.span
-                  animate={{ scale: [0.85, 1.45], opacity: [0.55, 0] }}
-                  transition={{ duration: 1.9, repeat: Infinity, ease: 'easeOut' }}
-                  className="absolute inset-0 rounded-full border border-[#FFEB12]/55"
-                />
-                <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#F5C542]/45 bg-[#141511]">
-                  <div className="relative h-6 w-6" aria-label="Buscando">
-                    {Array.from({ length: 12 }).map((_, i) => (
-                      <span
-                        key={i}
-                        className="absolute left-1/2 top-0 -ml-[1px] h-[6px] w-[2px] origin-[50%_12px] rounded-full bg-[#FFEB12]"
-                        style={{
-                          transform: `rotate(${i * 30}deg)`,
-                          opacity: 0.18 + (i / 12) * 0.82,
-                          animation: `ny-spin-fade 0.9s linear ${-(1 - i / 12) * 0.9}s infinite`,
-                        }}
-                      />
+              <motion.div
+                initial={{ scale: 0.94, opacity: 0, y: 12 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.94, opacity: 0, y: 12 }}
+                className="w-full max-w-[360px] rounded-[26px] border border-[#F5C542]/35 bg-[#0C0D0A]/[0.96] p-4 shadow-[0_24px_60px_rgba(0,0,0,0.85)] backdrop-blur-2xl text-center space-y-3 max-h-[calc(100dvh-10rem)] overflow-y-auto no-scrollbar"
+              >
+                {/* Fila compacta: spinner + precio + título */}
+                <div className="flex items-center gap-3 text-left">
+                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#F5C542]/40 bg-[#141511]">
+                    <div className="relative h-6 w-6" aria-label="Buscando">
+                      {Array.from({ length: 12 }).map((_, i) => (
+                        <span
+                          key={i}
+                          className="absolute left-1/2 top-0 -ml-[1px] h-[6px] w-[2px] origin-[50%_12px] rounded-full bg-[#FFEB12]"
+                          style={{
+                            transform: `rotate(${i * 30}deg)`,
+                            opacity: 0.18 + (i / 12) * 0.82,
+                            animation: `ny-spin-fade 0.9s linear ${-(1 - i / 12) * 0.9}s infinite`,
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-display text-[15.5px] font-black leading-tight text-white">
+                      {urbanServiceType === 'REMOLCADA'
+                        ? 'Buscando auxilio…'
+                        : urbanServiceType === 'MOTOCAR'
+                        ? 'Buscando motocar…'
+                        : urbanServiceType === 'TAXI_AUTO'
+                        ? 'Buscando taxi auto…'
+                        : 'Buscando conductor…'}
+                    </h3>
+                    {activeTrip?.destination?.name && activeTrip.destination.name !== DESTINATION_IN_PERSON.name && (
+                      <p className="mt-0.5 flex items-center gap-1 text-[11.5px] font-semibold text-[#A8A8A0]">
+                        <MapPin className="h-3 w-3 shrink-0 text-[#FFEB12]" />
+                        <span className="truncate">{activeTrip.destination.name}</span>
+                      </p>
+                    )}
+                  </div>
+                  <motion.p
+                    key={boostPriceShown}
+                    initial={{ scale: 0.85 }}
+                    animate={{ scale: 1 }}
+                    className="shrink-0 font-display text-[24px] font-black leading-none tabular-nums text-[#FFEB12]"
+                  >
+                    {activeTrip?.meter && <span className="block text-[9px] font-bold text-[#A8A8A0]">desde</span>}
+                    Bs {boostPriceShown}
+                  </motion.p>
+                </div>
+
+                {/* Estado de oleadas compacto */}
+                <div><WaveStatus createdAtMs={activeTrip?.createdAtMs} /></div>
+
+                {/* Consejo breve en 1 bloque compacto */}
+                <div className="rounded-xl border border-white/10 bg-[#141511] px-3 py-2 text-left">
+                  <AnimatePresence mode="wait">
+                    <motion.p
+                      key={searchTipIdx}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.2 }}
+                      className="text-[11px] leading-snug text-[#D2D2C8]"
+                    >
+                      <span className="font-extrabold text-[#FFEB12]">Tip: </span>
+                      {SEARCH_TIPS[searchTipIdx]}
+                    </motion.p>
+                  </AnimatePresence>
+                </div>
+
+                {/* Contraofertas reales de conductores */}
+                {Object.values(rideOffers).map((offer) => (
+                  <div key={offer.driverId} className="rounded-2xl border border-[#FFEB12]/45 bg-[#1B1910] p-3 text-center">
+                    <p className="text-xs font-extrabold text-white">
+                      {offer.name} ofrece llevarte por <span className="text-[#FFEB12]">{fmtBs(offer.total)}</span>
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <button disabled={offerBusy} onClick={() => respondOffer(offer, false)} className="flex-1 rounded-xl border border-white/12 bg-white/5 py-2 text-xs font-bold text-white/85">Rechazar</button>
+                      <button disabled={offerBusy} onClick={() => respondOffer(offer, true)} className="flex-1 rounded-xl bg-[#FFEB12] py-2 text-xs font-extrabold text-[#090A08]">Aceptar</button>
+                    </div>
+                  </div>
+                ))}
+                {offerError && <p role="alert" className="text-xs text-rose-300">{offerError}</p>}
+
+                {/* Subir precio rápido */}
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    {[1, 2, 5].map((inc) => (
+                      <motion.button
+                        key={inc}
+                        type="button"
+                        onClick={() => void handleBoostPrice(inc)}
+                        disabled={boostAnimating || boostPriceShown >= MAX_RIDE_OFFER}
+                        whileTap={{ scale: 0.94 }}
+                        className="flex h-10 items-center justify-center gap-1 rounded-xl border border-[#F5C542]/45 bg-[#FFEB12]/14 text-[12.5px] font-black text-[#FFEB12] tabular-nums disabled:opacity-45 touch-manipulation"
+                      >
+                        <TrendingUp className="w-3.5 h-3.5" aria-hidden />
+                        <span>+Bs {inc}</span>
+                      </motion.button>
                     ))}
                   </div>
+                  {boostExtra > 0 && (
+                    <p className="text-[11px] font-semibold text-[#FFEB12]">
+                      +{boostExtra} Bs añadidos · visible para los conductores
+                    </p>
+                  )}
                 </div>
-              </div>
 
-              {activeTrip?.meter ? (
-                <div>
-                  <p className="font-display text-3xl font-black tabular-nums text-[#FFEB12]">
-                    <span className="mr-1 text-base text-[#A8A8A0]">desde</span>Bs {boostPriceShown}
-                  </p>
-                  <p className="mt-1 flex items-center justify-center gap-1.5 text-xs font-semibold text-[#A8A8A0]">
-                    <Gauge className="h-3.5 w-3.5 text-[#FFEB12]" aria-hidden /> Taxímetro · {meterRule(activeTrip.meter)}
-                  </p>
-                </div>
-              ) : (
-                <motion.p
-                  key={boostPriceShown}
-                  initial={{ scale: 0.86, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: 'spring', stiffness: 360, damping: 22 }}
-                  className="font-display text-[32px] font-black leading-none tabular-nums text-[#FFEB12]"
+                <button
+                  onClick={() => {
+                    haptics.selection();
+                    if (offerTimerRef.current) clearTimeout(offerTimerRef.current);
+                    const tripId = activeTrip?.id;
+                    setActiveTrip(null);
+                    setPassengerState('IDLE');
+                    if (tripId) {
+                      apiService.cancelRideRequest(tripId);
+                    }
+                  }}
+                  className="w-full h-10 rounded-xl border border-white/12 bg-white/[0.05] text-xs font-bold text-[#C8C8BE] hover:text-white transition active:scale-95"
                 >
-                  Bs {boostPriceShown}
-                </motion.p>
-              )}
-
-              <div>
-                <h3 className="font-display text-[18px] font-black text-white">
-                  {urbanServiceType === 'REMOLCADA'
-                    ? 'Buscando auxilio cercano…'
-                    : urbanServiceType === 'MOTOCAR'
-                    ? 'Buscando motocar cercano…'
-                    : urbanServiceType === 'TAXI_AUTO'
-                    ? 'Buscando taxi auto cercano…'
-                    : 'Buscando conductor cercano…'}
-                </h3>
-                <div className="mt-2.5"><WaveStatus createdAtMs={activeTrip?.createdAtMs} /></div>
-                {activeTrip?.destination?.name && activeTrip.destination.name !== DESTINATION_IN_PERSON.name && (
-                  <p className="text-xs font-semibold text-white mt-2 flex items-center justify-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#FFEB12] shrink-0" />
-                    <span className="truncate">{activeTrip.destination.name}</span>
-                  </p>
-                )}
-              </div>
-
-              {/* Consejos / Datos curiosos rotativos */}
-              <div className="rounded-2xl border border-white/10 bg-[#141511] px-3.5 py-2.5 text-left">
-                <p className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.1em] text-[#FFEB12]">
-                  <Sparkles className="h-3 w-3" /> Consejo LlamaGO
-                </p>
-                <AnimatePresence mode="wait">
-                  <motion.p
-                    key={searchTipIdx}
-                    initial={{ opacity: 0, y: 5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -5 }}
-                    transition={{ duration: 0.22 }}
-                    className="mt-1 text-[11.5px] leading-snug text-[#D8D8CE]"
-                  >
-                    {SEARCH_TIPS[searchTipIdx]}
-                  </motion.p>
-                </AnimatePresence>
-              </div>
-
-              {/* Contraofertas reales de conductores desde Firestore */}
-              {Object.values(rideOffers).map((offer) => (
-                <div key={offer.driverId} className="rounded-2xl border border-[#FFEB12]/45 bg-[#1B1910] p-3.5 text-center shadow-lg">
-                  <p className="text-sm font-extrabold text-white">
-                    {offer.name} te ofrece llevarte por <span className="text-[#FFEB12]">{fmtBs(offer.total)}</span>
-                  </p>
-                  <div className="mt-3 flex gap-2">
-                    <button disabled={offerBusy} onClick={() => respondOffer(offer, false)} className="flex-1 rounded-xl border border-white/12 bg-white/5 py-2.5 text-xs font-bold text-white/85">Rechazar</button>
-                    <button disabled={offerBusy} onClick={() => respondOffer(offer, true)} className="flex-1 rounded-xl bg-[#FFEB12] py-2.5 text-xs font-extrabold text-[#090A08]">Aceptar {fmtBs(offer.total)}</button>
-                  </div>
-                </div>
-              ))}
-              {offerError && <p role="alert" className="text-xs text-rose-300">{offerError}</p>}
-
-              {/* Subir precio real en Firestore (+Bs 1, +Bs 2, +Bs 5) */}
-              <div className="space-y-2">
-                <p className="text-[11px] font-medium text-[#B8B8AE]">
-                  Sube un poco el precio para que te acepten más rápido:
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  {[1, 2, 5].map((inc) => (
-                    <motion.button
-                      key={inc}
-                      type="button"
-                      onClick={() => void handleBoostPrice(inc)}
-                      disabled={boostAnimating || boostPriceShown >= MAX_RIDE_OFFER}
-                      whileTap={{ scale: 0.94 }}
-                      className="flex min-h-11 items-center justify-center gap-1 rounded-2xl border border-[#F5C542]/45 bg-[#FFEB12]/14 text-[13px] font-black text-[#FFEB12] tabular-nums disabled:opacity-45 touch-manipulation"
-                    >
-                      <TrendingUp className="w-3.5 h-3.5" aria-hidden />
-                      <span>+Bs {inc}</span>
-                    </motion.button>
-                  ))}
-                </div>
-
-                {boostExtra > 0 && (
-                  <motion.p
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#FFEB12]"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" aria-hidden />
-                    <span>Ya ofreces +{boostExtra} Bs · los conductores lo ven al instante</span>
-                  </motion.p>
-                )}
-              </div>
-
-              <button
-                onClick={() => {
-                  haptics.selection();
-                  if (offerTimerRef.current) clearTimeout(offerTimerRef.current);
-                  const tripId = activeTrip?.id;
-                  setActiveTrip(null);
-                  setPassengerState('IDLE');
-                  if (tripId) {
-                    apiService.cancelRideRequest(tripId);
-                  }
-                }}
-                className="w-full min-h-11 rounded-2xl border border-white/12 bg-white/[0.05] text-xs font-bold text-[#C8C8BE] hover:text-white transition active:scale-95"
-              >
-                Cancelar solicitud
-              </button>
+                  Cancelar solicitud
+                </button>
+              </motion.div>
             </motion.div>
           )}
 

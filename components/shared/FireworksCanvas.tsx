@@ -30,9 +30,11 @@ const FESTIVE_PALETTES = [
  */
 export function FireworksCanvas({
   density = 'map',
+  oneShot = false,
   className = '',
 }: {
   density?: 'map' | 'card' | 'subtle';
+  oneShot?: boolean;
   className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -113,9 +115,9 @@ export function FireworksCanvas({
       return () => ro.disconnect();
     }
 
-    spawnBurst(width * 0.26, height * 0.28);
-    if (density !== 'subtle') {
-      spawnBurst(width * 0.75, height * 0.36);
+    spawnBurst(width * 0.28, height * 0.26);
+    if (density !== 'subtle' || oneShot) {
+      spawnBurst(width * 0.72, height * 0.34);
     }
 
     let rafId = 0;
@@ -123,15 +125,17 @@ export function FireworksCanvas({
     const spawnInterval = density === 'subtle' ? 2400 : density === 'map' ? 1350 : 1500;
 
     const tick = (now: number) => {
-      rafId = requestAnimationFrame(tick);
-      if (document.hidden) return;
+      if (document.hidden) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
 
       ctx.globalCompositeOperation = 'destination-out';
       ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
       ctx.fillRect(0, 0, width, height);
       ctx.globalCompositeOperation = 'lighter';
 
-      if (now - lastSpawn > spawnInterval) {
+      if (!oneShot && now - lastSpawn > spawnInterval) {
         lastSpawn = now;
         spawnBurst();
       }
@@ -166,6 +170,13 @@ export function FireworksCanvas({
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fill();
       }
+
+      if (oneShot && particles.length === 0) {
+        ctx.clearRect(0, 0, width, height);
+        return;
+      }
+
+      rafId = requestAnimationFrame(tick);
     };
 
     rafId = requestAnimationFrame(tick);
@@ -173,7 +184,7 @@ export function FireworksCanvas({
       cancelAnimationFrame(rafId);
       ro.disconnect();
     };
-  }, [density]);
+  }, [density, oneShot]);
 
   return (
     <canvas
