@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { 
   Send, CheckCheck, MessageSquare, ChevronRight, ArrowLeft, Bike, Sparkles, 
-  Wallet, CheckCircle2, ShieldCheck, Clock, AlertTriangle, MessageCircle, ExternalLink, Flag, Lock, Trash2, X
+  Wallet, CheckCircle2, ShieldCheck, Clock, AlertTriangle, MessageCircle, ExternalLink, Flag, Lock, Phone, Trash2, X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { haptics } from '@/utils/haptics';
@@ -12,12 +12,23 @@ import { audio } from '@/utils/audio';
 import { apiService } from '@/services/apiService';
 import { useDriverCard } from '@/components/driver/DriverIdentityCard';
 
-/** Foto de la otra persona del chat; si no hay, sus iniciales (nunca una foto de stock). */
+/** Foto de la otra persona del chat encajada limpia; si no hay, sus iniciales en dorado. */
 function ChatAvatar({ src, name, className }: { src?: string; name: string; className: string }) {
   const [broken, setBroken] = useState(false);
-  const initials = name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?';
-  if (src && !broken) return <img src={src} alt={name} onError={() => setBroken(true)} className={`${className} object-cover`} />;
-  return <div aria-label={name} className={`${className} grid place-items-center bg-gold-primary/15 font-black text-gold-primary`}>{initials}</div>;
+  const initials = name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || 'LG';
+  if (src && !broken) {
+    return (
+      <div className={`${className} overflow-hidden bg-[#141511]`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={name} onError={() => setBroken(true)} className="h-full w-full object-cover" />
+      </div>
+    );
+  }
+  return (
+    <div aria-label={name} className={`${className} grid place-items-center bg-gradient-to-br from-[#2B2410] to-[#141511] font-black text-[#FFEB12]`}>
+      {initials}
+    </div>
+  );
 }
 
 const REPORT_REASONS = ['Apodo ofensivo', 'Malas palabras', 'Acoso o amenazas', 'Otro motivo'];
@@ -343,19 +354,15 @@ export const MessagesView = () => {
             <ArrowLeft className="w-5 h-5" />
           </button>
 
-          <div className="relative">
-            <ChatAvatar src={driverAvatar} name={roomName} className="w-11 h-11 rounded-full border-2 border-gold-primary/60 shadow-md" />
-            {isChatOpen && <div className="w-3.5 h-3.5 rounded-full bg-gold-primary border-2 border-background absolute bottom-0 right-0 animate-pulse" />}
+          <div className="relative shrink-0">
+            <ChatAvatar src={driverAvatar} name={roomName} className="w-11 h-11 rounded-full border border-[#F5C542]/55 shadow-md" />
           </div>
           
           <div className="flex-1 min-w-0">
-            <h3 className="text-sm font-bold text-white truncate">{roomName}</h3>
-            <p className={`text-[11px] font-semibold flex items-center gap-1 ${isChatOpen ? 'text-gold-primary' : 'text-text-secondary'}`}>
+            <h3 className="text-sm font-extrabold text-white truncate">{roomName}</h3>
+            <p className={`text-[11px] font-semibold flex items-center gap-1 ${isChatOpen ? 'text-[#FFEB12]' : 'text-text-secondary'}`}>
               {isChatOpen ? (
-                <>
-                  <span className="w-1.5 h-1.5 rounded-full bg-gold-primary animate-ping" />
-                  <span>Viaje en curso • Riberalta</span>
-                </>
+                <span>Viaje en curso • Chat en vivo</span>
               ) : (
                 <>
                   <Lock className="w-3 h-3" />
@@ -365,15 +372,31 @@ export const MessagesView = () => {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => { haptics.selection(); setReportState('idle'); setReportError(''); setReportOpen(true); }}
-            aria-label="Reportar este chat"
-            className="min-h-11 px-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition"
-          >
-            <Flag className="w-4 h-4" />
-            <span>Reportar</span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isChatOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptics.impact();
+                  window.dispatchEvent(new CustomEvent('llamago:start_call', { detail: { peerName: roomName } }));
+                }}
+                aria-label="Llamar dentro de la app"
+                title="Llamada de voz (máx. 10 min)"
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFEB12]/16 border border-[#F5C542]/45 text-[#FFEB12] active:scale-90 transition"
+              >
+                <Phone className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => { haptics.selection(); setReportState('idle'); setReportError(''); setReportOpen(true); }}
+              aria-label="Reportar este chat"
+              className="min-h-10 px-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold flex items-center gap-1 active:scale-95 transition"
+            >
+              <Flag className="w-4 h-4" />
+              <span className="hidden sm:inline">Reportar</span>
+            </button>
+          </div>
         </div>
 
         {/* Messages Scroll Area */}

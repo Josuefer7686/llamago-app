@@ -107,6 +107,24 @@ input {
   animation: gold-shimmer 2.5s infinite;
 }
 
+@keyframes ny-sheen {
+  0%, 72% {
+    transform: translate3d(-120%, 0, 0);
+  }
+  100% {
+    transform: translate3d(130%, 0, 0);
+  }
+}
+
+@keyframes ny-spin-fade {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.16;
+  }
+}
+
 /* iOS Radial Spinner Animation */
 @keyframes ios-spinner-fade {
   0% {

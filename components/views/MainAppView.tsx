@@ -24,6 +24,8 @@ import { NavigationScreen } from '@/components/nav/NavigationScreen';
 import { RewardsHost } from '@/components/rewards/RewardsHost';
 import { NoticeHost } from '@/components/notices/NoticeHost';
 import { RewardsCenter } from '@/components/rewards/RewardsCenter';
+import { RideCallHost } from '@/components/call/RideCallHost';
+import { PermissionsDisclosureModal } from '@/components/modals/PermissionsDisclosureModal';
 import { claimPendingRef } from '@/services/rewardsClient';
 import { sendPresence } from '@/services/presenceClient';
 
@@ -95,8 +97,8 @@ function MainAppInner() {
           const currentDriver = assignedDriverRef.current;
           setActiveToast({
             id: latestMsg.id,
-            senderName: role === 'PASSENGER' ? (currentDriver?.name || currentTrip?.driver?.name || 'Mototaxista LlamaGO') : (currentTrip?.passengerName || 'Pasajero LlamaGO'),
-            senderAvatar: currentDriver?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+            senderName: role === 'PASSENGER' ? (currentDriver?.name || currentTrip?.driver?.name || 'Conductor LlamaGO') : (currentTrip?.passengerName || 'Pasajero LlamaGO'),
+            senderAvatar: role === 'PASSENGER' ? (currentDriver?.avatar || undefined) : undefined,
             text: latestMsg.text,
             time: latestMsg.time || 'Ahora',
           });
@@ -159,6 +161,8 @@ function MainAppInner() {
       </div>
       <BottomNavigation />
       <NavigationScreen />
+      <RideCallHost />
+      <PermissionsDisclosureModal />
       {role === 'DRIVER' && <RewardsHost />}
       {role === 'PASSENGER' && <NoticeHost />}
     </div>

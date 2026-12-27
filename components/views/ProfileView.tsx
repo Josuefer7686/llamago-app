@@ -1,13 +1,39 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { compressToLimit } from '@/lib/imageUtils';
 import { useAppStore } from '@/store/useAppStore';
 import { IosModal } from '@/components/shared/IosModal';
-import { 
-  User, Bike, CreditCard, Bell, Shield, Settings, HelpCircle, LogOut, ChevronRight, Star, 
-  Check, Smartphone, Lock, AlertTriangle, ExternalLink, QrCode, DollarSign, MessageCircle 
+import {
+  Bell,
+  Bike,
+  Briefcase,
+  Camera,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CreditCard,
+  DollarSign,
+  HelpCircle,
+  Home,
+  Image as ImageIcon,
+  Lock,
+  LogOut,
+  MapPin,
+  MessageCircle,
+  PencilLine,
+  Plus,
+  QrCode,
+  Settings,
+  Shield,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Star,
+  Trash2,
 } from 'lucide-react';
-import { motion } from 'motion/react';
 import { haptics } from '@/utils/haptics';
 import { audio } from '@/utils/audio';
 import { notifications } from '@/utils/notifications';
@@ -19,8 +45,71 @@ import { VehicleIcon } from '@/components/ui/VehicleIcon';
 import { apiService } from '@/services/apiService';
 import { useRegion } from '@/hooks/useRegion';
 
+interface SavedPlace {
+  id: string;
+  label: string;
+  address: string;
+  kind: 'home' | 'work' | 'other';
+}
+
+const PLACES_KEY = 'llamago_saved_places_v1';
+const SUPPORT_WA = '59173996252';
+
+const FAQS = [
+  {
+    q: '¿Cómo se calculan las tarifas?',
+    a: 'En Riberalta la tarifa se calcula por distancia real de calle: Mototaxi desde Bs 8, Auto desde Bs 15 y Motocar desde Bs 25. Siempre ves el precio antes de pedir.',
+  },
+  {
+    q: '¿Cómo funciona el pago en Delivery?',
+    a: 'Todos los pedidos de comida y tiendas son 100 % prepago por QR. El repartidor entrega directo en tu puerta sin cobrarte nada adicional.',
+  },
+  {
+    q: '¿Qué pasa si olvidé un objeto en un viaje?',
+    a: 'Escríbenos a nuestro WhatsApp oficial indicando la hora aproximada del viaje y te ayudamos a contactar al conductor.',
+  },
+];
+
+function IosToggle({ checked, onToggle, label }: { checked: boolean; onToggle: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => {
+        haptics.selection();
+        onToggle();
+      }}
+      className={`relative h-[30px] w-[50px] shrink-0 rounded-full transition-colors ${
+        checked ? 'bg-[#F5C542]' : 'bg-[#2A2B26] border border-white/10'
+      }`}
+    >
+      <span
+        className={`absolute top-[3px] h-6 w-6 rounded-full bg-white shadow transition-transform ${
+          checked ? 'translate-x-[23px]' : 'translate-x-[3px]'
+        }`}
+      />
+    </button>
+  );
+}
+
 export const ProfileView = () => {
-  const { user, role, setCurrentView, logout, preferences, setPaymentMethod, toggleNotification, toggleSetting, setShowPwaModal } = useAppStore();
+  const {
+    user,
+    role,
+    setCurrentView,
+    setActiveTab,
+    setDestination,
+    setPassengerState,
+    updateUserProfile,
+    logout,
+    preferences,
+    setPaymentMethod,
+    toggleNotification,
+    toggleSetting,
+    setShowPwaModal,
+  } = useAppStore();
   const regionNow = useRegion();
   const autoClass = useAppStore((st) => st.autoClass);
   const setAutoClass = useAppStore((st) => st.setAutoClass);
@@ -31,14 +120,58 @@ export const ProfileView = () => {
 
   const isPassenger = role === 'PASSENGER';
 
-  const handleLogout = async () => {
-    haptics.impact();
-    await apiService.logout();
-    logout();
-    setCurrentView('LOGIN');
-  };
+  // Modales funcionales
+  const [activeModal, setActiveModal] = useState<
+    'EDIT_PROFILE' | 'PLACES' | 'PAYMENTS' | 'NOTIFICATIONS' | 'SECURITY' | 'SETTINGS' | 'SUPPORT' | 'DRIVER_REGISTRATION' | null
+  >(null);
 
-  // Sync Dark/Light theme with document body
+  // Personalización real del perfil (Firestore users/{uid})
+  const [editName, setEditName] = useState(user?.name || '');
+  const [editPhone, setEditPhone] = useState(user?.phone || '');
+  const [editAvatar, setEditAvatar] = useState<string>(user?.avatar || '');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileMsg, setProfileMsg] = useState('');
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  // Lugares guardados reales (localStorage + Firestore users/{uid}.savedPlaces)
+  const [places, setPlaces] = useState<SavedPlace[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(PLACES_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [newPlaceLabel, setNewPlaceLabel] = useState('');
+  const [newPlaceAddress, setNewPlaceAddress] = useState('');
+  const [newPlaceKind, setNewPlaceKind] = useState<'home' | 'work' | 'other'>('home');
+
+  const [faqOpen, setFaqOpen] = useState<number | null>(0);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  // Cargar lugares guardados desde Firestore si existen
+  useEffect(() => {
+    if (!user?.id) return;
+    let alive = true;
+    void getDoc(doc(db, 'users', user.id))
+      .then((snap) => {
+        if (!alive || !snap.exists()) return;
+        const data = snap.data();
+        if (Array.isArray(data?.savedPlaces) && data.savedPlaces.length > 0) {
+          setPlaces(data.savedPlaces);
+          try {
+            localStorage.setItem(PLACES_KEY, JSON.stringify(data.savedPlaces));
+          } catch {}
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [user?.id]);
+
+  // Sync Dark/Light theme
   useEffect(() => {
     if (!preferences.settings.darkMode) {
       document.body.classList.add('theme-light');
@@ -49,117 +182,231 @@ export const ProfileView = () => {
     }
   }, [preferences.settings.darkMode]);
 
-  // Modal Visibility States
-  const [activeModal, setActiveModal] = useState<
-    'PAYMENTS' | 'NOTIFICATIONS' | 'SECURITY' | 'SETTINGS' | 'SUPPORT' | 'DRIVER_REGISTRATION' | null
-  >(null);
+  const handleLogout = async () => {
+    haptics.impact();
+    await apiService.logout();
+    logout();
+    setCurrentView('LOGIN');
+  };
 
-  const [cardInput, setCardInput] = useState('');
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const openEditProfile = () => {
+    haptics.selection();
+    setEditName(user?.name || '');
+    setEditPhone(user?.phone || '');
+    setEditAvatar(user?.avatar || '');
+    setProfileMsg('');
+    setActiveModal('EDIT_PROFILE');
+  };
+
+  const handlePickAvatar = async (file?: File) => {
+    if (!file) return;
+    try {
+      const compressed = await compressToLimit(file, 480, 95_000);
+      setEditAvatar(compressed);
+      haptics.selection();
+    } catch {
+      setProfileMsg('No se pudo procesar esa foto. Prueba otra imagen.');
+    }
+  };
+
+  const handleSaveProfile = async () => {
+    const cleanName = editName.trim();
+    if (cleanName.length < 2) {
+      setProfileMsg('Escribe un nombre válido.');
+      return;
+    }
+    setSavingProfile(true);
+    setProfileMsg('');
+    try {
+      const cleanPhone = editPhone.trim() || user?.phone || '';
+      if (user?.id) {
+        await updateDoc(doc(db, 'users', user.id), {
+          name: cleanName,
+          phone: cleanPhone,
+          avatar: editAvatar || '',
+        });
+      }
+      updateUserProfile({ name: cleanName, phone: cleanPhone, avatar: editAvatar || '' });
+      haptics.success();
+      setActiveModal(null);
+    } catch {
+      haptics.error();
+      setProfileMsg('No se pudo guardar en el servidor. Intenta nuevamente.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const persistPlaces = async (next: SavedPlace[]) => {
+    setPlaces(next);
+    try {
+      localStorage.setItem(PLACES_KEY, JSON.stringify(next));
+    } catch {}
+    if (user?.id) {
+      await updateDoc(doc(db, 'users', user.id), { savedPlaces: next }).catch(() => {});
+    }
+  };
+
+  const handleAddPlace = async () => {
+    const label = newPlaceLabel.trim();
+    const address = newPlaceAddress.trim();
+    if (!label || !address) return;
+    haptics.success();
+    const next: SavedPlace[] = [
+      ...places,
+      { id: `pl-${Date.now()}`, label, address, kind: newPlaceKind },
+    ];
+    setNewPlaceLabel('');
+    setNewPlaceAddress('');
+    await persistPlaces(next);
+  };
+
+  const handleGoToSavedPlace = (p: SavedPlace) => {
+    haptics.impact();
+    setDestination({
+      lat: regionNow.center.lat,
+      lng: regionNow.center.lng,
+      name: `${p.label} (${p.address})`,
+      address: p.address,
+      isCustom: true,
+    });
+    setPassengerState('CONFIRMING');
+    setActiveModal(null);
+    setActiveTab('HOME');
+  };
+
+  const initials =
+    (user?.name || 'LG')
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? '')
+      .join('') || 'LG';
 
   return (
-    <div className="w-full h-full bg-background p-4 sm:p-6 text-white overflow-y-auto no-scrollbar">
-      <div className="pt-safe max-w-sm mx-auto space-y-5">
-        
-        {/* User Profile Card */}
-        <div className="p-5 rounded-3xl bg-surface border border-border-custom shadow-xl relative overflow-hidden flex items-center gap-4">
-          <div className="relative">
-            <div className="w-16 h-16 rounded-2xl bg-surface-2 border-2 border-gold-primary/40 flex items-center justify-center text-gold-primary font-black text-2xl shadow-lg">
-              {user?.name ? user.name[0] : 'U'}
-            </div>
-            <div className="w-4 h-4 rounded-full bg-gold-primary border-2 border-background absolute bottom-0 right-0" />
-          </div>
+    <div className="w-full h-full bg-[#070807] px-4 py-5 text-white overflow-x-hidden overflow-y-auto no-scrollbar">
+      <div className="pt-safe max-w-[430px] mx-auto space-y-4 pb-12">
+        {/* Header 2027 */}
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-[26px] font-black tracking-[-0.03em] text-white">
+            Mi cuenta
+          </h2>
+          <span className="inline-flex items-center gap-1 rounded-full border border-[#F5C542]/45 bg-[#F5C542]/12 px-2.5 py-1 text-[11px] font-extrabold text-[#FFEB12]">
+            <Sparkles className="h-3 w-3" /> 2027
+          </span>
+        </div>
 
-          <div className="flex-1">
+        {/* Tarjeta de perfil tocable para editar foto y datos reales */}
+        <button
+          type="button"
+          onClick={openEditProfile}
+          className="w-full rounded-[24px] border border-white/12 bg-[#131411] p-4 flex items-center gap-3.5 text-left active:scale-[0.985] transition"
+        >
+          {user?.avatar ? (
+            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border border-[#F5C542]/55 bg-[#141511]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />
+            </div>
+          ) : (
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#F5C542]/45 bg-gradient-to-br from-[#2B2410] to-[#141511] text-lg font-black text-[#FFEB12]">
+              {initials}
+            </div>
+          )}
+
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-white">{user?.name || 'Usuario LlamaGO'}</h3>
-              <span className="px-2 py-0.5 rounded-full bg-gold-primary/20 text-[9px] font-black text-gold-primary uppercase border border-gold-primary/30">
+              <h3 className="truncate text-[16.5px] font-extrabold text-white">
+                {user?.name || 'Usuario LlamaGO'}
+              </h3>
+              <span className="shrink-0 rounded-full bg-[#FFEB12]/16 px-2 py-0.5 text-[9.5px] font-black uppercase text-[#FFEB12]">
                 {isPassenger ? 'Pasajero' : 'Conductor'}
               </span>
             </div>
-            <p className="text-xs text-text-secondary mt-0.5">{user?.phone || '+591 70000000'}</p>
-            <div className="flex items-center gap-2 mt-1">
-              <span className="flex items-center gap-1 text-gold-primary text-xs font-bold">
-                <Star className="w-3.5 h-3.5 fill-gold-primary" />
-                <span>{user?.rating ? Number(user.rating).toFixed(1) : 'Nuevo ✨'}</span>
+            <p className="text-[12px] text-[#A8A8A0] mt-0.5 truncate">
+              {user?.phone || regionNow.name}
+            </p>
+            <div className="flex items-center gap-2 mt-1 text-[11.5px]">
+              <span className="inline-flex items-center gap-1 font-bold text-[#FFEB12]">
+                <Star className="w-3.5 h-3.5 fill-[#FFEB12]" />
+                {user?.rating ? Number(user.rating).toFixed(1) : 'Nuevo'}
               </span>
-              <span className="text-[10px] text-text-secondary">• {user?.trips || 0} viajes</span>
+              <span className="text-[#8E8E86]">· {user?.trips || 0} viajes</span>
             </div>
           </div>
-        </div>
 
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-[#FFEB12]">
+            <PencilLine className="h-4 w-4" />
+          </span>
+        </button>
 
-        {/* DRIVER VEHICLE MANAGEMENT CARD (SOLO PARA CONDUCTORES) */}
+        {/* Gestión de vehículo (solo conductores) */}
         {!isPassenger && (
-          <div className="p-4 rounded-2xl bg-surface border border-gold-primary/40 flex items-center justify-between shadow-lg">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-[#0C0C0C] border border-gold-primary/40 flex items-center justify-center p-2 text-gold-primary shrink-0 shadow-md">
+          <div className="rounded-[22px] border border-[#F5C542]/35 bg-[#131411] p-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-[#0C0C0C] border border-[#F5C542]/35 flex items-center justify-center text-[#FFEB12] shrink-0">
                 <VehicleIcon type={user?.vehicleType || 'MOTOTAXI'} className="w-6 h-6 stroke-[2.2]" />
               </div>
-              <div>
-                <p className="text-xs font-bold text-white">
-                  {user?.vehicleType === 'MOTOCAR' 
-                    ? 'Motocar de Carga' 
-                    : user?.vehicleType === 'TAXI_AUTO' 
-                    ? 'Taxi en Automóvil' 
-                    : 'Mototaxi Normal'}
+              <div className="min-w-0">
+                <p className="text-[13.5px] font-extrabold text-white truncate">
+                  {user?.vehicleType === 'MOTOCAR'
+                    ? 'Motocar de Carga'
+                    : user?.vehicleType === 'TAXI_AUTO'
+                    ? 'Taxi en Automóvil'
+                    : 'Mototaxi'}
                 </p>
-                <p className="text-[10px] text-text-secondary">
-                  {user?.motorcycle || 'Estándar'} • Placa: {user?.plate || 'Sin placa'}
+                <p className="text-[11px] text-[#A8A8A0] truncate">
+                  {user?.motorcycle || 'Estándar'} · {user?.plate || 'Sin placa'}
                 </p>
               </div>
             </div>
-
             <button
               onClick={() => {
                 haptics.impact();
                 setShowVehicleModal(true);
               }}
-              className="px-3 py-1.5 rounded-xl bg-gold-primary text-background font-black text-xs hover:bg-gold-light transition shadow-md shadow-gold-primary/20 active:scale-95 whitespace-nowrap"
+              className="shrink-0 rounded-full bg-[#FFEB12] px-3.5 py-2 text-[11.5px] font-black text-[#090A08] active:scale-95 transition"
             >
-              Configurar
+              Cambiar
             </button>
           </div>
         )}
 
-        {/* DRIVER REGISTRATION / SECURITY INFO BANNER (SOLO PARA PASAJEROS) */}
+        {/* Banner postulación conductor (solo pasajeros) */}
         {isPassenger && (
-          <div className="p-4 rounded-2xl bg-surface-2 border border-gold-primary/30 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gold-primary/10 border border-gold-primary/30 flex items-center justify-center text-gold-primary">
+          <div className="rounded-[22px] border border-[#F5C542]/28 bg-[#131411] p-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFEB12]/14 text-[#FFEB12]">
                 <Bike className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-white">¿Quieres ser Conductor en Riberalta?</p>
-                <p className="text-[10px] text-text-secondary">Inscripción y verificación de mototaxi</p>
+              </span>
+              <div className="min-w-0">
+                <p className="text-[13px] font-extrabold text-white">¿Quieres ser Conductor?</p>
+                <p className="text-[11px] text-[#A8A8A0]">Genera ingresos en {regionNow.name}</p>
               </div>
             </div>
-
             <button
               onClick={() => {
                 haptics.impact();
                 setActiveModal('DRIVER_REGISTRATION');
               }}
-              className="px-3 py-2 rounded-xl bg-gold-primary text-background font-black text-xs hover:bg-gold-light transition shadow-md shadow-gold-primary/20 active:scale-95 whitespace-nowrap"
+              className="shrink-0 rounded-full bg-[#FFEB12] px-3.5 py-2 text-[11.5px] font-black text-[#090A08] active:scale-95 transition"
             >
               Requisitos
             </button>
           </div>
         )}
 
-        {/* PUSH NOTIFICATIONS PERMISSION BANNER */}
-        {notifPermission !== 'granted' && (
-          <div className="p-4 rounded-2xl bg-gold-primary/10 border border-gold-primary/40 flex items-center justify-between backdrop-blur-md">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gold-primary/20 border border-gold-primary/30 flex items-center justify-center text-gold-primary">
-                <Bell className="w-5 h-5 animate-pulse" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-white">Activar Notificaciones Push</p>
-                <p className="text-[10px] text-gold-light">Alertas con sonido y vibración iOS</p>
+        {/* Push notifications banner o toggle promos */}
+        {notifPermission !== 'granted' ? (
+          <div className="rounded-[22px] border border-[#F5C542]/35 bg-[#FFEB12]/10 p-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFEB12]/20 text-[#FFEB12]">
+                <Bell className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[13px] font-extrabold text-white">Activar avisos en vivo</p>
+                <p className="text-[11px] text-[#E6DFC5]">Alertas al instante de viajes y pedidos</p>
               </div>
             </div>
-
             <button
               onClick={async () => {
                 haptics.impact();
@@ -170,548 +417,627 @@ export const ProfileView = () => {
                   haptics.success();
                 }
               }}
-              className="px-3 py-2 rounded-xl bg-gold-primary text-background font-black text-xs hover:bg-gold-light transition shadow-md shadow-gold-primary/20 active:scale-95 whitespace-nowrap"
+              className="shrink-0 rounded-full bg-[#FFEB12] px-3.5 py-2 text-[11.5px] font-black text-[#090A08] active:scale-95 transition"
             >
               Activar
             </button>
           </div>
-        )}
-
-        {notifPermission === 'granted' && (
-          <div className="p-4 rounded-2xl bg-surface border border-border-custom flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-white">Ofertas de restaurantes</p>
-              <p className="text-[11px] text-text-secondary">Avisos a la hora de comer, máximo 3 por semana.</p>
+        ) : (
+          <div className="rounded-2xl border border-white/10 bg-[#131411] px-4 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <Bell className="h-5 w-5 shrink-0 text-[#FFEB12]" />
+              <div className="min-w-0">
+                <p className="text-[13px] font-bold text-white">Ofertas de restaurantes</p>
+                <p className="text-[11px] text-[#A8A8A0]">Máximo 3 avisos por semana</p>
+              </div>
             </div>
-            <button
-              type="button" role="switch" aria-checked={promosOn} aria-label="Ofertas de restaurantes"
-              onClick={() => { const v = !promosOn; setPromosOn(v); void setPromoPref(v); haptics.selection(); }}
-              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${promosOn ? 'bg-gold-primary' : 'bg-white/20'}`}
-            >
-              <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition-all ${promosOn ? 'left-[22px]' : 'left-0.5'}`} />
-            </button>
+            <IosToggle
+              checked={promosOn}
+              onToggle={() => {
+                const v = !promosOn;
+                setPromosOn(v);
+                void setPromoPref(v);
+              }}
+              label="Ofertas de restaurantes"
+            />
           </div>
         )}
 
-        {/* DYNAMIC PWA APP INSTALLATION STATUS CARD */}
-        <div className="p-4 rounded-3xl bg-surface border border-gold-primary/40 shadow-xl space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gold-primary/10 border border-gold-primary/30 flex items-center justify-center shrink-0 overflow-hidden p-1 shadow-md">
-                <img src="/logo.png" alt="LlamaGO Logo" className="w-full h-full object-contain rounded-xl" />
-              </div>
-              <div>
-                <h4 className="text-xs font-bold text-white">Estado de la Aplicación</h4>
-                <p className="text-[10px] text-text-secondary">
-                  {isStandalone ? 'Ejecutándose como App Nativa' : 'Ejecutándose en Navegador Web'}
+        {/* Categoría del auto (Santa Cruz conductores) */}
+        {role === 'DRIVER' && user?.vehicleType === 'TAXI_AUTO' && regionNow.id === 'SANTA_CRUZ' && (
+          <div className="rounded-[20px] border border-white/10 bg-[#131411] p-4">
+            <p className="text-xs font-extrabold text-white">Categoría de mi auto</p>
+            <p className="mt-0.5 text-[11px] leading-snug text-[#A8A8A0]">
+              Confort: auto nuevo con aire acondicionado. Premium: el mejor auto. Se aplica al conectarte.
+            </p>
+            <div role="radiogroup" aria-label="Categoría de mi auto" className="mt-2.5 grid grid-cols-3 gap-2">
+              {([['STANDARD', 'Normal'], ['COMFORT', 'Confort'], ['PREMIUM', 'Premium']] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={autoClass === id}
+                  onClick={() => {
+                    haptics.selection();
+                    setAutoClass(id);
+                  }}
+                  className={`min-h-11 rounded-xl border text-xs font-bold transition active:scale-95 ${
+                    autoClass === id
+                      ? 'border-[#FFEB12] bg-[#FFEB12]/16 text-[#FFEB12]'
+                      : 'border-white/10 text-[#A8A8A0]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Menú agrupado estilo iOS — cada fila abre su modal real */}
+        <div className="divide-y divide-white/10 overflow-hidden rounded-[22px] border border-white/10 bg-[#131411]">
+          {isPassenger && (
+            <button
+              type="button"
+              onClick={() => {
+                haptics.selection();
+                setActiveModal('PLACES');
+              }}
+              className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-white/5"
+            >
+              <MapPin className="h-5 w-5 shrink-0 text-[#FFEB12]" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[13.5px] font-bold text-white">Mis lugares</p>
+                <p className="text-[11px] text-[#A8A8A0]">
+                  {places.length > 0 ? `${places.length} guardados · Toca para ir` : 'Casa · Trabajo · Favoritos'}
                 </p>
               </div>
-            </div>
-
-            <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase flex items-center gap-1 ${
-              isStandalone
-                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                : 'bg-gold-primary/20 text-gold-primary border border-gold-primary/40'
-            }`}>
-              {isStandalone ? (
-                <>
-                  <Check className="w-3 h-3 stroke-[3]" />
-                  <span>Instalado</span>
-                </>
-              ) : (
-                <span>Navegador Web</span>
-              )}
-            </span>
-          </div>
-
-          {!isStandalone && (
-            <div className="pt-2 border-t border-border-custom flex items-center justify-between gap-2">
-              <button
-                onClick={() => {
-                  haptics.heavy();
-                  setShowPwaModal(true);
-                }}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-gold-primary text-background font-black text-xs hover:bg-gold-light transition shadow-md shadow-gold-primary/20 active:scale-95 flex items-center justify-center gap-1.5"
-              >
-                <Smartphone className="w-4 h-4" />
-                <span>Instalar LlamaGO App</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  haptics.selection();
-                  localStorage.removeItem('llamago_hide_install_prompt');
-                  setShowPwaModal(true);
-                }}
-                className="py-2.5 px-3 rounded-xl bg-surface-2 text-text-secondary hover:text-white font-bold text-[11px] transition active:scale-95 whitespace-nowrap"
-                title="Restablecer avisos de instalación"
-              >
-                Restablecer Avisos
-              </button>
-            </div>
+              <ChevronRight className="h-4 w-4 text-white/35" />
+            </button>
           )}
-        </div>
 
-        {/* Functional Menu Items */}
-        <div className="p-2 rounded-3xl bg-surface border border-border-custom space-y-1">
-
-          {/* CATEGORÍA DEL AUTO (Santa Cruz): decide si le llegan viajes Confort / Premium */}
-          {role === 'DRIVER' && user?.vehicleType === 'TAXI_AUTO' && regionNow.id === 'SANTA_CRUZ' && (
-            <div className="rounded-2xl border border-white/10 bg-surface-2 p-3.5">
-              <p className="text-xs font-bold text-white">Categoría de mi auto</p>
-              <p className="mt-0.5 text-[11px] leading-snug text-text-secondary">Confort: auto nuevo con aire acondicionado. Premium: el mejor auto. Elige la verdadera: el pasajero paga más por esa categoría. Se aplica la próxima vez que te conectes.</p>
-              <div role="radiogroup" aria-label="Categoría de mi auto" className="mt-2.5 grid grid-cols-3 gap-2">
-                {([['STANDARD', 'Normal'], ['COMFORT', 'Confort'], ['PREMIUM', 'Premium']] as const).map(([id, label]) => (
-                  <button key={id} type="button" role="radio" aria-checked={autoClass === id} onClick={() => { haptics.selection(); setAutoClass(id); }}
-                    className={`min-h-11 rounded-xl border text-xs font-bold transition active:scale-95 ${autoClass === id ? 'border-gold-primary bg-gold-primary/15 text-gold-light' : 'border-white/10 text-text-secondary'}`}>{label}</button>
-                ))}
+          {isPassenger && (
+            <button
+              type="button"
+              onClick={() => {
+                haptics.selection();
+                setActiveModal('PAYMENTS');
+              }}
+              className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-white/5"
+            >
+              <CreditCard className="h-5 w-5 shrink-0 text-[#FFEB12]" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[13.5px] font-bold text-white">Pagos</p>
+                <p className="text-[11px] text-[#A8A8A0]">Efectivo en viajes · QR en Delivery</p>
               </div>
-            </div>
+              <ChevronRight className="h-4 w-4 text-white/35" />
+            </button>
           )}
 
-          {/* CAMBIAR TIPO DE VEHÍCULO (EXCLUSIVO CONDUCTOR) */}
-          {user?.role === 'DRIVER' && (
-            <button 
+          {!isPassenger && (
+            <button
+              type="button"
               onClick={() => {
                 haptics.selection();
                 setShowVehicleModal(true);
               }}
-              className="w-full p-3.5 rounded-2xl bg-gold-primary/10 hover:bg-gold-primary/15 border border-gold-primary/30 flex items-center justify-between text-xs group transition"
+              className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-white/5"
             >
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-gold-primary/20 border border-gold-primary/40 flex items-center justify-center text-gold-primary shrink-0">
-                  <VehicleIcon type={user?.vehicleType || 'MOTOTAXI'} className="w-4 h-4 stroke-[2.2]" />
-                </div>
-                <div className="text-left">
-                  <span className="font-bold text-white block">Mis vehículos</span>
-                  <span className="text-[10px] text-gold-primary font-semibold">
-                    {user?.vehicleType === 'MOTOCAR' ? 'Motocar de Carga' : user?.vehicleType === 'TAXI_AUTO' ? 'Taxi en Automóvil' : 'Mototaxi Normal'} • {user?.motorcycle || 'Estándar'}
-                  </span>
-                </div>
+              <Bike className="h-5 w-5 shrink-0 text-[#FFEB12]" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[13.5px] font-bold text-white">Mis vehículos</p>
+                <p className="text-[11px] text-[#A8A8A0]">Gestionar o cambiar de vehículo</p>
               </div>
-              <ChevronRight className="w-4 h-4 text-gold-primary group-hover:translate-x-0.5 transition" />
+              <ChevronRight className="h-4 w-4 text-white/35" />
             </button>
           )}
 
-          <button 
+          <button
+            type="button"
             onClick={() => {
               haptics.selection();
               setActiveModal('NOTIFICATIONS');
             }}
-            className="w-full p-3.5 rounded-2xl hover:bg-surface-2 flex items-center justify-between text-xs group transition"
+            className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-white/5"
           >
-            <div className="flex items-center gap-3">
-              <Bell className="w-4 h-4 text-gold-primary" />
-              <span className="font-semibold text-white">Notificaciones</span>
+            <Bell className="h-5 w-5 shrink-0 text-[#FFEB12]" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[13.5px] font-bold text-white">Notificaciones</p>
+              <p className="text-[11px] text-[#A8A8A0]">Sonidos, avisos de llegada y alertas</p>
             </div>
-            <ChevronRight className="w-4 h-4 text-text-secondary group-hover:text-gold-primary transition" />
+            <ChevronRight className="h-4 w-4 text-white/35" />
           </button>
 
-          <button 
+          <button
+            type="button"
             onClick={() => {
               haptics.selection();
               setActiveModal('SECURITY');
             }}
-            className="w-full p-3.5 rounded-2xl hover:bg-surface-2 flex items-center justify-between text-xs group transition"
+            className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-white/5"
           >
-            <div className="flex items-center gap-3">
-              <Shield className="w-4 h-4 text-gold-primary" />
-              <span className="font-semibold text-white">Seguridad y Privacidad</span>
+            <Shield className="h-5 w-5 shrink-0 text-[#FFEB12]" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[13.5px] font-bold text-white">Seguridad y Privacidad</p>
+              <p className="text-[11px] text-[#A8A8A0]">GPS en vivo, privacidad y cuenta</p>
             </div>
-            <ChevronRight className="w-4 h-4 text-text-secondary group-hover:text-gold-primary transition" />
+            <ChevronRight className="h-4 w-4 text-white/35" />
           </button>
 
-          <button 
+          <button
+            type="button"
             onClick={() => {
               haptics.selection();
               setActiveModal('SETTINGS');
             }}
-            className="w-full p-3.5 rounded-2xl hover:bg-surface-2 flex items-center justify-between text-xs group transition"
+            className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-white/5"
           >
-            <div className="flex items-center gap-3">
-              <Settings className="w-4 h-4 text-gold-primary" />
-              <span className="font-semibold text-white">Configuración</span>
+            <Settings className="h-5 w-5 shrink-0 text-[#FFEB12]" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[13.5px] font-bold text-white">Configuración</p>
+              <p className="text-[11px] text-[#A8A8A0]">Tema, unidades y vibración táctil</p>
             </div>
-            <ChevronRight className="w-4 h-4 text-text-secondary group-hover:text-gold-primary transition" />
+            <ChevronRight className="h-4 w-4 text-white/35" />
           </button>
 
-          <button 
+          <button
+            type="button"
             onClick={() => {
               haptics.selection();
               setActiveModal('SUPPORT');
             }}
-            className="w-full p-3.5 rounded-2xl hover:bg-surface-2 flex items-center justify-between text-xs group transition"
+            className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-white/5"
           >
-            <div className="flex items-center gap-3">
-              <HelpCircle className="w-4 h-4 text-gold-primary" />
-              <span className="font-semibold text-white">Ayuda y Soporte</span>
+            <HelpCircle className="h-5 w-5 shrink-0 text-[#FFEB12]" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[13.5px] font-bold text-white">Ayuda y Soporte 24/7</p>
+              <p className="text-[11px] text-[#A8A8A0]">WhatsApp +591 73996252</p>
             </div>
-            <ChevronRight className="w-4 h-4 text-text-secondary group-hover:text-gold-primary transition" />
+            <ChevronRight className="h-4 w-4 text-white/35" />
           </button>
         </div>
 
-        {/* Logout */}
+        {/* Estado de instalación PWA */}
+        {!isStandalone && (
+          <button
+            type="button"
+            onClick={() => {
+              haptics.heavy();
+              setShowPwaModal(true);
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#F5C542]/35 bg-[#131411] py-3 text-xs font-extrabold text-[#FFEB12] active:scale-[0.98] transition"
+          >
+            <Smartphone className="h-4 w-4" />
+            <span>Instalar LlamaGO en pantalla de inicio</span>
+          </button>
+        )}
+
+        {/* Cerrar sesión */}
         <button
+          type="button"
           onClick={handleLogout}
-          className="w-full py-3.5 bg-surface border border-red-500/30 text-red-400 hover:bg-red-500/10 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 transition"
+          className="w-full py-3.5 bg-[#EF4444]/15 border border-[#EF4444]/35 text-[#FCA5A5] hover:bg-[#EF4444]/20 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 transition active:scale-[0.98]"
         >
           <LogOut className="w-4 h-4" />
           <span>Cerrar sesión</span>
         </button>
 
-        <div className="flex flex-col items-center justify-center gap-1.5 text-[10px] text-text-secondary pb-4">
-          <img src="/logo.png" alt="LlamaGO Logo" className="w-5 h-5 rounded-md object-contain opacity-80" />
-          <span>LlamaGO PWA v{APP_VERSION} • Riberalta, Bolivia</span>
-        </div>
+        <p className="text-center text-[11px] text-[#6B6B65] pb-4">
+          LlamaGO App v{APP_VERSION} · Edición 2027 · Bolivia
+        </p>
       </div>
 
-      {/* MODAL 1: MÉTODOS DE PAGO */}
+      {/* MODAL: EDITAR / PERSONALIZAR PERFIL (Firestore real) */}
       <IosModal
-        isOpen={activeModal === 'PAYMENTS'}
+        isOpen={activeModal === 'EDIT_PROFILE'}
         onClose={() => setActiveModal(null)}
-        title="Métodos de Pago"
+        title="Personalizar perfil"
       >
-        <div className="space-y-3">
-          <p className="text-xs text-text-secondary">Selecciona tu método de pago principal para los viajes en Riberalta.</p>
-          
-          {/* CASH (Default) */}
-          <button
-            onClick={() => {
-              haptics.selection();
-              setPaymentMethod('CASH');
-            }}
-            className={`w-full p-4 rounded-2xl border text-left flex items-center justify-between transition ${
-              preferences.paymentMethod === 'CASH'
-                ? 'bg-gold-primary/10 border-gold-primary text-gold-primary'
-                : 'bg-surface-2 border-border-custom text-white'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gold-primary/20 flex items-center justify-center text-gold-primary">
-                <DollarSign className="w-5 h-5" />
+        <div className="space-y-4 text-white">
+          <div className="flex flex-col items-center">
+            {editAvatar ? (
+              <div className="h-20 w-20 overflow-hidden rounded-full border-2 border-[#F5C542] bg-[#141511]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={editAvatar} alt={editName} className="h-full w-full object-cover" />
               </div>
-              <div>
-                <p className="text-xs font-bold">Efectivo en Bolivianos (BOB)</p>
-                <p className="text-[10px] text-text-secondary">Paga directamente al mototaxista al finalizar</p>
+            ) : (
+              <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#F5C542]/50 bg-gradient-to-br from-[#2B2410] to-[#141511] text-2xl font-black text-[#FFEB12]">
+                {(editName || user?.name || 'LG')
+                  .trim()
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((w) => w[0]?.toUpperCase() ?? '')
+                  .join('') || 'LG'}
               </div>
-            </div>
-            {preferences.paymentMethod === 'CASH' && <Check className="w-5 h-5 text-gold-primary" />}
-          </button>
+            )}
 
-          {/* QR COBRO BOLIVIA */}
-          <button
-            onClick={() => {
-              haptics.selection();
-              setPaymentMethod('QR');
-            }}
-            className={`w-full p-4 rounded-2xl border text-left flex items-center justify-between transition ${
-              preferences.paymentMethod === 'QR'
-                ? 'bg-gold-primary/10 border-gold-primary text-gold-primary'
-                : 'bg-surface-2 border-border-custom text-white'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-surface flex items-center justify-center text-gold-primary border border-border-custom">
-                <QrCode className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs font-bold">Pago por QR (Bancos de Bolivia)</p>
-                <p className="text-[10px] text-text-secondary">Escanea el QR del conductor desde tu banca móvil</p>
-              </div>
-            </div>
-            {preferences.paymentMethod === 'QR' && <Check className="w-5 h-5 text-gold-primary" />}
-          </button>
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                void handlePickAvatar(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
 
-          {/* CARD */}
-          <button
-            onClick={() => {
-              haptics.selection();
-              setPaymentMethod('CARD');
-            }}
-            className={`w-full p-4 rounded-2xl border text-left flex items-center justify-between transition ${
-              preferences.paymentMethod === 'CARD'
-                ? 'bg-gold-primary/10 border-gold-primary text-gold-primary'
-                : 'bg-surface-2 border-border-custom text-white'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-surface flex items-center justify-center text-gold-primary border border-border-custom">
-                <CreditCard className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs font-bold">Tarjeta de Débito / Crédito</p>
-                <p className="text-[10px] text-text-secondary">Visa / Mastercard habilitadas para pagos por internet</p>
-              </div>
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C542]/45 bg-[#FFEB12]/14 px-3.5 py-1.5 text-xs font-extrabold text-[#FFEB12]"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                Subir foto
+              </button>
+              {editAvatar && (
+                <button
+                  type="button"
+                  onClick={() => setEditAvatar('')}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/14 bg-white/[0.06] px-3.5 py-1.5 text-xs font-bold text-white/85"
+                >
+                  <ImageIcon className="h-3.5 w-3.5" />
+                  Solo iniciales
+                </button>
+              )}
             </div>
-            {preferences.paymentMethod === 'CARD' && <Check className="w-5 h-5 text-gold-primary" />}
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <label className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#A8A8A0]">
+                Nombre visible
+              </label>
+              <input
+                type="text"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="mt-1 h-11 w-full rounded-2xl border border-white/12 bg-[#181915] px-3.5 text-sm text-white focus:border-[#FFEB12]/60 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#A8A8A0]">
+                Teléfono
+              </label>
+              <input
+                type="tel"
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value)}
+                className="mt-1 h-11 w-full rounded-2xl border border-white/12 bg-[#181915] px-3.5 text-sm text-white focus:border-[#FFEB12]/60 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {profileMsg && <p className="text-xs text-rose-300">{profileMsg}</p>}
+
+          <button
+            type="button"
+            disabled={savingProfile}
+            onClick={() => void handleSaveProfile()}
+            className="w-full min-h-12 rounded-2xl bg-[#FFEB12] text-[#090A08] font-black text-sm active:scale-[0.98] transition disabled:opacity-50"
+          >
+            {savingProfile ? 'Guardando…' : 'Guardar cambios'}
           </button>
         </div>
       </IosModal>
 
-      {/* MODAL 2: NOTIFICACIONES */}
+      {/* MODAL: MIS LUGARES GUARDADOS (Real + abre Taxi directo) */}
       <IosModal
-        isOpen={activeModal === 'NOTIFICATIONS'}
+        isOpen={activeModal === 'PLACES'}
         onClose={() => setActiveModal(null)}
-        title="Configuración de Notificaciones"
+        title="Mis lugares guardados"
       >
-        <div className="space-y-4 text-xs">
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-surface-2 border border-border-custom">
-            <div>
-              <p className="font-bold text-white">Estado de Viaje & Llegada</p>
-              <p className="text-[10px] text-text-secondary">Avisos de mototaxis cerca y llegada al origen</p>
+        <div className="space-y-3 text-white">
+          {places.length === 0 ? (
+            <p className="rounded-2xl border border-white/10 bg-[#181915] p-4 text-center text-xs text-[#A8A8A0]">
+              Guarda tu Casa, Trabajo o lugares frecuentes para pedir taxi en 1 toque.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {places.map((p) => {
+                const Icon = p.kind === 'home' ? Home : p.kind === 'work' ? Briefcase : MapPin;
+                return (
+                  <div
+                    key={p.id}
+                    className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#181915] p-3"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleGoToSavedPlace(p)}
+                      className="flex flex-1 items-center gap-3 text-left min-w-0"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFEB12]/14 text-[#FFEB12]">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-extrabold text-white">{p.label}</p>
+                        <p className="truncate text-[11px] text-[#A8A8A0]">{p.address}</p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Eliminar ${p.label}`}
+                      onClick={() => void persistPlaces(places.filter((x) => x.id !== p.id))}
+                      className="p-2 text-[#8E8E86] hover:text-rose-400"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
-            <button
-              onClick={() => {
-                haptics.selection();
-                toggleNotification('rideUpdates');
-              }}
-              className={`w-12 h-6 rounded-full transition-colors p-1 ${preferences.notifications.rideUpdates ? 'bg-gold-primary' : 'bg-surface'}`}
-            >
-              <div className={`w-4 h-4 rounded-full bg-background transition-transform ${preferences.notifications.rideUpdates ? 'translate-x-6' : 'translate-x-0'}`} />
-            </button>
-          </div>
+          )}
 
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-surface-2 border border-border-custom">
-            <div>
-              <p className="font-bold text-white">Promociones & Cupones</p>
-              <p className="text-[10px] text-text-secondary">Descuentos especiales de viajes en Riberalta</p>
+          <div className="space-y-2 rounded-2xl border border-white/10 bg-[#141511] p-3.5">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#FFEB12]">
+              Agregar lugar
+            </p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {([['home', 'Casa'], ['work', 'Trabajo'], ['other', 'Otro']] as const).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => {
+                    setNewPlaceKind(k);
+                    if (!newPlaceLabel) setNewPlaceLabel(lbl);
+                  }}
+                  className={`rounded-xl border py-1.5 text-[11px] font-bold ${
+                    newPlaceKind === k
+                      ? 'border-[#FFEB12] bg-[#FFEB12]/16 text-[#FFEB12]'
+                      : 'border-white/10 text-[#A8A8A0]'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
             </div>
+            <input
+              type="text"
+              value={newPlaceLabel}
+              onChange={(e) => setNewPlaceLabel(e.target.value)}
+              placeholder="Nombre (ej. Casa, Trabajo)"
+              className="h-10 w-full rounded-xl border border-white/12 bg-[#181915] px-3 text-xs text-white placeholder:text-[#8E8E86] focus:border-[#FFEB12]/60 focus:outline-none"
+            />
+            <input
+              type="text"
+              value={newPlaceAddress}
+              onChange={(e) => setNewPlaceAddress(e.target.value)}
+              placeholder="Dirección o referencia (ej. Av. Beni esq. 6)"
+              className="h-10 w-full rounded-xl border border-white/12 bg-[#181915] px-3 text-xs text-white placeholder:text-[#8E8E86] focus:border-[#FFEB12]/60 focus:outline-none"
+            />
             <button
-              onClick={() => {
-                haptics.selection();
-                toggleNotification('promotions');
-              }}
-              className={`w-12 h-6 rounded-full transition-colors p-1 ${preferences.notifications.promotions ? 'bg-gold-primary' : 'bg-surface'}`}
+              type="button"
+              disabled={!newPlaceLabel.trim() || !newPlaceAddress.trim()}
+              onClick={() => void handleAddPlace()}
+              className="w-full min-h-10 rounded-xl bg-[#FFEB12] text-[#090A08] font-black text-xs flex items-center justify-center gap-1.5 disabled:opacity-40"
             >
-              <div className={`w-4 h-4 rounded-full bg-background transition-transform ${preferences.notifications.promotions ? 'translate-x-6' : 'translate-x-0'}`} />
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-surface-2 border border-border-custom">
-            <div>
-              <p className="font-bold text-white">Alertas de Seguridad</p>
-              <p className="text-[10px] text-text-secondary">Notificaciones de cuenta y seguridad en viajes</p>
-            </div>
-            <button
-              onClick={() => {
-                haptics.selection();
-                toggleNotification('securityAlerts');
-              }}
-              className={`w-12 h-6 rounded-full transition-colors p-1 ${preferences.notifications.securityAlerts ? 'bg-gold-primary' : 'bg-surface'}`}
-            >
-              <div className={`w-4 h-4 rounded-full bg-background transition-transform ${preferences.notifications.securityAlerts ? 'translate-x-6' : 'translate-x-0'}`} />
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-surface-2 border border-border-custom">
-            <div>
-              <p className="font-bold text-white">Sonidos de la App</p>
-              <p className="text-[10px] text-text-secondary">Alertas sonoras al encontrar mototaxi</p>
-            </div>
-            <button
-              onClick={() => {
-                haptics.selection();
-                toggleNotification('sounds');
-              }}
-              className={`w-12 h-6 rounded-full transition-colors p-1 ${preferences.notifications.sounds ? 'bg-gold-primary' : 'bg-surface'}`}
-            >
-              <div className={`w-4 h-4 rounded-full bg-background transition-transform ${preferences.notifications.sounds ? 'translate-x-6' : 'translate-x-0'}`} />
+              <Plus className="h-4 w-4" />
+              Guardar lugar
             </button>
           </div>
         </div>
       </IosModal>
 
-      {/* MODAL 3: SEGURIDAD Y PRIVACIDAD */}
-      <IosModal
-        isOpen={activeModal === 'SECURITY'}
-        onClose={() => setActiveModal(null)}
-        title="Seguridad y Privacidad"
-      >
-        <div className="space-y-4 text-xs">
-          <div className="p-4 rounded-2xl bg-surface-2 border border-border-custom space-y-2">
-            <div className="flex items-center gap-2 text-gold-primary font-bold">
-              <Shield className="w-4 h-4" />
-              <span>Privacidad de Ubicación</span>
+      {/* MODAL: MÉTODOS DE PAGO */}
+      <IosModal isOpen={activeModal === 'PAYMENTS'} onClose={() => setActiveModal(null)} title="Métodos de pago">
+        <div className="space-y-3 text-white">
+          <p className="text-xs text-[#A8A8A0]">
+            En LlamaGO pagas de forma sencilla y sin tarjetas obligatorias:
+          </p>
+          {[
+            { id: 'CASH' as const, icon: DollarSign, title: 'Efectivo en Bolivianos (Bs)', sub: 'Pagas al conductor al llegar a tu destino' },
+            { id: 'QR' as const, icon: QrCode, title: 'Pago por QR Bolivia', sub: 'Delivery 100 % prepago por QR · Yasta y bancos' },
+          ].map((m) => {
+            const Icon = m.icon;
+            const active = preferences.paymentMethod === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  haptics.selection();
+                  setPaymentMethod(m.id);
+                }}
+                className={`w-full p-4 rounded-2xl border text-left flex items-center justify-between transition ${
+                  active ? 'bg-[#FFEB12]/12 border-[#FFEB12] text-white' : 'bg-[#181915] border-white/10 text-white'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFEB12]/16 text-[#FFEB12]">
+                    <Icon className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-extrabold">{m.title}</p>
+                    <p className="text-[11px] text-[#A8A8A0]">{m.sub}</p>
+                  </div>
+                </div>
+                {active && <Check className="w-5 h-5 text-[#FFEB12]" />}
+              </button>
+            );
+          })}
+        </div>
+      </IosModal>
+
+      {/* MODAL: NOTIFICACIONES */}
+      <IosModal isOpen={activeModal === 'NOTIFICATIONS'} onClose={() => setActiveModal(null)} title="Notificaciones">
+        <div className="space-y-3 text-xs">
+          {[
+            { key: 'rideUpdates' as const, title: 'Estado de viaje y llegada', sub: 'Avisos cuando el conductor acepta o llega' },
+            { key: 'promotions' as const, title: 'Promociones y novedades', sub: 'Descuentos de restaurantes y viajes' },
+            { key: 'securityAlerts' as const, title: 'Alertas de seguridad', sub: 'Avisos importantes de tu cuenta' },
+            { key: 'sounds' as const, title: 'Sonidos de la app', sub: 'Alertas sonoras al recibir mensajes' },
+          ].map((item) => (
+            <div key={item.key} className="flex items-center justify-between p-3.5 rounded-2xl bg-[#181915] border border-white/10">
+              <div>
+                <p className="font-bold text-white">{item.title}</p>
+                <p className="text-[11px] text-[#A8A8A0]">{item.sub}</p>
+              </div>
+              <IosToggle
+                checked={preferences.notifications[item.key]}
+                onToggle={() => toggleNotification(item.key)}
+                label={item.title}
+              />
             </div>
-            <p className="text-[11px] text-text-secondary">Tu ubicación GPS sólo es visible para el mototaxista asignado durante el tiempo que dure el viaje.</p>
+          ))}
+        </div>
+      </IosModal>
+
+      {/* MODAL: SEGURIDAD Y PRIVACIDAD */}
+      <IosModal isOpen={activeModal === 'SECURITY'} onClose={() => setActiveModal(null)} title="Seguridad y Privacidad">
+        <div className="space-y-3 text-xs">
+          <div className="p-4 rounded-2xl bg-[#181915] border border-white/10 space-y-1.5">
+            <div className="flex items-center gap-2 text-[#FFEB12] font-extrabold">
+              <ShieldCheck className="w-4 h-4" />
+              <span>Privacidad de ubicación</span>
+            </div>
+            <p className="text-[11.5px] text-[#A8A8A0]">
+              Tu ubicación GPS solo se comparte mientras tienes un viaje o turno activo.
+            </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-surface-2 border border-border-custom space-y-2">
-            <div className="flex items-center gap-2 text-gold-primary font-bold">
+          <div className="p-4 rounded-2xl bg-[#181915] border border-white/10 space-y-1.5">
+            <div className="flex items-center gap-2 text-[#FFEB12] font-extrabold">
               <Lock className="w-4 h-4" />
-              <span>Seguridad de la Cuenta</span>
+              <span>Conductores verificados</span>
             </div>
-            <p className="text-[11px] text-text-secondary">Por políticas de seguridad, las cuentas de Pasajero y Conductor son independientes y verificadas individualmente.</p>
+            <p className="text-[11.5px] text-[#A8A8A0]">
+              Todos los conductores pasan por verificación humana de identidad y vehículo antes de poder trabajar.
+            </p>
           </div>
 
           {!showDeleteConfirm ? (
             <button
+              type="button"
               onClick={() => setShowDeleteConfirm(true)}
-              className="w-full py-3 bg-red-500/10 border border-red-500/30 text-red-400 font-bold rounded-xl text-xs hover:bg-red-500/20 transition"
+              className="w-full py-3 bg-[#EF4444]/12 border border-[#EF4444]/35 text-[#FCA5A5] font-bold rounded-xl text-xs"
             >
               Eliminar mi cuenta LlamaGO
             </button>
           ) : (
-            <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/40 space-y-3">
-              <p className="text-xs text-red-400 font-bold">¿Estás seguro de eliminar tu cuenta?</p>
-              <p className="text-[10px] text-text-secondary">Esta acción borrará tu historial de viajes y preferencias de Riberalta.</p>
+            <div className="p-4 rounded-2xl bg-[#EF4444]/12 border border-[#EF4444]/40 space-y-3">
+              <p className="text-xs text-[#FCA5A5] font-extrabold">¿Seguro que deseas salir y solicitar eliminación?</p>
               <div className="flex gap-2">
-                <button onClick={() => setShowDeleteConfirm(false)} className="flex-1 py-2 rounded-xl bg-surface text-white font-semibold">Cancelar</button>
-                <button onClick={handleLogout} className="flex-1 py-2 rounded-xl bg-red-500 text-white font-bold">Confirmar</button>
+                <button type="button" onClick={() => setShowDeleteConfirm(false)} className="flex-1 py-2.5 rounded-xl bg-[#181915] text-white font-semibold">
+                  Cancelar
+                </button>
+                <a
+                  href="/eliminar-cuenta"
+                  className="flex-1 py-2.5 rounded-xl bg-rose-600 text-center text-white font-bold"
+                >
+                  Continuar
+                </a>
               </div>
             </div>
           )}
         </div>
       </IosModal>
 
-      {/* MODAL 4: CONFIGURACIÓN */}
-      <IosModal
-        isOpen={activeModal === 'SETTINGS'}
-        onClose={() => setActiveModal(null)}
-        title="Configuración de la App"
-      >
-        <div className="space-y-4 text-xs">
-          {/* DISTANCE UNITS TOGGLE */}
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-surface-2 border border-border-custom">
+      {/* MODAL: CONFIGURACIÓN */}
+      <IosModal isOpen={activeModal === 'SETTINGS'} onClose={() => setActiveModal(null)} title="Configuración">
+        <div className="space-y-3 text-xs">
+          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#181915] border border-white/10">
             <div>
-              <p className="font-bold text-white">Unidades de Distancia</p>
-              <p className="text-[10px] text-text-secondary">Cálculo de recorridos ({preferences.settings.units === 'km' ? 'Kilómetros' : 'Millas'})</p>
+              <p className="font-bold text-white">Unidades de distancia</p>
+              <p className="text-[11px] text-[#A8A8A0]">
+                {preferences.settings.units === 'km' ? 'Kilómetros (km)' : 'Millas (mi)'}
+              </p>
             </div>
             <button
+              type="button"
               onClick={() => {
                 haptics.selection();
                 toggleSetting('units');
               }}
-              className="px-3 py-1.5 rounded-xl bg-gold-primary text-background font-black text-xs uppercase hover:bg-gold-light transition active:scale-95 shadow-md shadow-gold-primary/20"
+              className="px-3 py-1.5 rounded-xl bg-[#FFEB12] text-[#090A08] font-black text-xs"
             >
-              {preferences.settings.units === 'km' ? 'Kilómetros (Km)' : 'Millas (Mi)'}
+              {preferences.settings.units === 'km' ? 'Km' : 'Mi'}
             </button>
           </div>
 
-          {/* THEME TOGGLE */}
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-surface-2 border border-border-custom">
+          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#181915] border border-white/10">
             <div>
-              <p className="font-bold text-white">Tema Visual</p>
-              <p className="text-[10px] text-text-secondary">Apariencia de la interfaz</p>
+              <p className="font-bold text-white">Vibración táctil (Haptics)</p>
+              <p className="text-[11px] text-[#A8A8A0]">Respuesta suave al tocar botones</p>
             </div>
-            <button
-              onClick={() => {
-                haptics.selection();
-                toggleSetting('darkMode');
-              }}
-              className={`px-3 py-1.5 rounded-xl font-bold text-xs border transition active:scale-95 ${
-                preferences.settings.darkMode 
-                  ? 'bg-surface text-gold-primary border-gold-primary/40' 
-                  : 'bg-gold-primary text-background border-gold-primary font-black'
-              }`}
-            >
-              {preferences.settings.darkMode ? 'Oscuro Lujo' : 'Modo Claro'}
-            </button>
-          </div>
-
-          {/* HAPTIC FEEDBACK TOGGLE */}
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-surface-2 border border-border-custom">
-            <div>
-              <p className="font-bold text-white">Vibración Táctil (Haptics)</p>
-              <p className="text-[10px] text-text-secondary">Feedback táctil al presionar botones</p>
-            </div>
-            <button
-              onClick={() => {
-                toggleSetting('hapticFeedback');
-                haptics.selection();
-              }}
-              className={`w-12 h-6 rounded-full transition-colors p-1 ${preferences.settings.hapticFeedback ? 'bg-gold-primary' : 'bg-surface'}`}
-            >
-              <div className={`w-4 h-4 rounded-full bg-background transition-transform ${preferences.settings.hapticFeedback ? 'translate-x-6' : 'translate-x-0'}`} />
-            </button>
+            <IosToggle
+              checked={preferences.settings.hapticFeedback}
+              onToggle={() => toggleSetting('hapticFeedback')}
+              label="Vibración táctil"
+            />
           </div>
         </div>
       </IosModal>
 
-      {/* MODAL 5: AYUDA Y SOPORTE */}
-      <IosModal
-        isOpen={activeModal === 'SUPPORT'}
-        onClose={() => setActiveModal(null)}
-        title="Ayuda y Soporte técnico"
-      >
-        <div className="space-y-4 text-xs">
-          <div className="p-4 rounded-2xl bg-surface-2 border border-border-custom space-y-2">
-            <h4 className="font-bold text-gold-primary">Preguntas Frecuentes en Riberalta</h4>
-            <div className="space-y-2 text-[11px] text-text-secondary pt-1">
-              <p><strong className="text-white">¿Cómo se calculan las tarifas?</strong> Se calculan en Bolivianos (BOB) según la distancia aproximada entre el origen y destino.</p>
-              <p><strong className="text-white">¿Puedo pedir sin fijar destino?</strong> Sí, elige la opción &quot;Acordar destino en persona&quot; y acuerdas con el conductor al subirte.</p>
-              <p><strong className="text-white">¿Qué pasa si olvidé un objeto?</strong> Escríbenos a soporte indicando la fecha de tu viaje para contactar al mototaxista.</p>
-            </div>
+      {/* MODAL: AYUDA Y SOPORTE 24/7 (WhatsApp oficial +591 73996252 + FAQs) */}
+      <IosModal isOpen={activeModal === 'SUPPORT'} onClose={() => setActiveModal(null)} title="Ayuda y Soporte 24/7">
+        <div className="space-y-3 text-xs">
+          <div className="divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/10 bg-[#181915]">
+            {FAQS.map((item, i) => (
+              <button
+                key={item.q}
+                type="button"
+                onClick={() => setFaqOpen(faqOpen === i ? null : i)}
+                className="w-full px-3.5 py-3 text-left"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-white">{item.q}</span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-[#A8A8A0] transition-transform ${
+                      faqOpen === i ? 'rotate-180 text-[#FFEB12]' : ''
+                    }`}
+                  />
+                </div>
+                {faqOpen === i && (
+                  <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#B8B8AE]">{item.a}</p>
+                )}
+              </button>
+            ))}
           </div>
 
           <a
-            href="https://wa.me/59176543210"
+            href={`https://wa.me/${SUPPORT_WA}?text=Hola%20LlamaGO,%20necesito%20ayuda%20con%20la%20app`}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full py-3.5 bg-green-500 hover:bg-green-600 text-white rounded-2xl font-bold flex items-center justify-center gap-2 shadow-lg transition"
+            className="w-full py-3.5 bg-[#FFEB12] text-[#090A08] rounded-2xl font-black flex items-center justify-center gap-2 shadow-lg active:scale-[0.98] transition"
           >
-            <MessageCircle className="w-5 h-5" />
-            <span>Contactar Soporte por WhatsApp</span>
+            <MessageCircle className="w-4 h-4" />
+            <span>Escribir por WhatsApp (+591 73996252)</span>
           </a>
         </div>
       </IosModal>
 
-      {/* MODAL 6: REQUISITOS REGISTRO CONDUCTOR */}
+      {/* MODAL: POSTULACIÓN CONDUCTOR */}
       <IosModal
         isOpen={activeModal === 'DRIVER_REGISTRATION'}
         onClose={() => setActiveModal(null)}
-        title="Postulación para Conductor"
+        title="Trabaja como Conductor"
       >
-        <div className="space-y-4 text-xs">
-          <div className="p-4 rounded-2xl bg-gold-primary/10 border border-gold-primary/40 space-y-2">
-            <div className="flex items-center gap-2 text-gold-primary font-bold">
-              <Bike className="w-5 h-5" />
-              <span>Trabaja con LlamaGO en Riberalta</span>
-            </div>
-            <p className="text-[11px] text-text-secondary leading-relaxed">
-              Tu cuenta actual está registrada permanentemente como <strong>Pasajero</strong>. Por seguridad de nuestros clientes, los conductores pasan por un proceso de selección estricto y requieren una cuenta de conductor aprobada.
+        <div className="space-y-3.5 text-xs">
+          <div className="p-4 rounded-2xl bg-[#FFEB12]/10 border border-[#F5C542]/40 space-y-1.5">
+            <p className="font-extrabold text-[#FFEB12]">Requisitos en {regionNow.name}</p>
+            <p className="text-[11.5px] text-[#D8D8CE]">
+              Tu cuenta actual es de Pasajero. Para trabajar como conductor necesitas crear una cuenta de conductor y pasar la verificación.
             </p>
           </div>
-
-          <div className="space-y-2">
-            <h4 className="font-bold text-white uppercase text-[10px] tracking-wider">Requisitos Obligatorios:</h4>
-            <div className="p-3.5 rounded-2xl bg-surface-2 border border-border-custom space-y-2 text-[11px]">
-              <p className="flex items-center gap-2"><Check className="w-4 h-4 text-gold-primary shrink-0" /> Cédula de Identidad boliviana vigente</p>
-              <p className="flex items-center gap-2"><Check className="w-4 h-4 text-gold-primary shrink-0" /> Licencia de conducir categoría correspondiente</p>
-              <p className="flex items-center gap-2"><Check className="w-4 h-4 text-gold-primary shrink-0" /> Vehículo registrado (Mototaxi, Auto Taxi o Motocar)</p>
-              <p className="flex items-center gap-2"><Check className="w-4 h-4 text-gold-primary shrink-0" /> Certificado de antecedentes policiales</p>
-            </div>
+          <div className="p-3.5 rounded-2xl bg-[#181915] border border-white/10 space-y-2 text-[11.5px]">
+            <p className="flex items-center gap-2"><Check className="w-4 h-4 text-[#FFEB12] shrink-0" /> Cédula de Identidad vigente</p>
+            <p className="flex items-center gap-2"><Check className="w-4 h-4 text-[#FFEB12] shrink-0" /> Licencia de conducir vigente</p>
+            <p className="flex items-center gap-2"><Check className="w-4 h-4 text-[#FFEB12] shrink-0" /> Vehículo propio o autorizado (Moto, Auto o Motocar)</p>
           </div>
-
-          <div className="p-4 rounded-2xl bg-surface border border-border-custom space-y-3">
-            <a
-              href="https://wa.me/59176868110?text=Hola%20LlamaGO,%20deseo%20postularme%20como%20conductor%20en%20Riberalta"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full py-3.5 bg-green-500 hover:bg-green-600 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition"
-            >
-              <MessageCircle className="w-4 h-4" />
-              <span>Postular por WhatsApp con Administración</span>
-            </a>
-
-            <button
-              onClick={() => {
-                setActiveModal(null);
-                handleLogout();
-              }}
-              className="w-full py-2.5 bg-surface-2 hover:bg-surface-3 text-text-secondary hover:text-white font-semibold rounded-xl text-xs transition border border-border-custom"
-            >
-              Cerrar sesión actual
-            </button>
-          </div>
+          <a
+            href={`https://wa.me/${SUPPORT_WA}?text=Hola%20LlamaGO,%20quiero%20trabajar%20como%20conductor`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full py-3.5 bg-[#FFEB12] text-[#090A08] font-black rounded-2xl text-xs flex items-center justify-center gap-2"
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>Consultar por WhatsApp (+591 73996252)</span>
+          </a>
         </div>
       </IosModal>
 
-      {/* DRIVER VEHICLE CONFIGURATION MODAL */}
-      <DriverVehicleModal
-        isOpen={showVehicleModal}
-        onClose={() => setShowVehicleModal(false)}
-      />
+      <DriverVehicleModal isOpen={showVehicleModal} onClose={() => setShowVehicleModal(false)} />
     </div>
   );
 };

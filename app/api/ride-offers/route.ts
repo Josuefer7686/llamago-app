@@ -58,7 +58,12 @@ export async function POST(req: NextRequest) {
         const last = driver.lastActive?.toMillis?.() || Number(driver.connectedAtMs) || 0;
         if (now - last > 180000 || now - Number(ride.createdAtMs || now) > 480000) throw new Error('El viaje o tu conexión han caducado.');
         const previous = (ride.driverOffers || {})[uid];
-        const increment = previous && previous.basePrice === Number(ride.price) ? Number(previous.increment || 0) + 1 : 1;
+        const requestedInc = Number(body.increment);
+        const increment = Number.isFinite(requestedInc) && requestedInc >= 1
+          ? Math.min(50, Math.round(requestedInc))
+          : previous && previous.basePrice === Number(ride.price)
+            ? Number(previous.increment || 0) + 1
+            : 1;
         if (increment > 50) throw new Error('Alcanzaste el máximo de la oferta.');
         const km = Math.round(distanceKm(loc, pickup) * 13) / 10;
         const cfg = await readFares(false, regionAt(pickup.lat, pickup.lng) || 'RIBERALTA');

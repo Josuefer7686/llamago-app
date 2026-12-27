@@ -58,92 +58,78 @@ export const IosDynamicIslandNotification = ({
   return (
     <AnimatePresence>
       {banner && (
-        <div className="fixed top-2 sm:top-4 left-1/2 -translate-x-1/2 z-[110] w-[94%] max-w-[420px] pointer-events-auto">
+        <div className="fixed top-2.5 sm:top-4 left-1/2 -translate-x-1/2 z-[110] w-[92%] max-w-[400px] pointer-events-auto">
           <motion.div
             drag="y"
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0.8, bottom: 0.1 }}
+            dragConstraints={{ top: -48, bottom: 0 }}
+            dragElastic={0.22}
             onDragEnd={(_, info) => {
-              if (info.offset.y < -30) {
+              if (info.offset.y < -16 || info.velocity.y < -120) {
                 haptics.selection();
                 onClose();
               }
             }}
-            initial={{ y: -90, opacity: 0, scale: 0.88 }}
+            initial={{ y: -72, opacity: 0, scale: 0.78 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: -90, opacity: 0, scale: 0.88 }}
-            transition={{ type: 'spring', damping: 24, stiffness: 380 }}
+            exit={{ y: -72, opacity: 0, scale: 0.82 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 440 }}
             onClick={() => {
               haptics.selection();
               if (onAction) onAction(banner);
               onClose();
             }}
-            className={`p-3.5 rounded-3xl backdrop-blur-2xl text-white flex items-center justify-between gap-3.5 cursor-pointer shadow-[0_15px_35px_rgba(0,0,0,0.85)] border transition-all active:scale-[0.98] ${
+            className={`px-3.5 py-2.5 rounded-[26px] bg-[#090A08]/[0.97] backdrop-blur-2xl text-white flex items-center justify-between gap-3 cursor-pointer shadow-[0_18px_44px_rgba(0,0,0,0.85)] border transition-transform active:scale-[0.98] ${
               banner.type === 'WALLET_APPROVED'
-                ? 'bg-surface/95 border-emerald-500/50 shadow-emerald-500/20'
+                ? 'border-emerald-400/45'
                 : banner.type === 'WALLET_REJECTED'
-                ? 'bg-surface/95 border-rose-500/50 shadow-rose-500/20'
-                : 'bg-surface/95 border-gold-primary/50 shadow-gold-primary/20'
+                ? 'border-rose-400/45'
+                : 'border-[#F5C542]/40'
             }`}
           >
-            {/* Animated Icon Avatar */}
-            <div className="relative shrink-0">
-              <div
-                className={`w-11 h-11 rounded-2xl flex items-center justify-center border shadow-lg ${
-                  banner.type === 'WALLET_APPROVED'
-                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-400'
-                    : banner.type === 'WALLET_REJECTED'
-                    ? 'bg-rose-500/20 border-rose-400 text-rose-400'
-                    : 'bg-gold-primary/20 border-gold-primary text-gold-primary'
-                }`}
-              >
-                {banner.type === 'WALLET_APPROVED' ? (
-                  <CheckCircle2 className="w-6 h-6 animate-pulse" />
-                ) : banner.type === 'WALLET_REJECTED' ? (
-                  <AlertTriangle className="w-6 h-6" />
-                ) : (
-                  <Wallet className="w-6 h-6" />
-                )}
-              </div>
-              <div
-                className={`w-3.5 h-3.5 rounded-full border-2 border-background absolute -bottom-0.5 -right-0.5 animate-ping ${
-                  banner.type === 'WALLET_APPROVED'
-                    ? 'bg-emerald-400'
-                    : banner.type === 'WALLET_REJECTED'
-                    ? 'bg-rose-500'
-                    : 'bg-gold-primary'
-                }`}
-              />
-            </div>
+            {/* Icono limpio (sin puntitos genéricos) */}
+            <motion.div
+              initial={{ scale: 0.7, rotate: -10 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 24 }}
+              className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${
+                banner.type === 'WALLET_APPROVED'
+                  ? 'bg-emerald-500/20 text-emerald-400'
+                  : banner.type === 'WALLET_REJECTED'
+                  ? 'bg-rose-500/20 text-rose-400'
+                  : 'bg-[#FFEB12]/20 text-[#FFEB12]'
+              }`}
+            >
+              {banner.type === 'WALLET_APPROVED' ? (
+                <CheckCircle2 className="w-5 h-5" />
+              ) : banner.type === 'WALLET_REJECTED' ? (
+                <AlertTriangle className="w-5 h-5" />
+              ) : (
+                <Wallet className="w-5 h-5" />
+              )}
+            </motion.div>
 
-            {/* Content Text */}
+            {/* Texto */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-black tracking-tight text-white truncate">
+                <span className="text-[13px] font-extrabold tracking-tight text-white truncate">
                   {banner.title}
                 </span>
-                <span
-                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    banner.type === 'WALLET_APPROVED'
-                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                      : 'bg-surface-2 text-text-secondary'
-                  }`}
-                >
+                <span className="text-[10px] font-bold text-[#A8A8A0] shrink-0 tabular-nums">
                   {banner.time || 'Ahora'}
                 </span>
               </div>
-              <p className="text-[11.5px] text-text-secondary truncate mt-0.5 font-medium leading-tight">
+              <p className="text-[11.5px] text-[#B8B8AE] truncate mt-0.5 font-medium leading-tight">
                 {banner.subtitle}
               </p>
             </div>
 
-            {/* CTA Button & Close */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            {/* Acción + cierre */}
+            <div className="flex items-center gap-1 shrink-0">
               <span
-                className={`px-2.5 py-1 rounded-xl text-[10px] font-black uppercase transition flex items-center gap-0.5 ${
+                className={`px-2.5 py-1 rounded-full text-[10.5px] font-extrabold flex items-center gap-0.5 ${
                   banner.type === 'WALLET_APPROVED'
-                    ? 'bg-emerald-500 text-background shadow-md shadow-emerald-500/30'
-                    : 'bg-gold-primary text-background shadow-md shadow-gold-primary/30'
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'bg-[#FFEB12]/18 text-[#FFEB12]'
                 }`}
               >
                 <span>Ver</span>
@@ -155,7 +141,8 @@ export const IosDynamicIslandNotification = ({
                   haptics.selection();
                   onClose();
                 }}
-                className="p-1 rounded-full text-text-secondary hover:text-white transition"
+                aria-label="Cerrar aviso"
+                className="p-1 rounded-full text-[#8E8E86] hover:text-white transition"
               >
                 <X className="w-4 h-4" />
               </button>

@@ -2,7 +2,7 @@
 
 import { useAppStore } from '@/store/useAppStore';
 import { motion } from 'motion/react';
-import { QrCode, Wifi, ShieldCheck, Sparkles, PlusCircle } from 'lucide-react';
+import { QrCode, Wifi } from 'lucide-react';
 import { haptics } from '@/utils/haptics';
 
 interface LlamaGoCardProps {
@@ -13,108 +13,101 @@ interface LlamaGoCardProps {
   onOpenTopup?: () => void;
 }
 
-export const LlamaGoCard = ({ 
-  holderName, 
-  balance: propBalance, 
-  accountNumber: propAccountNumber, 
-  onTopupClick, 
-  onOpenTopup 
+export const LlamaGoCard = ({
+  holderName,
+  balance: propBalance,
+  accountNumber: propAccountNumber,
+  onTopupClick,
+  onOpenTopup,
 }: LlamaGoCardProps) => {
   const { user } = useAppStore();
 
   const handleTopup = onTopupClick || onOpenTopup || (() => {});
-
-  const balance = propBalance !== undefined ? propBalance : (user?.walletBalance !== undefined ? user.walletBalance : 50.00);
-  const cardName = holderName ? holderName.toUpperCase() : (user?.name ? user.name.toUpperCase() : 'MOTOTAXISTA RIBERALTA');
+  const balance = propBalance !== undefined ? propBalance : (user?.walletBalance ?? 0);
+  const cardName = holderName ? holderName.toUpperCase() : (user?.name ? user.name.toUpperCase() : 'CONDUCTOR LLAMAGO');
   const accountNumber = propAccountNumber || user?.accountNumber || 'RBT-4820-9182';
 
   return (
-    <div className="w-full relative group perspective-1000">
+    <div className="w-full relative group">
       <motion.div
-        initial={{ scale: 0.95, opacity: 0, y: 15 }}
+        initial={{ scale: 0.96, opacity: 0, y: 12 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
-        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className="w-full rounded-3xl p-5.5 sm:p-6 bg-gradient-to-br from-[#241E09] via-[#0E0A02] to-[#0C0C0C] border-2 border-gold-primary/50 shadow-[0_15px_40px_rgba(252,234,13,0.18)] relative overflow-hidden text-white flex flex-col justify-between gap-5 transition-all duration-300 group-hover:border-gold-primary group-hover:shadow-[0_20px_50px_rgba(252,234,13,0.28)]"
+        transition={{ type: 'spring', damping: 28, stiffness: 360 }}
+        className="relative w-full overflow-hidden rounded-[24px] border border-[#F5C542]/50 bg-gradient-to-br from-[#2B2410] via-[#15140E] to-[#0B0C0A] p-5 text-white shadow-[0_20px_48px_rgba(0,0,0,0.72)]"
       >
-        {/* Metallic Gold Shimmer Gradient Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-gold-primary/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 pointer-events-none" />
+        {/* Brillo metálico diagonal GPU-only */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-[#FFEB12]/14 to-transparent animate-[ny-sheen_5.4s_ease-in-out_infinite]"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-[#FFEB12]/16 blur-3xl"
+        />
 
-        {/* Ambient Glowing Orbs */}
-        <div className="absolute top-0 right-0 w-36 h-36 bg-gold-primary/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-32 h-32 bg-gold-primary/10 rounded-full blur-2xl pointer-events-none" />
-
-        {/* CARD TOP BAR */}
-        <div className="flex items-center justify-between z-10">
-          <div className="flex items-center gap-2">
-            <img 
-              src="/logo.png" 
-              alt="LlamaGO Logo" 
-              className="w-6 h-6 rounded-lg object-contain border border-gold-primary/40 shadow-sm"
-            />
-            <span className="text-lg font-black tracking-tight flex items-center gap-1">
-              <span className="text-white">Llama</span>
-              <span className="text-gold-primary">GO</span>
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-gold-primary/20 text-[9px] font-black text-gold-primary uppercase tracking-widest border border-gold-primary/30">
-              Chofer Pass
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 text-gold-primary/80">
-            <Wifi className="w-5 h-5 rotate-90" />
-            <ShieldCheck className="w-4 h-4 text-gold-primary" />
-          </div>
-        </div>
-
-        {/* CHIP EMV & ACCOUNT NO */}
-        <div className="flex items-center justify-between z-10 pt-1">
-          {/* Metallic Gold Chip */}
-          <div className="w-11 h-8 rounded-lg bg-gradient-to-tr from-[#D4AF37] via-[#FCEA0D] to-[#FFE885] border border-gold-primary/60 shadow-md relative overflow-hidden flex items-center justify-center">
-            <div className="w-full h-[1px] bg-background/30 absolute top-2" />
-            <div className="w-full h-[1px] bg-background/30 absolute bottom-2" />
-            <div className="h-full w-[1px] bg-background/30 absolute left-3" />
-            <div className="h-full w-[1px] bg-background/30 absolute right-3" />
-          </div>
-
-          <span className="font-mono text-xs font-bold tracking-widest text-gold-light/90">
-            {accountNumber}
-          </span>
-        </div>
-
-        {/* BALANCE DISPLAY & TOPUP ACTION */}
-        <div className="flex items-end justify-between z-10 pt-2 border-t border-gold-primary/20">
-          <div>
-            <p className="text-[10px] font-bold text-text-secondary uppercase tracking-widest">Saldo de Comisión</p>
-            <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className="text-2xl sm:text-3xl font-black text-gold-primary tracking-tight">
-                {balance.toFixed(2)}
-              </span>
-              <span className="text-xs font-extrabold text-gold-light">BOB</span>
+        {/* Fila superior: Chip metálico + Contactless + Marca */}
+        <div className="relative z-10 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-7 w-10 items-center justify-center rounded-md border border-[#F5C542]/60 bg-gradient-to-br from-[#FFF199] via-[#EAB308] to-[#926912] shadow-inner">
+              <div className="grid h-4 w-6 grid-cols-3 gap-[1px] opacity-65">
+                <span className="border border-black/40" />
+                <span className="border border-black/40" />
+                <span className="border border-black/40" />
+              </div>
             </div>
+            <Wifi className="h-4 w-4 rotate-90 text-[#DFD2A6]/80" />
+          </div>
+
+          <div className="text-right leading-none">
+            <p className="font-display text-[13.5px] font-black tracking-[0.06em]">
+              <span className="text-[#FFEB12]">LLAMA</span>
+              <span className="text-white">GO</span>
+            </p>
+            <p className="mt-0.5 text-[8.5px] font-bold tracking-[0.16em] text-[#C8BE98]">
+              DRIVER CARD
+            </p>
+          </div>
+        </div>
+
+        {/* Saldo + Botón rápido de Recargar QR */}
+        <div className="relative z-10 mt-5 flex items-end justify-between gap-2">
+          <div>
+            <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#D8CFAF]">
+              Saldo disponible
+            </p>
+            <p className="mt-1 font-display text-[34px] font-black leading-none tracking-[-0.04em] text-[#FFEB12] tabular-nums drop-shadow-[0_2px_14px_rgba(255,235,18,0.22)]">
+              Bs {balance.toFixed(2)}
+            </p>
           </div>
 
           <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+            type="button"
+            whileTap={{ scale: 0.94 }}
             onClick={() => {
               haptics.impact();
               handleTopup();
             }}
-            className="px-3.5 py-2.5 rounded-2xl bg-gold-primary hover:bg-gold-light text-background font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-lg shadow-gold-primary/25 transition active:scale-95"
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#FFF24A] to-[#FFEB12] px-3.5 py-2 text-[11.5px] font-black text-[#090A08] shadow-[0_8px_20px_rgba(255,235,18,0.28)]"
           >
-            <QrCode className="w-4 h-4 stroke-[2.5]" />
-            <span>Recargar QR</span>
+            <QrCode className="h-3.5 w-3.5 stroke-[2.5]" />
+            <span>Recargar</span>
           </motion.button>
         </div>
 
-        {/* CARDHOLDER FOOTER */}
-        <div className="flex items-center justify-between text-[10px] text-text-secondary z-10">
-          <span className="font-bold text-white tracking-wider truncate max-w-[200px]">
-            {cardName}
-          </span>
-          <span className="font-semibold text-gold-primary/80">
-            Riberalta • Bolivia
-          </span>
+        {/* Pie estilo tarjeta bancaria */}
+        <div className="relative z-10 mt-5 flex items-end justify-between border-t border-white/10 pt-3">
+          <div className="min-w-0 pr-2">
+            <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-[#9E9780]">Titular</p>
+            <p className="mt-0.5 truncate text-[12px] font-extrabold tracking-[0.06em] text-white">
+              {cardName}
+            </p>
+          </div>
+          <div className="shrink-0 text-right">
+            <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#9E9780]">Comisión Bs 1</p>
+            <p className="mt-0.5 font-mono text-[11px] font-bold tracking-wider text-[#FFF2A6]">
+              {accountNumber}
+            </p>
+          </div>
         </div>
       </motion.div>
     </div>

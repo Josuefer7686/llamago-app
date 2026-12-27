@@ -312,7 +312,7 @@ export const QrTopupModal = ({ isOpen, onClose, onSuccess }: QrTopupModalProps) 
                 </button>
 
                 <a
-                  href={`https://wa.me/59176868110?text=Hola%20Administrador,%20acabo%20de%20subir%20mi%20comprobante%20de%20recarga%20de%20${selectedAmount}%20BOB%20en%20LlamaGO.%20Mi%20ID%20es%20${driverId}%20y%20código%20${activeRechargeId}`}
+                  href={`https://wa.me/59173996252?text=Hola%20LlamaGO,%20acabo%20de%20subir%20mi%20comprobante%20de%20recarga%20de%20${selectedAmount}%20BOB.%20Mi%20ID%20es%20${driverId}%20y%20código%20${activeRechargeId}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full py-2.5 rounded-xl bg-surface hover:bg-surface-2 border border-border-custom text-text-secondary hover:text-white text-xs font-bold flex items-center justify-center gap-2 transition"
@@ -367,8 +367,8 @@ export const QrTopupModal = ({ isOpen, onClose, onSuccess }: QrTopupModalProps) 
                   </span>
                 </div>
 
-                {/* QR oficial */}
-                <div className="w-full max-w-[260px] mx-auto rounded-2xl overflow-hidden shadow-xl">
+                {/* QR oficial encajado de borde a borde */}
+                <div className="w-full max-w-[260px] mx-auto rounded-[22px] overflow-hidden border border-[#F5C542]/45 bg-[#090A08] shadow-[0_18px_42px_rgba(0,0,0,0.7)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={qrUrl} alt="QR oficial de LlamaGO para recargar saldo" className="w-full h-auto block" />
                 </div>

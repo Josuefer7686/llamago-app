@@ -21,7 +21,9 @@ import { QrTopupModal } from '@/components/modals/QrTopupModal';
 import { NegotiationChatModal } from '@/components/modals/NegotiationChatModal';
 import { useSurge } from '@/hooks/useSurge';
 import { SurgeBanner } from '@/components/passenger/SurgeBanner';
-import { ChristmasLightsBar, ChristmasSnowOverlay, SantaSleighSky } from '@/components/shared/ChristmasOverlay';
+import { FireworksCanvas } from '@/components/shared/FireworksCanvas';
+import { auth } from '@/lib/firebase';
+import { IosModal } from '@/components/shared/IosModal';
 import { useTripMeter, clearTripMeter } from '@/hooks/useTripMeter';
 import { TaxiMeter } from '@/components/shared/TaxiMeter';
 import { fmtBs, meterRule, pickupFee } from '@/lib/fares';
@@ -68,7 +70,43 @@ export const DriverHome = () => {
     return () => clearTimeout(t);
   }, [congrats]);
   const [accepting, setAccepting] = useState(false);
+  const [counterOfferOpen, setCounterOfferOpen] = useState(false);
+  const [counterInc, setCounterInc] = useState(2);
+  const [counterBusy, setCounterBusy] = useState(false);
+  const [counterFeedback, setCounterFeedback] = useState<string | null>(null);
   const [hasHomeJobCard, setHasHomeJobCard] = useState(false);
+
+  const handleSendCounterOffer = async (inc: number) => {
+    if (!pendingRequest?.id || counterBusy) return;
+    setCounterBusy(true);
+    setCounterFeedback(null);
+    haptics.impact();
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch('/api/ride-offers', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ rideId: pendingRequest.id, action: 'offer', increment: inc }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        haptics.success();
+        setCounterOfferOpen(false);
+        setRequestNotice(`Propuesta enviada: Bs ${data.offer?.total ?? pendingRequest.price + inc} · Esperando al pasajero…`);
+      } else {
+        haptics.error();
+        setCounterFeedback(data.error || 'No se pudo enviar la propuesta.');
+      }
+    } catch {
+      haptics.error();
+      setCounterFeedback('Error de conexión. Intenta nuevamente.');
+    } finally {
+      setCounterBusy(false);
+    }
+  };
   const [priceTrend, setPriceTrend] = useState<'up' | 'down' | null>(null);
   const [requestNotice, setRequestNotice] = useState<string | null>(null);
 
@@ -892,13 +930,11 @@ export const DriverHome = () => {
 
   return (
     <div className="w-full h-full relative flex flex-col justify-between overflow-hidden">
-      {/* Map Background */}
+      {/* Map Background + fuegos artificiales sutiles 2027 */}
       <div className="absolute inset-0 z-0">
         <MapView />
+        <FireworksCanvas density="subtle" className="opacity-65 z-[400]" />
       </div>
-      <ChristmasLightsBar enabled={surge.christmasMode} />
-      <ChristmasSnowOverlay enabled={surge.christmasMode} />
-      <SantaSleighSky enabled={surge.christmasMode} />
 
       {congrats && (
         <div role="status" className="pointer-events-none absolute inset-x-0 top-0 z-50 flex justify-center px-4 pt-safe">
@@ -1272,6 +1308,23 @@ export const DriverHome = () => {
                 </div>
               </div>
 
+              {/* Contraoferta real al pasajero (POST /api/ride-offers) */}
+              {!pendingRequest.meter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.selection();
+                    setCounterInc(2);
+                    setCounterFeedback(null);
+                    setCounterOfferOpen(true);
+                  }}
+                  className="w-full py-2.5 rounded-2xl border border-[#F5C542]/45 bg-[#FFEB12]/12 text-[#FFEB12] text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-[0.98]"
+                >
+                  <TrendingUp className="w-4 h-4" />
+                  <span>Ofrecer otro precio al pasajero</span>
+                </button>
+              )}
+
               {/* Accept / Reject Buttons */}
               <div className="grid grid-cols-2 gap-3">
                 <button
@@ -1544,6 +1597,85 @@ export const DriverHome = () => {
 
       {/* NEGOTIATION CHAT MODAL */}
       <NegotiationChatModal />
+
+      {/* CONTRAOFERTA REAL AL PASAJERO (POST /api/ride-offers) */}
+      <IosModal
+        isOpen={counterOfferOpen && Boolean(pendingRequest)}
+        onClose={() => setCounterOfferOpen(false)}
+        title="Ofrecer otro precio"
+      >
+        {pendingRequest && (() => {
+          const baseTotal = pendingRequest.price + pickupFee(pickupKmOf(pendingRequest));
+          const proposed = baseTotal + counterInc;
+          return (
+            <div className="space-y-4 text-white">
+              <p className="text-xs text-text-secondary">
+                Propón un monto justo al pasajero. Le llegará al instante en su pantalla para aceptar o rechazar.
+              </p>
+
+              <div className="flex items-center justify-between rounded-2xl border border-[#F5C542]/40 bg-[#181915] px-4 py-3.5">
+                <button
+                  type="button"
+                  onClick={() => { haptics.selection(); setCounterInc((v) => Math.max(1, v - 1)); }}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-lg font-black text-white active:scale-90"
+                  aria-label="Restar Bs 1"
+                >
+                  −
+                </button>
+                <div className="text-center">
+                  <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#A8A8A0]">Tu propuesta</p>
+                  <p className="font-display text-3xl font-black leading-none text-[#FFEB12] tabular-nums">
+                    Bs {proposed}
+                  </p>
+                  <p className="mt-1 text-[11px] font-semibold text-[#C8C8BE] tabular-nums">
+                    Base Bs {baseTotal} (+Bs {counterInc})
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { haptics.selection(); setCounterInc((v) => Math.min(50, v + 1)); }}
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FFEB12] text-lg font-black text-[#090A08] active:scale-90"
+                  aria-label="Sumar Bs 1"
+                >
+                  +
+                </button>
+              </div>
+
+              <div className="grid grid-cols-4 gap-2">
+                {[1, 2, 3, 5].map((inc) => (
+                  <button
+                    key={inc}
+                    type="button"
+                    onClick={() => { haptics.selection(); setCounterInc(inc); }}
+                    className={`rounded-xl border py-2 text-xs font-extrabold tabular-nums transition active:scale-95 ${
+                      counterInc === inc
+                        ? 'border-[#FFEB12] bg-[#FFEB12]/16 text-[#FFEB12]'
+                        : 'border-white/12 bg-[#181915] text-white/80'
+                    }`}
+                  >
+                    +Bs {inc}
+                  </button>
+                ))}
+              </div>
+
+              {counterFeedback && (
+                <p role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/15 p-2.5 text-xs text-rose-200">
+                  {counterFeedback}
+                </p>
+              )}
+
+              <button
+                type="button"
+                disabled={counterBusy}
+                onClick={() => void handleSendCounterOffer(counterInc)}
+                className="w-full min-h-12 rounded-2xl bg-[#FFEB12] text-[#090A08] font-black text-sm shadow-lg shadow-[#FFEB12]/20 transition active:scale-[0.98] disabled:opacity-50"
+              >
+                {counterBusy ? 'Enviando propuesta…' : `Enviar propuesta · Bs ${proposed}`}
+              </button>
+            </div>
+          );
+        })()}
+      </IosModal>
     </div>
   );
 };
