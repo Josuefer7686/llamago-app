@@ -10,7 +10,7 @@ import {
   collection, doc, setDoc, getDoc, getDocs, addDoc, updateDoc, onSnapshot, query, where, orderBy, serverTimestamp, runTransaction, deleteField
 } from 'firebase/firestore';
 import { 
-  createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup, UserCredential,
+  createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup, signInWithCredential, UserCredential,
   RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult
 } from 'firebase/auth';
 
@@ -646,8 +646,52 @@ export const apiService = {
   async loginWithGoogle(): Promise<{ profile: UserProfile; isFirstTime: boolean }> {
     if (isFirebaseConfigured()) {
       try {
-        const provider = new GoogleAuthProvider();
-        const userCred = await signInWithPopup(auth, provider);
+        const cap =
+          typeof window !== 'undefined'
+            ? (window as unknown as {
+                Capacitor?: {
+                  isNativePlatform?: () => boolean;
+                  Plugins?: {
+                    FirebaseAuthentication?: {
+                      signInWithGoogle: (opts?: { skipNativeAuth?: boolean }) => Promise<{
+                        credential?: { idToken?: string | null; accessToken?: string | null };
+                      }>;
+                      signOut?: () => Promise<void>;
+                    };
+                  };
+                };
+              }).Capacitor
+            : undefined;
+
+        let userCred: UserCredential;
+        if (cap?.isNativePlatform?.() && cap.Plugins?.FirebaseAuthentication?.signInWithGoogle) {
+          try {
+            // Selector nativo de cuentas Google del teléfono (1 toque, sin navegador ni contraseña)
+            const nativeRes = await cap.Plugins.FirebaseAuthentication.signInWithGoogle({
+              skipNativeAuth: true,
+            });
+            const idToken = nativeRes?.credential?.idToken;
+            const accessToken = nativeRes?.credential?.accessToken || undefined;
+            if (!idToken) {
+              throw new Error('No se recibió el token de Google.');
+            }
+            const credential = GoogleAuthProvider.credential(idToken, accessToken);
+            userCred = await signInWithCredential(auth, credential);
+          } catch (nativeErr: unknown) {
+            const msg = String(
+              (nativeErr as { message?: string })?.message || nativeErr || ''
+            ).toLowerCase();
+            if (msg.includes('cancel') || msg.includes('12501') || msg.includes('16:')) {
+              const cancelErr = new Error('Inicio de sesión cancelado.') as Error & { code?: string };
+              cancelErr.code = 'auth/popup-closed-by-user';
+              throw cancelErr;
+            }
+            throw nativeErr;
+          }
+        } else {
+          const provider = new GoogleAuthProvider();
+          userCred = await signInWithPopup(auth, provider);
+        }
         const user = userCred.user;
 
         const userDocRef = doc(db, 'users', user.uid);
