@@ -31,12 +31,33 @@ export async function POST(req: NextRequest) {
   if (!id) return NextResponse.json({ ok: false }, { status: 400 });
 
   try {
-    if (event === 'ride_chat' || event === 'ride_new' || event === 'ride_wave' || event === 'ride_update' || event === 'ride_arrived' || event === 'ride_boost') {
+    if (event === 'ride_chat' || event === 'ride_new' || event === 'ride_wave' || event === 'ride_update' || event === 'ride_arrived' || event === 'ride_boost' || event === 'ride_call') {
       const ref = db.collection('rides').doc(id);
       const ride = (await ref.get()).data();
       if (!ride) return NextResponse.json({ ok: false }, { status: 404 });
       const isPassenger = ride.passengerId === uid, isDriver = ride.driverId === uid;
       if (!isPassenger && !isDriver) return NextResponse.json({ ok: false }, { status: 403 });
+
+      // Llamada de voz entrante: SOLO permitida durante un viaje activo (en camino, esperando o en curso)
+      if (event === 'ride_call') {
+        const st = String(ride.status || '');
+        const activeStatuses = new Set(['GOING_TO_PASSENGER', 'DRIVER_ARRIVED', 'TRIP_STARTED', 'IN_PROGRESS']);
+        if (!activeStatuses.has(st)) return NextResponse.json({ ok: true, skipped: true });
+        const target = isDriver ? ride.passengerId : ride.driverId;
+        if (!target) return NextResponse.json({ ok: true, skipped: true });
+        const callerName = isDriver
+          ? String(ride.driverName || 'Tu conductor LlamaGO')
+          : String(ride.passengerName || 'Tu pasajero LlamaGO');
+        const sent = await sendPush([target], {
+          title: `📞 Llamada entrante de ${callerName}`,
+          body: 'Toca para contestar tu llamada dentro de LlamaGO.',
+          tag: `call-${id}`,
+          urgent: true,
+          pushType: 'ride_call',
+          extraData: { rideId: id, callerName },
+        });
+        return NextResponse.json({ ok: true, sent });
+      }
 
       if (event === 'ride_arrived') {
         if (!isDriver || ride.status !== 'GOING_TO_PASSENGER') return NextResponse.json({ ok: true, skipped: true });

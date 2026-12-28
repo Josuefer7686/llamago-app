@@ -12,6 +12,7 @@ import { RegisterView } from '@/components/views/RegisterView';
 import { RoleSelectionView } from '@/components/views/RoleSelectionView';
 import { MainAppView } from '@/components/views/MainAppView';
 import { SmartPwaInstallModal } from '@/components/modals/SmartPwaInstallModal';
+import { CapacitorNativeBridge } from '@/components/shared/CapacitorNativeBridge';
 import { captureRefFromUrl } from '@/services/rewardsClient';
 import { MAINTENANCE } from '@/lib/appVersion';
 
@@ -148,6 +149,7 @@ export default function App() {
       </AnimatePresence>
 
       <SmartPwaInstallModal />
+      <CapacitorNativeBridge />
 
       {MAINTENANCE && (
         <div role="alert" className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-5 bg-background px-8 text-center pt-safe pb-safe">

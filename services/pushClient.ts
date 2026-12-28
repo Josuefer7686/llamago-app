@@ -49,9 +49,70 @@ const isIosBrowser = () => {
   return ios && !standalone;
 };
 
+interface CapacitorPushPlugin {
+  checkPermissions: () => Promise<{ receive: string }>;
+  requestPermissions: () => Promise<{ receive: string }>;
+  register: () => Promise<void>;
+  addListener: (
+    eventName: 'registration' | 'registrationError',
+    cb: (data: { value?: string; error?: unknown }) => void
+  ) => Promise<{ remove: () => Promise<void> }>;
+}
+
+function getCapacitorPush(): CapacitorPushPlugin | null {
+  if (typeof window === 'undefined') return null;
+  const cap = (window as unknown as {
+    Capacitor?: { isNativePlatform?: () => boolean; Plugins?: { PushNotifications?: CapacitorPushPlugin } };
+  }).Capacitor;
+  if (!cap?.isNativePlatform?.() || !cap.Plugins?.PushNotifications) return null;
+  return cap.Plugins.PushNotifications;
+}
+
+let nativePushListenerAttached = false;
+
+async function registerNativeFcm(requestIfNeeded: boolean): Promise<PushEnableResult> {
+  const push = getCapacitorPush();
+  if (!push) return { ok: false, reason: 'unsupported' };
+  const t = await token();
+  if (!t) return { ok: false, reason: 'failed' };
+
+  try {
+    let perm = await push.checkPermissions();
+    if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') {
+      if (!requestIfNeeded) return { ok: false, reason: 'denied' };
+      perm = await push.requestPermissions();
+    }
+    if (perm.receive !== 'granted') return { ok: false, reason: 'denied' };
+
+    if (!nativePushListenerAttached) {
+      nativePushListenerAttached = true;
+      await push.addListener('registration', async (ev) => {
+        const fcmToken = ev?.value;
+        if (!fcmToken) return;
+        const freshToken = await token();
+        if (!freshToken) return;
+        await fetch('/api/push/fcm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${freshToken}` },
+          body: JSON.stringify({ token: fcmToken, appVersion: '2.1.0', versionCode: 28 }),
+        }).catch(() => {});
+      });
+    }
+
+    await push.register();
+    return { ok: true, reason: 'granted' };
+  } catch (e) {
+    console.warn('Native FCM push error:', e);
+    return { ok: false, reason: 'failed' };
+  }
+}
+
 /** Pide permiso (si falta), registra este teléfono y devuelve el motivo exacto si no se pudo. */
 export async function enablePushDetailed(): Promise<PushEnableResult> {
   try {
+    if (getCapacitorPush()) {
+      return await registerNativeFcm(true);
+    }
     if (isIosBrowser()) return { ok: false, reason: 'ios_browser' };
     if (!supported()) return { ok: false, reason: 'unsupported' };
     if (Notification.permission === 'denied') return { ok: false, reason: 'denied' };
@@ -109,12 +170,16 @@ export async function clearDriverOnlineNotification(): Promise<void> {
 /** Si ya hay permiso, vuelve a registrar el teléfono (por si cambió la llave o se renovó). */
 export async function syncPush(): Promise<void> {
   try {
+    if (getCapacitorPush()) {
+      await registerNativeFcm(false);
+      return;
+    }
     if (supported() && Notification.permission === 'granted') await register();
   } catch { /* sin push */ }
 }
 
-/** Avisa al servidor que pasó algo (nuevo viaje, cambio de estado, mensaje) para que mande el push a la otra persona. */
-export function pushEvent(event: 'ride_new' | 'ride_wave' | 'ride_boost' | 'ride_update' | 'ride_chat' | 'delivery_chat', id: string, messageId?: string) {
+/** Avisa al servidor que pasó algo (nuevo viaje, cambio de estado, mensaje o llamada) para que mande el push a la otra persona. */
+export function pushEvent(event: 'ride_new' | 'ride_wave' | 'ride_boost' | 'ride_update' | 'ride_chat' | 'delivery_chat' | 'ride_call', id: string, messageId?: string) {
   (async () => {
     const t = await token();
     if (!t) return;

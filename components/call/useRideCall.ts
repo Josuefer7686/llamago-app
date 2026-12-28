@@ -5,6 +5,7 @@ import { arrayUnion, doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { haptics } from '@/utils/haptics';
 import { audio } from '@/utils/audio';
+import { pushEvent } from '@/services/pushClient';
 
 export const MAX_CALL_SECONDS = 600; // 10 minutos máximo por llamada
 
@@ -122,6 +123,31 @@ export function useRideCall({
     return () => clearInterval(iv);
   }, [phase, endCall]);
 
+  // Tono y vibración repetitiva mientras entra una llamada (como llamada real de teléfono)
+  useEffect(() => {
+    if (phase !== 'ringing') return;
+    const ring = () => {
+      haptics.driverIncoming();
+      audio.messageReceived();
+    };
+    const iv = window.setInterval(ring, 2400);
+    return () => window.clearInterval(iv);
+  }, [phase]);
+
+  // Mantener pantalla encendida durante una llamada activa en Capacitor
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const keepAwake = (window as unknown as {
+      Capacitor?: { Plugins?: { KeepAwake?: { keepAwake: () => Promise<void>; allowSleep: () => Promise<void> } } };
+    }).Capacitor?.Plugins?.KeepAwake;
+    if (!keepAwake) return;
+    if (phase !== 'idle') {
+      void keepAwake.keepAwake().catch(() => {});
+    } else {
+      void keepAwake.allowSleep().catch(() => {});
+    }
+  }, [phase]);
+
   // Limpiar pistas de audio si el viaje termina o cambia
   useEffect(() => {
     return () => {
@@ -206,6 +232,8 @@ export function useRideCall({
             calleeIce: [],
           },
         });
+        // Avisar por push de alta prioridad (canal llamago_calls_v1) para que suene aunque esté en segundo plano
+        pushEvent('ride_call', rideId);
       } catch (err) {
         cleanupMedia();
         setPhase('idle');

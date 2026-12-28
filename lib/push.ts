@@ -114,9 +114,15 @@ export async function sendPush(uids: string[], payload: PushPayload): Promise<nu
                   ? {}
                   : {
                       notification: {
-                        channelId: payload.urgent ? 'llamago_rides_chime_v2' : 'llamago_wallet_v1',
+                        channelId:
+                          payload.pushType === 'ride_call'
+                            ? 'llamago_calls_v1'
+                            : payload.urgent
+                              ? 'llamago_rides_chime_v2'
+                              : 'llamago_wallet_v1',
                         sound: 'default',
-                        priority: payload.urgent ? 'max' : 'high',
+                        priority: payload.urgent || payload.pushType === 'ride_call' ? 'max' : 'high',
+                        visibility: 'public',
                       },
                     }),
               },
