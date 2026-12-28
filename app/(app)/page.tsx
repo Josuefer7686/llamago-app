@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { useAppStore } from '@/store/useAppStore';
 import { auth, db, isFirebaseConfigured } from '@/lib/firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
@@ -10,20 +11,22 @@ import { LoginView } from '@/components/views/LoginView';
 import { RegisterView } from '@/components/views/RegisterView';
 import { RoleSelectionView } from '@/components/views/RoleSelectionView';
 import { MainAppView } from '@/components/views/MainAppView';
-import dynamic from 'next/dynamic';
 import { SmartPwaInstallModal } from '@/components/modals/SmartPwaInstallModal';
 import { captureRefFromUrl } from '@/services/rewardsClient';
 import { MAINTENANCE } from '@/lib/appVersion';
 
-export default function App() {
-  const { currentView, setCurrentView, user, loginUser } = useAppStore();
+const INTRO_DURATION_MS = 3400;
 
-  // Register Service Worker and actively check for updates to refresh installed PWAs
+export default function App() {
+  const { currentView, setCurrentView, loginUser } = useAppStore();
+  const splashDoneRef = useRef(false);
+  const pendingPostSplashViewRef = useRef<'MAIN_APP' | 'ROLE_SELECTION' | 'LOGIN' | null>(null);
+
   // Link de invitación de un conductor (?ref=...): se guarda para cuando el pasajero se registre
   useEffect(() => { captureRefFromUrl(); }, []);
 
   // Respaldo en cliente: si el CDN o el proxy no redirigen en el servidor, los navegadores Android
-  // van directo a /descargar-apk (iOS y escritorio siguen en la PWA).
+  // van directo a /descargar-apk (iOS, app nativa Capacitor y escritorio siguen en la app).
   useEffect(() => {
     const ua = (navigator.userAgent || '').toLowerCase();
     const isCapacitorParam = new URLSearchParams(window.location.search).get('app') === 'capacitor';
@@ -40,20 +43,16 @@ export default function App() {
   useEffect(() => {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').then((registration) => {
-        // Trigger active update check immediately upon opening the app
         registration.update();
       }).catch((err) => {
         console.warn('SW registration failed:', err);
       });
 
-      // When the new Service Worker activates and claims control, reload to show new logo & code
       let refreshing = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (refreshing) return;
-        // Nunca recargar en medio de un viaje: se aplica al terminar o al abrir la app de nuevo.
         const { activeTrip, passengerState, driverState } = useAppStore.getState();
         const inTrip = Boolean(activeTrip) || (passengerState !== 'IDLE' && passengerState !== 'LOCATION_READY' && passengerState !== 'LOCATION_LOADING') || !['OFFLINE', 'ONLINE', 'TRIP_COMPLETED'].includes(driverState);
-        // Tampoco mientras el conductor completa su registro (fotos en curso)
         const busy = (window as unknown as { __llamagoBusy?: number }).__llamagoBusy ?? 0;
         if (inTrip || busy > 0) return;
         refreshing = true;
@@ -62,24 +61,20 @@ export default function App() {
     }
   }, []);
 
-  // Firebase Auth session observer
+  // Firebase Auth session observer (hidrata en paralelo mientras corre la intro de JEFAR)
   useEffect(() => {
     if (!isFirebaseConfigured()) return;
 
-    // La primera respuesta de Firebase es la de "al abrir la app": solo ahí se comprueba que la
-    // cuenta siga existiendo, así nunca se expulsa a alguien que se está registrando.
     let isBoot = true;
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       const state = useAppStore.getState();
       const boot = isBoot;
       isBoot = false;
       if (boot) {
-        // Reinicio general: la sesión de Firebase de antes de la nueva época se cierra
         if (firebaseUser && state.resetNotice) {
           await signOut(auth).catch(() => {});
           return;
         }
-        // La cuenta guardada en el teléfono ya no existe (borrada de la base de datos)
         if (!firebaseUser && state.user) {
           state.forceReset();
           return;
@@ -91,14 +86,19 @@ export default function App() {
           if (userDoc.exists()) {
             const profileData = userDoc.data() as any;
             const current = useAppStore.getState().currentView;
-            if (current === 'SPLASH') {
-              const cleanPhone = (profileData.phone || '').replace(/[^0-9]/g, '');
-              const hasPhone = cleanPhone.length >= 8 && cleanPhone !== '59170000000';
-              const hasRole = profileData.hasSelectedRole === true || (Boolean(profileData.role) && hasPhone);
-              loginUser(profileData, hasRole ? 'MAIN_APP' : 'ROLE_SELECTION');
+            const cleanPhone = (profileData.phone || '').replace(/[^0-9]/g, '');
+            const hasPhone = cleanPhone.length >= 8 && cleanPhone !== '59170000000';
+            const hasRole = profileData.hasSelectedRole === true || (Boolean(profileData.role) && hasPhone);
+            const target = hasRole ? 'MAIN_APP' : 'ROLE_SELECTION';
+
+            if (current === 'SPLASH' && !splashDoneRef.current) {
+              // Guardar sesión en store sin cortar la intro de JEFAR antes de tiempo
+              loginUser(profileData, 'SPLASH');
+              pendingPostSplashViewRef.current = target;
+            } else if (current === 'SPLASH') {
+              loginUser(profileData, target);
             }
           } else if (boot) {
-            // Hay sesión pero su perfil ya no está en la base de datos: se cierra
             await signOut(auth).catch(() => {});
             useAppStore.getState().forceReset();
           }
@@ -111,35 +111,41 @@ export default function App() {
     return () => unsubscribe();
   }, [loginUser]);
 
+  // Temporizador limpio de la intro de JEFAR antes de entrar a Login o MainApp
   useEffect(() => {
-    // Simulate Splash Screen delay and redirect based on login session
     if (currentView === 'SPLASH') {
+      splashDoneRef.current = false;
       const timer = setTimeout(() => {
+        splashDoneRef.current = true;
+        if (pendingPostSplashViewRef.current) {
+          const target = pendingPostSplashViewRef.current;
+          pendingPostSplashViewRef.current = null;
+          setCurrentView(target);
+          return;
+        }
         const activeUser = useAppStore.getState().user;
         if (activeUser) {
           const cleanPhone = (activeUser.phone || '').replace(/[^0-9]/g, '');
           const hasPhone = cleanPhone.length >= 8 && cleanPhone !== '59170000000';
           const hasRole = activeUser.hasSelectedRole === true || (Boolean(activeUser.role) && hasPhone);
-          if (hasRole) {
-            setCurrentView('MAIN_APP');
-          } else {
-            setCurrentView('ROLE_SELECTION');
-          }
+          setCurrentView(hasRole ? 'MAIN_APP' : 'ROLE_SELECTION');
         } else {
           setCurrentView('LOGIN');
         }
-      }, 2000);
+      }, INTRO_DURATION_MS);
       return () => clearTimeout(timer);
     }
   }, [currentView, setCurrentView]);
 
   return (
-    <main className="w-full h-full h-[100dvh] relative bg-background text-white flex flex-col overflow-hidden select-none">
-      {currentView === 'SPLASH' && <SplashView />}
-      {currentView === 'LOGIN' && <LoginView />}
-      {currentView === 'REGISTER' && <RegisterView />}
-      {currentView === 'ROLE_SELECTION' && <RoleSelectionView />}
-      {currentView === 'MAIN_APP' && <MainAppView />}
+    <main className="relative flex h-full h-[100dvh] w-full select-none flex-col overflow-hidden bg-background text-white">
+      <AnimatePresence mode="wait">
+        {currentView === 'SPLASH' && <SplashView key="splash" />}
+        {currentView === 'LOGIN' && <LoginView key="login" />}
+        {currentView === 'REGISTER' && <RegisterView key="register" />}
+        {currentView === 'ROLE_SELECTION' && <RoleSelectionView key="role" />}
+        {currentView === 'MAIN_APP' && <MainAppView key="main" />}
+      </AnimatePresence>
 
       <SmartPwaInstallModal />
 

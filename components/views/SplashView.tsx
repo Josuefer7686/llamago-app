@@ -1,53 +1,49 @@
 'use client';
 
 import { motion } from 'motion/react';
+import { IosSpinner } from '@/components/shared/IosSpinner';
 
 export const SplashView = () => {
   return (
-    <div className="w-full h-full min-h-screen bg-background flex flex-col items-center justify-between p-8 relative overflow-hidden select-none">
-      {/* Background ambient gold glows */}
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 bg-gold-primary/10 blur-[100px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 w-48 h-48 bg-gold-primary/5 blur-[80px] rounded-full pointer-events-none" />
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, scale: 1.02 }}
+      transition={{ duration: 0.35, ease: [0.23, 1, 0.32, 1] }}
+      className="relative flex h-full min-h-[100dvh] w-full select-none flex-col items-center justify-between overflow-hidden bg-black px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))]"
+    >
+      {/* Espacio superior para centrar ópticamente la intro de JEFAR */}
+      <div className="h-8" aria-hidden />
 
-      <div className="flex-1 flex flex-col items-center justify-center text-center z-10">
-        <motion.div
-          initial={{ scale: 0.8, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-          className="flex flex-col items-center"
-        >
-          {/* Official LlamaGO Logo with Ambient Aura Glow */}
-          <div className="relative mb-5 flex w-[min(58vw,230px)] items-center justify-center">
-            <div className="absolute inset-0 rounded-full bg-gold-primary/20 blur-3xl animate-pulse" />
-            <img
-              src="/wordmark.png"
-              alt="LlamaGO: pide, viaja y disfruta"
-              className="relative z-10 h-auto w-full"
-            />
-          </div>
-
-          {/* Slogan */}
-          <motion.p
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3, duration: 0.6 }}
-            className="text-text-secondary text-xs font-bold tracking-[0.2em] uppercase"
-          >
-            Tu transporte, más cerca • Bolivia
-          </motion.p>
-        </motion.div>
-      </div>
-
-      {/* Loading Spinner / Indicator */}
+      {/* Intro animada oficial de JEFAR integrada sin bordes sobre negro puro */}
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.8 }}
-        className="flex flex-col items-center gap-3 z-10 pb-6"
+        initial={{ opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.45, ease: [0.23, 1, 0.32, 1] }}
+        className="relative flex w-full max-w-[380px] flex-1 items-center justify-center"
       >
-        <div className="w-6 h-6 border-2 border-gold-primary border-t-transparent rounded-full animate-spin" />
-        <span className="text-xs text-text-secondary tracking-widest uppercase font-semibold">Riberalta · Santa Cruz • Bolivia</span>
+        <picture className="block w-full">
+          <source srcSet="/jefar-intro.webp" type="image/webp" />
+          <img
+            src="/jefar-intro.gif"
+            alt="JEFAR · LlamaGO"
+            className="mx-auto h-auto w-full max-w-[360px] object-contain"
+          />
+        </picture>
       </motion.div>
-    </div>
+
+      {/* Pie minimalista estilo iOS */}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.35, duration: 0.4, ease: [0.23, 1, 0.32, 1] }}
+        className="flex flex-col items-center gap-3 pb-2"
+      >
+        <IosSpinner size="sm" color="gold" />
+        <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-white/45">
+          LlamaGO · By JEFAR
+        </p>
+      </motion.div>
+    </motion.div>
   );
 };
