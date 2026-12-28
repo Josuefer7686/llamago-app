@@ -52,22 +52,28 @@ export function CapacitorNativeBridge() {
     const appPlugin = cap?.Plugins?.App;
     if (!cap?.isNativePlatform?.() || !appPlugin?.addListener) return;
 
-    let handle: { remove: () => Promise<void> } | null = null;
-    void appPlugin
-      .addListener('backButton', ({ canGoBack }) => {
-        if (canGoBack && window.history.length > 1) {
-          window.history.back();
-        } else if (appPlugin.minimizeApp) {
-          void appPlugin.minimizeApp().catch(() => {});
-        }
-      })
-      .then((h) => {
-        handle = h;
-      })
-      .catch(() => {});
+    let handle: { remove?: () => void | Promise<void> } | null = null;
+    try {
+      const maybePromise = appPlugin.addListener('backButton', ({ canGoBack }) => {
+        try {
+          if (canGoBack && window.history.length > 1) {
+            window.history.back();
+          } else if (appPlugin.minimizeApp) {
+            void Promise.resolve(appPlugin.minimizeApp()).catch(() => {});
+          }
+        } catch { /* ignorar */ }
+      });
+      void Promise.resolve(maybePromise)
+        .then((h) => {
+          handle = h || null;
+        })
+        .catch(() => {});
+    } catch { /* ignorar */ }
 
     return () => {
-      void handle?.remove().catch(() => {});
+      try {
+        if (handle?.remove) void Promise.resolve(handle.remove()).catch(() => {});
+      } catch { /* ignorar */ }
     };
   }, []);
 
