@@ -77,12 +77,20 @@ async function registerNativeFcm(requestIfNeeded: boolean): Promise<PushEnableRe
   if (!t) return { ok: false, reason: 'failed' };
 
   try {
-    let perm = await push.checkPermissions();
-    if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') {
-      if (!requestIfNeeded) return { ok: false, reason: 'denied' };
-      perm = await push.requestPermissions();
+    // En la build 30 (2.1.2, UA "LlamaGOApp/2.0"), R8 ofuscó @CapacitorPlugin y checkPermissions()
+    // lanza NPE en Android 13+. En esa build omitimos checkPermissions/requestPermissions y
+    // llamamos directo a register() para evitar el crash al instante sin esperar actualización.
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+    const isBrokenR8Build = ua.includes('LlamaGOApp/2.0');
+
+    if (!isBrokenR8Build) {
+      let perm = await push.checkPermissions();
+      if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') {
+        if (!requestIfNeeded) return { ok: false, reason: 'denied' };
+        perm = await push.requestPermissions();
+      }
+      if (perm.receive !== 'granted') return { ok: false, reason: 'denied' };
     }
-    if (perm.receive !== 'granted') return { ok: false, reason: 'denied' };
 
     if (!nativePushListenerAttached) {
       nativePushListenerAttached = true;
@@ -94,7 +102,7 @@ async function registerNativeFcm(requestIfNeeded: boolean): Promise<PushEnableRe
         await fetch('/api/push/fcm', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${freshToken}` },
-          body: JSON.stringify({ token: fcmToken, appVersion: '2.1.0', versionCode: 28 }),
+          body: JSON.stringify({ token: fcmToken, appVersion: '2.1.3', versionCode: 31 }),
         }).catch(() => {});
       });
     }
