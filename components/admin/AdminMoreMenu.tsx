@@ -9,7 +9,6 @@ import {
   MapPin,
   MessageSquareText,
   Radio,
-  ShieldCheck,
   Store,
   Tag,
   Trophy,
@@ -35,7 +34,6 @@ const TOOL_ITEMS: { id: string; label: string; icon: typeof Radio; accent?: stri
   { id: 'rewards', label: 'Recompensas', icon: Trophy },
   { id: 'delivery', label: 'Restaurantes, tiendas y menú', icon: UtensilsCrossed },
   { id: 'requests', label: 'Negocios nuevos', icon: Store },
-  { id: 'playtest', label: 'Prueba Play Store', icon: ShieldCheck, accent: 'text-[#22C55E]' },
   { id: 'unfinished', label: 'Sin terminar verificación', icon: UserX },
   { id: 'errors', label: 'Errores de la app', icon: Bug, accent: 'text-[#F43F5E]' },
 ];

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, Eraser, Flame, LayoutDashboard, LogOut, MapPin, Menu, MessageCircle, MessageSquareText, Bug, Radio, Share2, ShieldCheck, Store, Tag, Trophy, UserX, UtensilsCrossed } from 'lucide-react';
+import { BellRing, Eraser, Flame, LayoutDashboard, LogOut, MapPin, Menu, MessageCircle, MessageSquareText, Bug, Radio, Share2, Store, Tag, Trophy, UserX, UtensilsCrossed } from 'lucide-react';
 import { ADMIN_COLLECTIONS, GROUP_LABELS, type CollectionGroupId, findCollection } from '@/lib/adminCollections';
 import { canAccessSection, notifyNativeSessionLogout, notifyNativeSessionReady, resolveSafeSection, type ClientRole } from '@/lib/adminBridge';
 import { AdminLogin, type LoginSession } from './AdminLogin';
@@ -22,7 +22,6 @@ import { UnfinishedDrivers } from './UnfinishedDrivers';
 import { MessagesCenter } from './MessagesCenter';
 import { LiveMapView } from './LiveMapView';
 import { ErrorsView } from './ErrorsView';
-import { PlayReadinessView } from './PlayReadinessView';
 import { RideChatsView } from './RideChatsView';
 import { WhatsAppInbox, type WhatsAppChatSummary } from './WhatsAppInbox';
 import type { Names } from './ui';
@@ -87,7 +86,7 @@ export function AdminApp() {
   useEffect(() => {
     const read = () => {
       const h = window.location.hash.replace('#', '');
-      setView(h && (h === 'more' || h === 'social' || h === 'whatsapp' || h === 'ridechats' || h === 'playtest' || h === 'delivery' || h === 'places' || h === 'demand' || h === 'rewards' || h === 'fares' || h === 'unfinished' || h === 'messages' || h === 'livemap' || h === 'errors' || h === 'requests' || findCollection(h)) ? h : 'overview');
+      setView(h && (h === 'more' || h === 'social' || h === 'whatsapp' || h === 'ridechats' || h === 'delivery' || h === 'places' || h === 'demand' || h === 'rewards' || h === 'fares' || h === 'unfinished' || h === 'messages' || h === 'livemap' || h === 'errors' || h === 'requests' || findCollection(h)) ? h : 'overview');
     };
     read();
     window.addEventListener('hashchange', read);
@@ -218,7 +217,7 @@ export function AdminApp() {
     );
   }
 
-  const current = view === 'more' || view === 'overview' || view === 'social' || view === 'whatsapp' || view === 'ridechats' || view === 'playtest' || view === 'delivery' || view === 'places' || view === 'demand' || view === 'rewards' || view === 'fares' || view === 'unfinished' || view === 'messages' || view === 'errors' || view === 'livemap' || view === 'requests' ? null : findCollection(view) ?? null;
+  const current = view === 'more' || view === 'overview' || view === 'social' || view === 'whatsapp' || view === 'ridechats' || view === 'delivery' || view === 'places' || view === 'demand' || view === 'rewards' || view === 'fares' || view === 'unfinished' || view === 'messages' || view === 'errors' || view === 'livemap' || view === 'requests' ? null : findCollection(view) ?? null;
   const groups = (Object.keys(GROUP_LABELS) as CollectionGroupId[]).map((g) => ({
     id: g,
     items: ADMIN_COLLECTIONS.filter((c) => c.group === g),
@@ -304,10 +303,6 @@ export function AdminApp() {
           </button>
           {!isManager && (
           <>
-          <button onClick={() => go('playtest')} aria-current={view === 'playtest' ? 'page' : undefined}
-            className={`mt-1 flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-[15px] transition-colors ${view === 'playtest' ? 'bg-gold-primary/15 font-bold text-gold-light' : 'text-white/80 hover:bg-white/[0.05]'}`}>
-            <ShieldCheck className="h-4 w-4" aria-hidden /> Prueba Play Store
-          </button>
           <button onClick={() => go('rewards')} aria-current={view === 'rewards' ? 'page' : undefined}
             className={`mt-1 flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-[15px] transition-colors ${view === 'rewards' ? 'bg-gold-primary/15 font-bold text-gold-light' : 'text-white/80 hover:bg-white/[0.05]'}`}>
             <Trophy className="h-4 w-4" aria-hidden /> Recompensas
@@ -390,8 +385,6 @@ export function AdminApp() {
             />
           ) : view === 'ridechats' ? (
             <RideChatsView onUnauthorized={loggedOut} />
-          ) : view === 'playtest' ? (
-            <PlayReadinessView onUnauthorized={loggedOut} />
           ) : view === 'delivery' ? (
             <DeliveryManager onUnauthorized={loggedOut} />
           ) : view === 'requests' ? (

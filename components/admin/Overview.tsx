@@ -7,7 +7,6 @@ import { useLiveCollection } from './useLiveCollection';
 import { WeatherControl } from './WeatherControl';
 import { LiveBalance } from './LiveBalance';
 import { AppVersionsCard } from './AppVersionsCard';
-import { PlayAccessCard } from './PlayAccessCard';
 
 function Row({ n, title, hint, onOpen }: { n: number | string; title: string; hint: string; onOpen: () => void }) {
   return (
@@ -59,8 +58,6 @@ export function Overview({ names, onOpen, onUnauthorized }: { names: Names; onOp
       </header>
 
       <LiveBalance onUnauthorized={onUnauthorized} />
-
-      <PlayAccessCard onUnauthorized={onUnauthorized} onOpenReport={() => onOpen('playtest')} />
 
       <AppVersionsCard onUnauthorized={onUnauthorized} />
 

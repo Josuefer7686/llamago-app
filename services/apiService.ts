@@ -666,6 +666,10 @@ export const apiService = {
         let userCred: UserCredential;
         if (cap?.isNativePlatform?.() && cap.Plugins?.FirebaseAuthentication?.signInWithGoogle) {
           try {
+            // Limpiar la cuenta previa en Google Play Services para mostrar SIEMPRE el selector de cuentas del teléfono
+            if (cap.Plugins.FirebaseAuthentication.signOut) {
+              await cap.Plugins.FirebaseAuthentication.signOut().catch(() => {});
+            }
             // Selector nativo de cuentas Google del teléfono (1 toque, sin navegador ni contraseña)
             const nativeRes = await cap.Plugins.FirebaseAuthentication.signInWithGoogle({
               skipNativeAuth: true,
@@ -690,6 +694,7 @@ export const apiService = {
           }
         } else {
           const provider = new GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: 'select_account' });
           userCred = await signInWithPopup(auth, provider);
         }
         const user = userCred.user;
@@ -761,6 +766,14 @@ export const apiService = {
    * Cerrar sesión en Firebase Auth
    */
   async logout(): Promise<void> {
+    if (typeof window !== 'undefined') {
+      const cap = (window as unknown as {
+        Capacitor?: { Plugins?: { FirebaseAuthentication?: { signOut?: () => Promise<void> } } };
+      }).Capacitor;
+      if (cap?.Plugins?.FirebaseAuthentication?.signOut) {
+        await cap.Plugins.FirebaseAuthentication.signOut().catch(() => {});
+      }
+    }
     if (isFirebaseConfigured()) {
       try {
         await signOut(auth);
