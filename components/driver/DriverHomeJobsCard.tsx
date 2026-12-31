@@ -6,7 +6,7 @@ import { motion } from 'motion/react';
 import { useAppStore } from '@/store/useAppStore';
 import { deliveryApi, deliveryService } from '@/services/deliveryService';
 import { errandsApi, errandsService, type ErrandOrderWeb, type OpenErrandWeb } from '@/services/errandsService';
-import { bs, fmtKm, type DeliveryOrder, type OpenOrder } from '@/lib/delivery';
+import { bs, fmtKm, roadKm, type DeliveryOrder, type OpenOrder } from '@/lib/delivery';
 import { startNav } from '@/lib/nav/store';
 import { audio } from '@/utils/audio';
 import { haptics } from '@/utils/haptics';
@@ -305,6 +305,12 @@ export function DriverHomeJobsCard({ isOnline, hasActiveTaxi, onJobStateChange }
   // 3. NUEVO MANDADO DISPONIBLE
   if (visibleErrands.length > 0) {
     const item = visibleErrands[0];
+    const isBike = user?.vehicleType === 'BICI';
+    const errandKm =
+      currentLocation && item.deliveryPlace
+        ? roadKm(currentLocation, { lat: item.deliveryPlace.lat, lng: item.deliveryPlace.lng })
+        : null;
+    const longErrandForBike = isBike && errandKm != null && errandKm > 3;
     const accept = async () => {
       setBusy(true);
       setErrMsg(null);
@@ -336,6 +342,11 @@ export function DriverHomeJobsCard({ isOnline, hasActiveTaxi, onJobStateChange }
           <p className="text-text-secondary truncate">Ir a: {item.storeName}</p>
           <p className="text-gold-light font-semibold truncate">Entregar en: {item.deliveryName} ({item.passengerName})</p>
         </div>
+        {longErrandForBike && errandKm != null && (
+          <p className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-[11px] leading-snug text-amber-200">
+            <strong className="font-extrabold text-amber-300">🚲 Distancia larga ({fmtKm(errandKm)}):</strong> el pago sube según km y tiempo de espera. Tú decides si aceptarlo.
+          </p>
+        )}
         {errMsg && <p className="rounded-xl bg-rose-500/15 px-3 py-2 text-xs text-rose-200">{errMsg}</p>}
         <div className="flex gap-2">
           <button
@@ -361,6 +372,10 @@ export function DriverHomeJobsCard({ isOnline, hasActiveTaxi, onJobStateChange }
   // 4. NUEVO DELIVERY DISPONIBLE
   if (visibleDeliveries.length > 0) {
     const job = visibleDeliveries[0];
+    const isBike = user?.vehicleType === 'BICI';
+    const toRestKm = currentLocation ? roadKm(currentLocation, job.restaurantLoc) : 0;
+    const totalDelKm = Math.round((toRestKm + job.distanceKm) * 10) / 10;
+    const longDelForBike = isBike && totalDelKm > 3;
     const accept = async () => {
       setBusy(true);
       setErrMsg(null);
@@ -397,6 +412,11 @@ export function DriverHomeJobsCard({ isOnline, hasActiveTaxi, onJobStateChange }
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Pagado por QR · No pagues ni cobres efectivo
           </p>
         </div>
+        {longDelForBike && (
+          <p className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-[11px] leading-snug text-amber-200">
+            <strong className="font-extrabold text-amber-300">🚲 Distancia larga ({fmtKm(totalDelKm)}):</strong> te paga más por el recorrido ({bs(job.deliveryFee)}). Tú decides si aceptarlo.
+          </p>
+        )}
         {errMsg && <p className="rounded-xl bg-rose-500/15 px-3 py-2 text-xs text-rose-200">{errMsg}</p>}
         <div className="flex gap-2">
           <button

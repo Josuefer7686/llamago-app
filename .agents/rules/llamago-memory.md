@@ -12,6 +12,7 @@ description: Memoria persistente, estilo de trabajo, reglas de oro y contexto op
 - Habla en **español claro, informal y corto**, sin jerga técnica innecesaria.
 - Entrega cosas **terminadas, completas y verificadas**. Di siempre de forma honesta qué verificaste y qué NO verificaste.
 - **Diseño no genérico:** identidad negro + dorado pulido, animaciones con intención. Usa las skills de diseño instaladas (`impeccable`, `design-taste-frontend`, `emil-design-eng`, `mobile-native`, `apple-design`, `gestures`, `animate`, `choreograph`, `break-ui`).
+- **Regla global de diseño adaptable (PWA y app nativa):** toda pantalla, modal, sheet, header y tarjeta debe verse completa y sin deformarse en cualquier celular (corto, largo, ancho o angosto, desde 320px). Los modales/sheets SIEMPRE se renderizan por encima de todo (`createPortal` + `z-[999]`, `max-h-[86dvh]`, `flex-col` con cuerpo scrolleable y `pb-safe`) para que nunca queden cortados ni tapados por otras capas.
 - **Simplicidad extrema:** usuarios poco técnicos en Riberalta → menos pasos, palabras claras, botones grandes.
 - **Cero rastros de "RiberGO":** nunca reintroducir el nombre viejo en código, textos, imágenes ni docs (solo el username interno de Telegram `@RiberGoBot` no se puede cambiar; nombre visible "LlamaGO Admin Bot").
 - **Antes de borrar datos reales de producción o enviar mensajes a usuarios reales, pregunta siempre al dueño.**
@@ -28,6 +29,7 @@ description: Memoria persistente, estilo de trabajo, reglas de oro y contexto op
   4. Scripts temporales con `firebase-admin` leyendo `FIREBASE_SERVICE_ACCOUNT_B64` de `.env.local` (borrar el script temporal y datos de prueba al terminar).
 - **Consultas de Firestore:** solo igualdad y filtrar en memoria (evita requerir índices compuestos).
 - **Reglas de Firestore:** `node scripts/publish-rules.mjs` publica `firestore.rules`; `npm run test:rules` corre las 32 pruebas (requiere Java).
+- **Prueba cerrada aislada ("hagamos una prueba"):** `npm run test:closed` corre el flujo end-to-end contra el Emulador local de Firestore (sin tocar producción ni molestar a usuarios reales; requiere Java).
 - **Mantenimiento BD:** `node scripts/db-maintenance.mjs counts | backup | wipe --yes <col> | reset-all --yes`. `node scripts/seed-delivery.mjs [--remove]` maneja los 4 negocios demo. `node scripts/seed-rewards.mjs` siembra recompensas.
 
 ## 3. Reglas de Negocio y Seguridad (NO ROMPER)

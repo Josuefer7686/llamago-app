@@ -59,7 +59,8 @@ export function middleware(req: NextRequest) {
     ua.startsWith('dart/') ||
     ua.includes('llamagoapp') ||
     ua.includes('capacitor');
-  const isAndroidBrowser = ua.includes('android') && !isNativeApp;
+  const isDevLocal = process.env.NODE_ENV === 'development';
+  const isAndroidBrowser = !isDevLocal && ua.includes('android') && !isNativeApp;
   const isExcludedPath =
     pathname.startsWith('/admin') ||
     pathname.startsWith('/restaurante') ||

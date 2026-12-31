@@ -19,10 +19,12 @@ import {
   HelpCircle,
   Home,
   Image as ImageIcon,
+  Loader2,
   Lock,
   LogOut,
   MapPin,
   MessageCircle,
+  Navigation,
   PencilLine,
   Plus,
   QrCode,
@@ -37,7 +39,7 @@ import {
 import { haptics } from '@/utils/haptics';
 import { audio } from '@/utils/audio';
 import { notifications } from '@/utils/notifications';
-import { enablePush, getPromoPref, setPromoPref } from '@/services/pushClient';
+import { checkPushPermissionAsync, enablePush, getPromoPref, setPromoPref } from '@/services/pushClient';
 import { usePwa } from '@/utils/pwa';
 import { APP_VERSION } from '@/lib/appVersion';
 import { DriverVehicleModal } from '@/components/modals/DriverVehicleModal';
@@ -50,6 +52,8 @@ interface SavedPlace {
   label: string;
   address: string;
   kind: 'home' | 'work' | 'other';
+  lat?: number;
+  lng?: number;
 }
 
 const PLACES_KEY = 'llamago_saved_places_v1';
@@ -58,7 +62,7 @@ const SUPPORT_WA = '59173996252';
 const FAQS = [
   {
     q: '¿Cómo se calculan las tarifas?',
-    a: 'En Riberalta la tarifa se calcula por distancia real de calle: Mototaxi desde Bs 8, Auto desde Bs 15 y Motocar desde Bs 25. Siempre ves el precio antes de pedir.',
+    a: 'En Riberalta la tarifa se calcula por distancia real de calle: Mototaxi desde Bs 5 y Auto desde Bs 10. Siempre ves el precio antes de pedir.',
   },
   {
     q: '¿Cómo funciona el pago en Delivery?',
@@ -118,6 +122,16 @@ export const ProfileView = () => {
   const [showVehicleModal, setShowVehicleModal] = useState(false);
   const { isStandalone } = usePwa();
 
+  useEffect(() => {
+    let alive = true;
+    void checkPushPermissionAsync().then((p) => {
+      if (alive) setNotifPermission(p);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const isPassenger = role === 'PASSENGER';
 
   // Modales funcionales
@@ -146,6 +160,9 @@ export const ProfileView = () => {
   const [newPlaceLabel, setNewPlaceLabel] = useState('');
   const [newPlaceAddress, setNewPlaceAddress] = useState('');
   const [newPlaceKind, setNewPlaceKind] = useState<'home' | 'work' | 'other'>('home');
+  const [newPlaceCoords, setNewPlaceCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locatingPlace, setLocatingPlace] = useState(false);
+  const [placeGpsMsg, setPlaceGpsMsg] = useState('');
 
   const [faqOpen, setFaqOpen] = useState<number | null>(0);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -241,9 +258,82 @@ export const ProfileView = () => {
     setPlaces(next);
     try {
       localStorage.setItem(PLACES_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event('llamago:saved-places-updated'));
     } catch {}
-    if (user?.id) {
+    if (user?.id && !user.id.startsWith('dev-tester-')) {
       await updateDoc(doc(db, 'users', user.id), { savedPlaces: next }).catch(() => {});
+    }
+  };
+
+  const handleCaptureGpsForPlace = async () => {
+    if (locatingPlace) return;
+    setLocatingPlace(true);
+    setPlaceGpsMsg('');
+    haptics.selection();
+
+    const getCoords = async (): Promise<{ lat: number; lng: number }> => {
+      const cap = (window as unknown as {
+        Capacitor?: {
+          isNativePlatform?: () => boolean;
+          Plugins?: {
+            Geolocation?: {
+              getCurrentPosition: (opts?: Record<string, unknown>) => Promise<{ coords: { latitude: number; longitude: number } }>;
+            };
+          };
+        };
+      }).Capacitor;
+
+      if (cap?.isNativePlatform?.() && cap.Plugins?.Geolocation) {
+        const pos = await cap.Plugins.Geolocation.getCurrentPosition({
+          enableHighAccuracy: true,
+          timeout: 12000,
+        });
+        return { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      }
+
+      return await new Promise((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject(new Error('GPS no disponible'));
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          (err) => reject(err),
+          { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }
+        );
+      });
+    };
+
+    try {
+      const coords = await getCoords();
+      setNewPlaceCoords(coords);
+
+      let readable = `Ubicación GPS (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`;
+      try {
+        const r = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${coords.lat}&lon=${coords.lng}&zoom=18&addressdetails=1`,
+          { headers: { 'Accept-Language': 'es' } }
+        );
+        if (r.ok) {
+          const d = await r.json();
+          const road = d?.address?.road || d?.address?.pedestrian || d?.address?.neighbourhood || d?.address?.suburb;
+          const house = d?.address?.house_number;
+          if (road) readable = house ? `${road} #${house}` : road;
+          else if (typeof d?.display_name === 'string') readable = d.display_name.split(',').slice(0, 2).join(', ');
+        }
+      } catch { /* fallback a coordenadas */ }
+
+      setNewPlaceAddress(readable);
+      if (!newPlaceLabel.trim()) {
+        setNewPlaceLabel(newPlaceKind === 'home' ? 'Casa' : newPlaceKind === 'work' ? 'Trabajo' : 'Mi ubicación');
+      }
+      setPlaceGpsMsg('Ubicación GPS exacta capturada ✓');
+      haptics.success();
+    } catch {
+      haptics.error();
+      setPlaceGpsMsg('No se pudo obtener tu GPS. Activa la ubicación o escribe la dirección.');
+    } finally {
+      setLocatingPlace(false);
     }
   };
 
@@ -254,21 +344,30 @@ export const ProfileView = () => {
     haptics.success();
     const next: SavedPlace[] = [
       ...places,
-      { id: `pl-${Date.now()}`, label, address, kind: newPlaceKind },
+      {
+        id: `pl-${Date.now()}`,
+        label,
+        address,
+        kind: newPlaceKind,
+        ...(newPlaceCoords ? { lat: newPlaceCoords.lat, lng: newPlaceCoords.lng } : {}),
+      },
     ];
     setNewPlaceLabel('');
     setNewPlaceAddress('');
+    setNewPlaceCoords(null);
+    setPlaceGpsMsg('');
     await persistPlaces(next);
   };
 
   const handleGoToSavedPlace = (p: SavedPlace) => {
     haptics.impact();
+    const hasCoords = typeof p.lat === 'number' && typeof p.lng === 'number';
     setDestination({
-      lat: regionNow.center.lat,
-      lng: regionNow.center.lng,
-      name: `${p.label} (${p.address})`,
+      lat: hasCoords ? (p.lat as number) : regionNow.center.lat,
+      lng: hasCoords ? (p.lng as number) : regionNow.center.lng,
+      name: p.label,
       address: p.address,
-      isCustom: true,
+      isCustom: !hasCoords,
     });
     setPassengerState('CONFIRMING');
     setActiveModal(null);
@@ -314,8 +413,8 @@ export const ProfileView = () => {
           )}
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <h3 className="truncate text-[16.5px] font-extrabold text-white">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h3 className="text-[15.5px] leading-tight font-extrabold text-white break-words">
                 {user?.name || 'Usuario LlamaGO'}
               </h3>
               <span className="shrink-0 rounded-full bg-[#FFEB12]/16 px-2 py-0.5 text-[9.5px] font-black uppercase text-[#FFEB12]">
@@ -348,7 +447,9 @@ export const ProfileView = () => {
               </div>
               <div className="min-w-0">
                 <p className="text-[13.5px] font-extrabold text-white truncate">
-                  {user?.vehicleType === 'MOTOCAR'
+                  {user?.vehicleType === 'BICI'
+                    ? 'Bicicleta · Delivery y Mandados'
+                    : user?.vehicleType === 'MOTOCAR'
                     ? 'Motocar de Carga'
                     : user?.vehicleType === 'TAXI_AUTO'
                     ? 'Taxi en Automóvil'
@@ -751,9 +852,19 @@ export const ProfileView = () => {
                         <Icon className="h-4 w-4" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-extrabold text-white">{p.label}</p>
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-xs font-extrabold text-white">{p.label}</p>
+                          {typeof p.lat === 'number' && (
+                            <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-300">
+                              GPS
+                            </span>
+                          )}
+                        </div>
                         <p className="truncate text-[11px] text-[#A8A8A0]">{p.address}</p>
                       </div>
+                      <span className="shrink-0 rounded-full bg-[#FFEB12]/16 px-2.5 py-1 text-[10px] font-black text-[#FFEB12]">
+                        Ir →
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -792,6 +903,20 @@ export const ProfileView = () => {
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              disabled={locatingPlace}
+              onClick={() => void handleCaptureGpsForPlace()}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#FFEB12]/40 bg-[#FFEB12]/12 px-3 py-2.5 text-xs font-extrabold text-[#FFEB12] transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {locatingPlace ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Navigation className="h-3.5 w-3.5" />}
+              <span>{locatingPlace ? 'Obteniendo GPS exacto…' : 'Usar mi ubicación GPS exacta'}</span>
+            </button>
+            {placeGpsMsg && (
+              <p className={`text-[11px] font-semibold ${newPlaceCoords ? 'text-emerald-400' : 'text-amber-300'}`}>
+                {placeGpsMsg}
+              </p>
+            )}
             <input
               type="text"
               value={newPlaceLabel}
@@ -802,7 +927,10 @@ export const ProfileView = () => {
             <input
               type="text"
               value={newPlaceAddress}
-              onChange={(e) => setNewPlaceAddress(e.target.value)}
+              onChange={(e) => {
+                setNewPlaceAddress(e.target.value);
+                setNewPlaceCoords(null);
+              }}
               placeholder="Dirección o referencia (ej. Av. Beni esq. 6)"
               className="h-10 w-full rounded-xl border border-white/12 bg-[#181915] px-3 text-xs text-white placeholder:text-[#8E8E86] focus:border-[#FFEB12]/60 focus:outline-none"
             />
@@ -819,43 +947,46 @@ export const ProfileView = () => {
         </div>
       </IosModal>
 
-      {/* MODAL: MÉTODOS DE PAGO */}
-      <IosModal isOpen={activeModal === 'PAYMENTS'} onClose={() => setActiveModal(null)} title="Métodos de pago">
+      {/* MODAL: MÉTODOS DE PAGO (solo informativo, sin selección) */}
+      <IosModal isOpen={activeModal === 'PAYMENTS'} onClose={() => setActiveModal(null)} title="Cómo se paga en LlamaGO">
         <div className="space-y-3 text-white">
-          <p className="text-xs text-[#A8A8A0]">
-            En LlamaGO pagas de forma sencilla y sin tarjetas obligatorias:
+          <p className="text-xs leading-relaxed text-[#A8A8A0]">
+            En LlamaGO no necesitas registrar tarjetas de crédito ni débito. Según el servicio que uses, pagas así:
           </p>
-          {[
-            { id: 'CASH' as const, icon: DollarSign, title: 'Efectivo en Bolivianos (Bs)', sub: 'Pagas al conductor al llegar a tu destino' },
-            { id: 'QR' as const, icon: QrCode, title: 'Pago por QR Bolivia', sub: 'Delivery 100 % prepago por QR · Yasta y bancos' },
-          ].map((m) => {
-            const Icon = m.icon;
-            const active = preferences.paymentMethod === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => {
-                  haptics.selection();
-                  setPaymentMethod(m.id);
-                }}
-                className={`w-full p-4 rounded-2xl border text-left flex items-center justify-between transition ${
-                  active ? 'bg-[#FFEB12]/12 border-[#FFEB12] text-white' : 'bg-[#181915] border-white/10 text-white'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFEB12]/16 text-[#FFEB12]">
-                    <Icon className="w-5 h-5" />
-                  </span>
-                  <div>
-                    <p className="text-xs font-extrabold">{m.title}</p>
-                    <p className="text-[11px] text-[#A8A8A0]">{m.sub}</p>
-                  </div>
-                </div>
-                {active && <Check className="w-5 h-5 text-[#FFEB12]" />}
-              </button>
-            );
-          })}
+
+          <div className="rounded-2xl border border-white/10 bg-[#181915] p-4 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFEB12]/14 text-[#FFEB12]">
+                  <DollarSign className="w-4 h-4" />
+                </span>
+                <p className="text-xs font-extrabold text-white">Efectivo en Bolivianos (Bs)</p>
+              </div>
+              <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] font-bold text-white/75">
+                Viajes
+              </span>
+            </div>
+            <p className="text-[11px] leading-relaxed text-[#A8A8A0] pl-11">
+              Pagas directo al conductor al llegar a tu destino, sin recargos ocultos.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-[#181915] p-4 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFEB12]/14 text-[#FFEB12]">
+                  <QrCode className="w-4 h-4" />
+                </span>
+                <p className="text-xs font-extrabold text-white">Pago por QR Bolivia</p>
+              </div>
+              <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] font-bold text-white/75">
+                Delivery y Mandados
+              </span>
+            </div>
+            <p className="text-[11px] leading-relaxed text-[#A8A8A0] pl-11">
+              Los pedidos de comida y tiendas son 100 % prepago por QR (Yasta y cualquier banco). El repartidor solo entrega en tu puerta.
+            </p>
+          </div>
         </div>
       </IosModal>
 

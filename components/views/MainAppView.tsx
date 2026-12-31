@@ -173,7 +173,11 @@ function MainAppInner() {
 /** Los conductores entran a la app solo con identidad verificada. */
 export function MainAppView() {
   const role = useAppStore((s) => s.role);
-  return role === 'DRIVER' ? (
+  const uid = useAppStore((s) => s.user?.id);
+  const isLocalDevTester =
+    process.env.NODE_ENV === 'development' &&
+    uid === 'dev-tester-driver';
+  return role === 'DRIVER' && !isLocalDevTester ? (
     <DriverVerificationGate>
       <MainAppInner />
     </DriverVerificationGate>

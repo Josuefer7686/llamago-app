@@ -2,8 +2,8 @@ import 'server-only';
 import type { Firestore } from 'firebase-admin/firestore';
 
 export type VerificationStatus = 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'BANNED';
-export type VehicleType = 'MOTOTAXI' | 'MOTOCAR' | 'TAXI_AUTO';
-export const VEHICLE_TYPES: VehicleType[] = ['MOTOTAXI', 'MOTOCAR', 'TAXI_AUTO'];
+export type VehicleType = 'MOTOTAXI' | 'MOTOCAR' | 'TAXI_AUTO' | 'BICI';
+export const VEHICLE_TYPES: VehicleType[] = ['MOTOTAXI', 'MOTOCAR', 'TAXI_AUTO', 'BICI'];
 
 const MAX_BYTES = { facePhoto: 200_000, idFront: 230_000, idBack: 230_000, liveFrame: 200_000, vehicle: 260_000 } as const;
 export type ImageKey = keyof typeof MAX_BYTES;

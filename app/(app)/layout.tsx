@@ -13,7 +13,7 @@ export default async function AppFrameLayout({ children }: { children: React.Rea
     ua.startsWith('dart/') ||
     ua.includes('llamagoapp') ||
     ua.includes('capacitor');
-  if (ua.includes('android') && !isNativeApp) {
+  if (process.env.NODE_ENV !== 'development' && ua.includes('android') && !isNativeApp) {
     redirect('/descargar-apk');
   }
   return (

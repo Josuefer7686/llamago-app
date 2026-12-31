@@ -21,9 +21,10 @@ import { haptics } from '@/utils/haptics';
 const MAX_FACE_ATTEMPTS = 3;
 
 export const VEHICLE_OPTIONS: { type: DriverVehicleType; title: string; desc: string; placeholder: string }[] = [
-  { type: 'MOTOTAXI', title: 'Mototaxi', desc: 'Moto para llevar pasajeros', placeholder: 'Ej. Honda Wave 110 roja' },
-  { type: 'MOTOCAR', title: 'Motocar', desc: 'Trimóvil para carga y pasajeros', placeholder: 'Ej. Kingwong 200cc azul' },
-  { type: 'TAXI_AUTO', title: 'Taxi Auto', desc: 'Auto de 4 ruedas', placeholder: 'Ej. Toyota Caldina blanco' },
+  { type: 'MOTOTAXI', title: 'Mototaxi', desc: 'Moto para llevar pasajeros, delivery y mandados', placeholder: 'Ej. Honda Wave 110 roja' },
+  { type: 'TAXI_AUTO', title: 'Taxi Auto', desc: 'Auto de 4 ruedas para viajes y envíos', placeholder: 'Ej. Toyota Caldina blanco' },
+  { type: 'BICI', title: 'Bicicleta', desc: 'Solo delivery y mandados · sin gasolina', placeholder: 'Ej. Bicicleta montañera aro 26 negra' },
+  { type: 'MOTOCAR', title: 'Motocar', desc: 'Trimóvil para carga y mandados', placeholder: 'Ej. Kingwong 200cc azul' },
 ];
 const vehicleTitle = (t: DriverVehicleType) => VEHICLE_OPTIONS.find((o) => o.type === t)!.title;
 

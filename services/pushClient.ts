@@ -36,6 +36,24 @@ async function register(): Promise<boolean> {
 
 export const pushPermission = (): NotificationPermission | 'unsupported' => (supported() ? Notification.permission : 'unsupported');
 
+/** Consulta real de permisos push (incluyendo permiso nativo Android/iOS en Capacitor). */
+export async function checkPushPermissionAsync(): Promise<NotificationPermission | 'unsupported'> {
+  const push = getCapacitorPush();
+  if (push) {
+    try {
+      const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+      if (ua.includes('LlamaGOApp/2.0')) return 'granted';
+      const perm = await push.checkPermissions();
+      if (perm.receive === 'granted') return 'granted';
+      if (perm.receive === 'denied') return 'denied';
+      return 'default';
+    } catch {
+      return 'default';
+    }
+  }
+  return pushPermission();
+}
+
 export type PushEnableResult = {
   ok: boolean;
   reason: 'granted' | 'denied' | 'ios_browser' | 'unsupported' | 'failed';
@@ -73,8 +91,6 @@ let nativePushListenerAttached = false;
 async function registerNativeFcm(requestIfNeeded: boolean): Promise<PushEnableResult> {
   const push = getCapacitorPush();
   if (!push) return { ok: false, reason: 'unsupported' };
-  const t = await token();
-  if (!t) return { ok: false, reason: 'failed' };
 
   try {
     // En la build 30 (2.1.2, UA "LlamaGOApp/2.0"), R8 ofuscó @CapacitorPlugin y checkPermissions()
@@ -102,7 +118,7 @@ async function registerNativeFcm(requestIfNeeded: boolean): Promise<PushEnableRe
         await fetch('/api/push/fcm', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${freshToken}` },
-          body: JSON.stringify({ token: fcmToken, appVersion: '2.1.3', versionCode: 31 }),
+          body: JSON.stringify({ token: fcmToken, appVersion: '2.1.4', versionCode: 32 }),
         }).catch(() => {});
       });
     }

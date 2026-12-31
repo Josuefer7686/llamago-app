@@ -40,6 +40,7 @@ backups/
 .antigravity/
 .env.local.bak-*
 .cache-scz/
+.dev-captures/
 
 # App nativa Flutter / Android / Capacitor (aisladas del build web Next.js)
 llamago_flutter/

@@ -107,4 +107,23 @@ export const errandsService = {
       () => onErr?.(),
     );
   },
+
+  subscribePassengerActiveErrand(
+    uid: string,
+    cb: (order: ErrandOrderWeb | null) => void,
+    onErr?: () => void,
+  ): Unsubscribe {
+    const q = query(collection(db, 'errand_orders'), where('passengerId', '==', uid));
+    return onSnapshot(
+      q,
+      (snap) => {
+        const orders = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<ErrandOrderWeb, 'id'>) }))
+          .filter((o) => ERRAND_ACTIVE_STATUSES.includes(o.status))
+          .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        cb(orders[0] || null);
+      },
+      () => onErr?.(),
+    );
+  },
 };

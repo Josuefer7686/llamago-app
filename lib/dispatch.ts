@@ -71,6 +71,7 @@ export const fmtDist = (km: number) => (km < 1 ? `${Math.max(50, Math.round((km 
 /** ¿Este vehículo atiende este servicio? (igual que el filtro de la app del conductor) */
 export function canServe(driverVehicle: string | undefined, service: string | undefined) {
   const v = driverVehicle || 'MOTOTAXI', s = service || 'MOTOTAXI';
+  if (v === 'BICI') return false; // Bicicleta atiende solo Delivery y Mandados
   if (v === 'TAXI_AUTO') return s === 'TAXI_AUTO';
   if (v === 'MOTOCAR') return s === 'MOTOCAR' || s === 'REMOLCADA';
   return s === 'MOTOTAXI' || s === 'REMOLCADA';

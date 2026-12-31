@@ -1,7 +1,7 @@
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
 
 export type VerificationStatus = 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'BANNED';
-export type DriverVehicleType = 'MOTOTAXI' | 'MOTOCAR' | 'TAXI_AUTO';
+export type DriverVehicleType = 'MOTOTAXI' | 'MOTOCAR' | 'TAXI_AUTO' | 'BICI';
 
 export interface DriverVehicleInfo {
   type: DriverVehicleType;

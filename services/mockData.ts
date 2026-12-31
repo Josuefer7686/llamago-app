@@ -20,7 +20,7 @@ export type DestinationCategory =
   | 'plaza' | 'salud' | 'mercado' | 'transporte' | 'educacion'
   | 'banco' | 'hotel' | 'deporte' | 'servicio' | 'otro';
 
-export type VehicleType = 'MOTOTAXI' | 'MOTOCAR' | 'TAXI_AUTO';
+export type VehicleType = 'MOTOTAXI' | 'MOTOCAR' | 'TAXI_AUTO' | 'BICI';
 
 export interface DriverData {
   id: string;

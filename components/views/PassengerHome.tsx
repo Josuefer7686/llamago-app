@@ -8,6 +8,7 @@ import { audio } from '@/utils/audio';
 import { MapView } from '@/components/map/MapView';
 import { DESTINATION_IN_PERSON, DestinationOption } from '@/services/mockData';
 import { DestinationSearch } from '@/components/passenger/DestinationSearch';
+import { TopDestinationsStrip } from '@/components/passenger/TopDestinationsStrip';
 import { TierPicker } from '@/components/passenger/TierPicker';
 import { ServicePicker } from '@/components/passenger/ServicePicker';
 import { BottomSheet } from '@/components/passenger/BottomSheet';
@@ -603,6 +604,22 @@ export const PassengerHome = () => {
     };
   });
 
+  const [featuredDriverIds, setFeaturedDriverIds] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/driver/top-weekly')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && d?.ok && Array.isArray(d.featuredIds)) {
+          setFeaturedDriverIds(d.featuredIds);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const isFeaturedDriver = Boolean(activeTrip?.driver?.id && featuredDriverIds.includes(activeTrip.driver.id));
+
   const isTerminalMode = activeTransportMode === 'TERMINAL_INTERPROVINCIAL';
 
   if (isTerminalMode) {
@@ -749,13 +766,30 @@ export const PassengerHome = () => {
         </div>
 
         {isPlanning && !isPicking && (
-          <DestinationSearch
-            selected={destination}
-            onSelect={handlePickDestination}
-            onClear={handleClearDestination}
-            onGo={handleGoToDestination}
-            onPickOnMap={startPick}
-          />
+          <div className="space-y-2">
+            <DestinationSearch
+              selected={destination}
+              onSelect={handlePickDestination}
+              onClear={handleClearDestination}
+              onGo={handleGoToDestination}
+              onPickOnMap={startPick}
+            />
+            {!destination && (
+              <TopDestinationsStrip
+                onSelect={(p) => {
+                  handlePickDestination({
+                    id: `top-${p.name}`,
+                    name: p.name,
+                    lat: p.lat,
+                    lng: p.lng,
+                    address: p.address || p.name,
+                    custom: p.isCustom,
+                  });
+                  setPassengerState('CONFIRMING');
+                }}
+              />
+            )}
+          </div>
         )}
 
         {locationError && (
@@ -1063,6 +1097,14 @@ export const PassengerHome = () => {
                 <span className="text-xs font-semibold text-text-secondary">Llega en ~2 min</span>
               </div>
 
+              {/* Insignia Conductor Destacado (Top 3 de la semana) */}
+              {isFeaturedDriver && (
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-gold-primary/50 bg-gold-primary/15 px-3 py-1 text-[11px] font-extrabold text-gold-primary">
+                  <Star className="h-3.5 w-3.5 fill-gold-primary text-gold-primary" />
+                  <span>Conductor Destacado de la Semana</span>
+                </div>
+              )}
+
               {/* Tarjeta verificada: foto del vehículo, rostro y nombre completo */}
               {driverCard?.verified ? (
                 <DriverIdentityCard card={driverCard} rating={assignedDriver.rating} trips={assignedDriver.trips} />
@@ -1189,6 +1231,13 @@ export const PassengerHome = () => {
               )}
 
               {activeTrip?.meter && <TaxiMeter meter={activeTrip.meter} km={activeTrip.meterKm || 0} role="PASSENGER" running extra={(Number((activeTrip as any).pickupFee) || 0) + (Number((activeTrip as any).cancelDebtAmount) || 0)} />}
+
+              {isFeaturedDriver && (
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-gold-primary/50 bg-gold-primary/15 px-3 py-1 text-[11px] font-extrabold text-gold-primary">
+                  <Star className="h-3.5 w-3.5 fill-gold-primary text-gold-primary" />
+                  <span>Conductor Destacado de la Semana</span>
+                </div>
+              )}
 
               {driverCard?.verified && <DriverIdentityCard card={driverCard} compact />}
 

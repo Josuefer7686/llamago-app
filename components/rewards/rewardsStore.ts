@@ -1,7 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
-import type { DriverRewards } from '@/lib/rewards';
+import { DEFAULT_REWARDS_CONFIG, type DriverRewards } from '@/lib/rewards';
 import { rewardsClient, type RewardsData } from '@/services/rewardsClient';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -32,6 +32,49 @@ export const openRewards = () => useAppStore.getState().setActiveTab('REWARDS');
 /** Pide al servidor el estado completo (misiones, niveles, link) y sincroniza los viajes gratis. */
 export async function refreshRewards() {
   const st = useRewards.getState();
+  const uid = useAppStore.getState().user?.id;
+  if (process.env.NODE_ENV === 'development' && uid === 'dev-tester-driver') {
+    st.setData({
+      state: {
+        uid,
+        name: 'Conductor Tester',
+        points: 145,
+        level: 'BRONCE',
+        code: 'TEST2027',
+        missions: {
+          'm-week-rides': { periodKey: '2026-W53', progress: 6 },
+        },
+        referrals: { registered: 3, completed: 2, freeTripsEarned: 4 },
+        totalRides: 12,
+        totalDeliveries: 4,
+        history: [
+          { text: 'Bono de prueba Tester (+30 pts)', atMs: Date.now() - 3600_000, kind: 'POINTS' },
+        ],
+        updatedAtMs: Date.now(),
+      },
+      missions: [
+        {
+          id: 'm-week-rides',
+          title: 'Completa 10 viajes esta semana',
+          description: 'Conéctate en horas pico para llegar más rápido.',
+          type: 'RIDES',
+          target: 10,
+          period: 'WEEKLY',
+          rewardFreeTrips: 2,
+          rewardPoints: 30,
+          active: true,
+          order: 1,
+        },
+      ],
+      levels: DEFAULT_REWARDS_CONFIG.levels,
+      referral: { ...DEFAULT_REWARDS_CONFIG.referral, open: true },
+      pointsPerRide: DEFAULT_REWARDS_CONFIG.pointsPerRide,
+      pointsPerDelivery: DEFAULT_REWARDS_CONFIG.pointsPerDelivery,
+      link: 'https://llamago-bo.web.app/?ref=TEST2027',
+      freeTripsRemaining: 0,
+    });
+    return;
+  }
   try {
     const data = await rewardsClient.fetchMine();
     st.setData(data);

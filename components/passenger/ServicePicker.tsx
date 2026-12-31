@@ -7,7 +7,6 @@ import { getFares } from '@/lib/fares';
 
 const SERVICES = [
   { id: 'MOTOTAXI', label: 'Mototaxi', hint: 'Rápido y económico' },
-  { id: 'MOTOCAR', label: 'Motocar', hint: 'Carga y fletes' },
   { id: 'TAXI_AUTO', label: 'Taxi Auto', hint: 'Más confort' },
 ] as const;
 

@@ -14,9 +14,11 @@ import { DeliveryMapView } from './DeliveryMapView';
 import { startNav } from '@/lib/nav/store';
 
 
-function OpenCard({ o, i, here, onTake, busy }: { o: OpenOrder; i: number; here: { lat: number; lng: number } | null; onTake: () => void; busy: boolean }) {
+function OpenCard({ o, i, here, onTake, busy, isBike }: { o: OpenOrder; i: number; here: { lat: number; lng: number } | null; onTake: () => void; busy: boolean; isBike: boolean }) {
   const stagger = useStagger();
   const toRest = here ? roadKm(here, o.restaurantLoc) : null;
+  const totalKm = Math.round(((toRest ?? 0) + o.distanceKm) * 10) / 10;
+  const isLongForBike = isBike && totalKm > 3;
   return (
     <motion.li {...stagger(i)} className="overflow-hidden rounded-3xl border border-white/10 bg-surface">
       <div className="p-4">
@@ -39,8 +41,13 @@ function OpenCard({ o, i, here, onTake, busy }: { o: OpenOrder; i: number; here:
           {toRest != null && <span>· {fmtKm(toRest)} hasta el local</span>}
           <span className="flex items-center gap-1 text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> Pedido ya pagado por QR</span>
         </div>
+        {isLongForBike && (
+          <div className="mt-3 rounded-2xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-[11.5px] leading-snug text-amber-200">
+            <strong className="font-extrabold text-amber-300">🚲 Distancia larga ({fmtKm(totalKm)}):</strong> te paga más por el recorrido largo y tiempo ({bs(o.deliveryFee)}). Tú decides si aceptarlo.
+          </div>
+        )}
       </div>
-      <div className="border-t border-white/10 p-3"><GoldButton onClick={onTake} loading={busy}>Tomar pedido</GoldButton></div>
+      <div className="border-t border-white/10 p-3"><GoldButton onClick={onTake} loading={busy}>{isLongForBike ? 'Aceptar recorrido largo' : 'Tomar pedido'}</GoldButton></div>
     </motion.li>
   );
 }
@@ -139,6 +146,7 @@ function ActiveOrder({ o }: { o: DeliveryOrder }) {
 /** Pestaña "Pedidos" del conductor: lista de delivery por tomar y el pedido que lleva. */
 export function DriverDelivery() {
   const here = useAppStore((s) => s.currentLocation);
+  const isBike = useAppStore((s) => s.user?.vehicleType === 'BICI');
   const { active } = useDeliveryAlerts();
   const [open, setOpen] = useState<OpenOrder[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -179,7 +187,7 @@ export function DriverDelivery() {
           </div>
         )}
         <ul className="space-y-3">
-          {sorted.map((o, i) => <OpenCard key={o.id} o={o} i={i} here={here} busy={busyId === o.id} onTake={() => take(o.id)} />)}
+          {sorted.map((o, i) => <OpenCard key={o.id} o={o} i={i} here={here} busy={busyId === o.id} isBike={isBike} onTake={() => take(o.id)} />)}
         </ul>
       </div>
     </div>

@@ -13,6 +13,7 @@ import { RoleSelectionView } from '@/components/views/RoleSelectionView';
 import { MainAppView } from '@/components/views/MainAppView';
 import { SmartPwaInstallModal } from '@/components/modals/SmartPwaInstallModal';
 import { CapacitorNativeBridge } from '@/components/shared/CapacitorNativeBridge';
+import { DevTesterSwitcher } from '@/components/shared/DevTesterSwitcher';
 import { captureRefFromUrl } from '@/services/rewardsClient';
 import { MAINTENANCE } from '@/lib/appVersion';
 
@@ -36,7 +37,7 @@ export default function App() {
       ua.startsWith('dart/') ||
       ua.includes('llamagoapp') ||
       ua.includes('capacitor');
-    if (ua.includes('android') && !isNativeApp) {
+    if (process.env.NODE_ENV !== 'development' && ua.includes('android') && !isNativeApp) {
       window.location.replace('/descargar-apk');
     }
   }, []);
@@ -77,6 +78,7 @@ export default function App() {
           return;
         }
         if (!firebaseUser && state.user) {
+          if (state.user.id?.startsWith('dev-tester-')) return;
           state.forceReset();
           return;
         }
@@ -150,6 +152,7 @@ export default function App() {
 
       <SmartPwaInstallModal />
       <CapacitorNativeBridge />
+      <DevTesterSwitcher />
 
       {MAINTENANCE && (
         <div role="alert" className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-5 bg-background px-8 text-center pt-safe pb-safe">

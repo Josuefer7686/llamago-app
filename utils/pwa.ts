@@ -9,8 +9,20 @@ export function checkIsPwaStandalone(): boolean {
   if (typeof window === 'undefined') return false;
 
   try {
-    // 1. Check URL parameters set in manifest.json (start_url: "/?source=pwa")
+    // 0. Native Capacitor app (Android / iOS) is ALWAYS standalone — never show PWA install prompts
+    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+    const ua = navigator.userAgent || '';
     const urlParams = new URLSearchParams(window.location.search);
+    if (
+      cap?.isNativePlatform?.() ||
+      urlParams.get('app') === 'capacitor' ||
+      /LlamaGOApp/i.test(ua)
+    ) {
+      sessionStorage.setItem('llamago_is_standalone', 'true');
+      return true;
+    }
+
+    // 1. Check URL parameters set in manifest.json (start_url: "/?source=pwa")
     if (
       urlParams.get('source') === 'pwa' || 
       urlParams.get('pwa') === 'true' || 

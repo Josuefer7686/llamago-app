@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Motorbike, CarTaxiFront, Wrench } from 'lucide-react';
+import { Bike, Motorbike, CarTaxiFront, Wrench } from 'lucide-react';
 import { VehicleType, ServiceType } from '@/store/useAppStore';
 
 export interface VehicleIconProps extends React.SVGProps<SVGSVGElement> {
@@ -68,6 +68,8 @@ export const VehicleIcon: React.FC<VehicleIconProps> = ({
   ...props
 }) => {
   switch (type) {
+    case 'BICI':
+      return <Bike size={size} strokeWidth={strokeWidth} className={className} {...props} />;
     case 'MOTOCAR':
       return <MotocarIcon size={size} strokeWidth={strokeWidth} className={className} {...props} />;
     case 'TAXI_AUTO':
@@ -88,6 +90,10 @@ export function getVehicleSvgString(
   strokeColor: string = '#FCEA0D',
   size: number = 22
 ): string {
+  if (type === 'BICI') {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${strokeColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>`;
+  }
+
   if (type === 'MOTOCAR') {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${strokeColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 8h11v7H10z"/><path d="M14 8v7"/><path d="M18 8v7"/><circle cx="17" cy="18" r="3"/><path d="M10 15H7"/><path d="M9 12c-1.5 0-2 1-2.5 3"/><circle cx="4" cy="18" r="3"/><path d="M4 15l2.5-6"/><path d="M5 9h3"/></svg>`;
   }
