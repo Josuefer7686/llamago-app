@@ -1,4 +1,4 @@
-const CACHE_NAME = 'llamago-v5.19';
+const CACHE_NAME = 'llamago-v5.20';
 
 // Cero caché viejo en HTML/JS/CSS: siempre red primero (efecto inmediato al publicar)
 self.addEventListener('install', () => {
