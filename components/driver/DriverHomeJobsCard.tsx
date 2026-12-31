@@ -1,13 +1,17 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Navigation, ShoppingBag, Store, CheckCircle2, X, AlertCircle } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Navigation, ShoppingBag, Store, CheckCircle2, X, AlertCircle, Camera, MessageCircle, PlusCircle, ZoomIn } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useAppStore } from '@/store/useAppStore';
+import { useDevErrandStore } from '@/store/useDevErrandStore';
 import { deliveryApi, deliveryService } from '@/services/deliveryService';
 import { errandsApi, errandsService, type ErrandOrderWeb, type OpenErrandWeb } from '@/services/errandsService';
 import { bs, fmtKm, roadKm, type DeliveryOrder, type OpenOrder } from '@/lib/delivery';
 import { startNav } from '@/lib/nav/store';
+import { InAppCameraModal } from '@/components/shared/InAppCameraModal';
+import { ImageZoomModal } from '@/components/shared/ImageZoomModal';
 import { audio } from '@/utils/audio';
 import { haptics } from '@/utils/haptics';
 
@@ -19,9 +23,20 @@ interface Props {
 
 export function DriverHomeJobsCard({ isOnline, hasActiveTaxi, onJobStateChange }: Props) {
   const user = useAppStore((s) => s.user);
+  const setActiveTab = useAppStore((s) => s.setActiveTab);
   const currentLocation = useAppStore((s) => s.currentLocation);
   const locRef = useRef(currentLocation);
   useEffect(() => { locRef.current = currentLocation; }, [currentLocation]);
+
+  const isDev = process.env.NODE_ENV === 'development';
+  const devErrand = useDevErrandStore((s) => s.errand);
+  const devAccept = useDevErrandStore((s) => s.driverAccept);
+  const devApproveQr = useDevErrandStore((s) => s.approveBaseQr);
+  const devArriveWithPhoto = useDevErrandStore((s) => s.driverArriveWithPhoto);
+  const devAddExtraStop = useDevErrandStore((s) => s.driverAddExtraStop);
+  const devStartDelivering = useDevErrandStore((s) => s.driverStartDelivering);
+  const devComplete = useDevErrandStore((s) => s.driverComplete);
+  const requestOpenErrandChat = useDevErrandStore((s) => s.requestOpenErrandChat);
 
   const [openErrands, setOpenErrands] = useState<OpenErrandWeb[]>([]);
   const [activeErrand, setActiveErrand] = useState<ErrandOrderWeb | null>(null);
@@ -30,6 +45,11 @@ export function DriverHomeJobsCard({ isOnline, hasActiveTaxi, onJobStateChange }
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [zoomSrc, setZoomSrc] = useState<{ src: string; title: string } | null>(null);
+  const [extraStopOpen, setExtraStopOpen] = useState(false);
+  const [extraItem, setExtraItem] = useState('');
+  const [extraPlace, setExtraPlace] = useState('');
 
   const prevIdsRef = useRef<Set<string>>(new Set());
 
@@ -84,9 +104,12 @@ export function DriverHomeJobsCard({ isOnline, hasActiveTaxi, onJobStateChange }
   const visibleErrands = openErrands.filter((e) => !dismissedIds.includes(`e:${e.id}`));
   const visibleDeliveries = openDeliveries.filter((d) => !dismissedIds.includes(`d:${d.id}`));
 
+  const hasDevErrand = isDev && Boolean(devErrand && devErrand.status !== 'DELIVERED' && devErrand.status !== 'CANCELLED');
+
   const showingCard =
     !hasActiveTaxi &&
-    (Boolean(activeErrand) ||
+    (hasDevErrand ||
+      Boolean(activeErrand) ||
       Boolean(activeDelivery) ||
       (isOnline && (visibleErrands.length > 0 || visibleDeliveries.length > 0)));
 
@@ -100,6 +123,308 @@ export function DriverHomeJobsCard({ isOnline, hasActiveTaxi, onJobStateChange }
     haptics.selection();
     setDismissedIds((prev) => (prev.includes(key) ? prev : [...prev, key]));
   };
+
+  // 0. MANDADO EN PRUEBA CERRADA (SOLO LLAMAGO DEV) — Pantalla 04 exacta al mockup
+  if (hasDevErrand && devErrand) {
+    const vehicleLabel = (user?.vehicleType === 'BICI' ? 'BICICLETA' : 'MOTOTAXI');
+    const openChat = () => {
+      haptics.selection();
+      requestOpenErrandChat(true);
+      setActiveTab('MESSAGES');
+    };
+
+    if (devErrand.status === 'SEARCHING_DRIVER') {
+      return (
+        <motion.div
+          key={`dev_open_err_${devErrand.id}`}
+          initial={{ y: 40, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          className="p-4 rounded-[26px] bg-[#11120F]/95 border-2 border-gold-primary backdrop-blur-2xl shadow-2xl space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-gold-primary/15 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-gold-primary">
+              <ShoppingBag className="w-3.5 h-3.5" /> Nuevo Mandado · {devErrand.vehicle === 'BICI' ? 'Bicicleta' : 'Mototaxi'}
+            </span>
+            <span className="text-lg font-black text-emerald-400 tabular-nums">Bs {devErrand.baseFeeBs}+</span>
+          </div>
+          <div>
+            <p className="text-sm font-extrabold text-white line-clamp-2">{devErrand.description}</p>
+            {devErrand.budgetBs != null && (
+              <p className="text-xs font-bold text-gold-light mt-0.5">Presupuesto compra: Bs {devErrand.budgetBs}</p>
+            )}
+          </div>
+          <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 text-xs space-y-0.5">
+            <p className="text-white/70 truncate">{devErrand.storeName} → {devErrand.deliveryAddress}</p>
+            <p className="text-white/50 truncate">Cliente: {devErrand.passengerName}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              haptics.success();
+              devAccept(
+                user?.name || 'Misael E.',
+                user?.vehicleType === 'BICI' ? 'BICI' : 'MOTOTAXI',
+                user?.deliveryPayoutQr || undefined
+              );
+            }}
+            className="w-full py-3 rounded-2xl bg-gold-primary text-[#070807] text-xs font-black uppercase tracking-wide active:scale-[0.98]"
+          >
+            Aceptar mandado · Bs {devErrand.baseFeeBs}+
+          </button>
+        </motion.div>
+      );
+    }
+
+    return (
+      <motion.div
+        key={`dev_act_err_${devErrand.id}`}
+        initial={{ y: 40, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        className="p-4 rounded-[26px] bg-[#11120F]/95 border border-white/14 backdrop-blur-2xl shadow-2xl space-y-3"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-primary/15 border border-gold-primary/35 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-gold-primary truncate">
+            <ShoppingBag className="w-3 h-3 shrink-0" /> MANDADO ACTIVO · {vehicleLabel}
+          </span>
+          <span className="text-base font-black text-emerald-400 tabular-nums shrink-0">
+            Bs {devErrand.baseFeeBs + devErrand.waitFeeBs}+
+          </span>
+        </div>
+
+        <div className="space-y-0.5">
+          <p className="text-[15px] font-extrabold text-white leading-snug">{devErrand.description}</p>
+          {devErrand.budgetBs != null && (
+            <p className="text-xs text-white/65">Presupuesto Bs {devErrand.budgetBs}</p>
+          )}
+          <p className="text-xs text-white/55 truncate">
+            {devErrand.storeName} → {devErrand.deliveryAddress}
+          </p>
+        </div>
+
+        {devErrand.status === 'AWAITING_BASE_QR' && (
+          <div className="rounded-xl border border-gold-primary/30 bg-gold-primary/10 px-3 py-2 text-[11px] text-white/85">
+            Tu QR personal se envió automáticamente al chat. Esperando que el cliente suba su comprobante.
+          </div>
+        )}
+
+        {devErrand.status === 'VERIFYING_BASE' && (
+          <div className="space-y-2 rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-2.5">
+            <p className="text-[11px] font-extrabold text-emerald-200">
+              🧾 El cliente subió su comprobante de pago (toca para hacer zoom):
+            </p>
+            {devErrand.receiptImg && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptics.selection();
+                  setZoomSrc({ src: devErrand.receiptImg!, title: 'Comprobante de pago del cliente' });
+                }}
+                className="relative block w-full overflow-hidden rounded-lg bg-black"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={devErrand.receiptImg}
+                  alt="Comprobante del cliente"
+                  className="max-h-32 w-full object-contain"
+                />
+                <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-bold text-white">
+                  <ZoomIn className="h-3 w-3 text-gold-primary" /> Ampliar
+                </span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {devErrand.status === 'GOING_TO_PLACE' && (
+          <p className="text-[11px] font-bold text-gold-primary">
+            Paso 1 de 3 · Ve a la tienda y saca foto en vivo al llegar
+          </p>
+        )}
+
+        {devErrand.status === 'AT_PLACE' && (
+          <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200 font-semibold">
+            ⏳ Paso 2 de 3 · Comprando ({devErrand.waitMinutes} min · extra +Bs {devErrand.waitFeeBs})
+          </div>
+        )}
+
+        {devErrand.status === 'DELIVERING' && (
+          <p className="text-[11px] font-bold text-emerald-300">
+            Paso 3 de 3 · En camino donde el cliente (cobra el servicio al entregar)
+          </p>
+        )}
+
+        <div className="flex items-stretch gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              startNav({
+                lat: devErrand.deliveryLat,
+                lng: devErrand.deliveryLng,
+                name: devErrand.status === 'DELIVERING' ? devErrand.deliveryAddress : devErrand.storeName,
+                kind: 'customer',
+              })
+            }
+            className="flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-white/12 bg-white/[0.06] px-3 py-2 text-[10.5px] font-bold text-white/90 active:scale-95"
+          >
+            <Navigation className="w-4 h-4 text-white" />
+            <span>Navegar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={openChat}
+            className="relative flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-white/12 bg-white/[0.06] px-3 py-2 text-[10.5px] font-bold text-white/90 active:scale-95"
+          >
+            <MessageCircle className="w-4 h-4 text-white" />
+            <span>Chat</span>
+            {devErrand.unreadForDriver > 0 && (
+              <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-gold-primary ring-2 ring-[#11120F]" />
+            )}
+          </button>
+
+          {(devErrand.status === 'AWAITING_BASE_QR' || devErrand.status === 'VERIFYING_BASE') && (
+            <button
+              type="button"
+              onClick={() => {
+                haptics.success();
+                devApproveQr();
+              }}
+              className="flex-1 rounded-2xl bg-emerald-400 px-3 py-2.5 text-xs font-black text-[#070807] active:scale-[0.98]"
+            >
+              {devErrand.status === 'VERIFYING_BASE' ? 'Aprobar comprobante y salir' : 'Confirmar pago y salir'}
+            </button>
+          )}
+
+          {devErrand.status === 'GOING_TO_PLACE' && (
+            <button
+              type="button"
+              onClick={() => {
+                haptics.impact();
+                setCameraOpen(true);
+              }}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-gold-primary px-3 py-2 text-left text-xs font-black leading-tight text-[#070807] active:scale-[0.98]"
+            >
+              <Camera className="w-4 h-4 shrink-0" />
+              <span>Ya llegué a la tienda</span>
+            </button>
+          )}
+
+          {devErrand.status === 'AT_PLACE' && (
+            <button
+              type="button"
+              onClick={() => {
+                haptics.success();
+                devStartDelivering();
+              }}
+              className="flex-1 rounded-2xl bg-gold-primary px-3 py-2 text-xs font-black leading-tight text-[#070807] active:scale-[0.98]"
+            >
+              Ya compré · Voy donde el cliente
+            </button>
+          )}
+
+          {devErrand.status === 'DELIVERING' && (
+            <button
+              type="button"
+              onClick={() => {
+                haptics.success();
+                devComplete();
+              }}
+              className="flex-1 rounded-2xl bg-emerald-400 px-3 py-2 text-xs font-black leading-tight text-[#070807] active:scale-[0.98]"
+            >
+              Ya entregué al cliente (Terminar)
+            </button>
+          )}
+        </div>
+
+        {/* Botón secundario extra para compras en varios lugares */}
+        {devErrand.status === 'AT_PLACE' && (
+          <button
+            type="button"
+            onClick={() => {
+              haptics.selection();
+              setExtraStopOpen(true);
+            }}
+            className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-gold-primary/35 bg-gold-primary/10 py-2 text-[11.5px] font-extrabold text-gold-primary transition active:scale-[0.98]"
+          >
+            <PlusCircle className="h-3.5 w-3.5" />
+            <span>Voy a comprar otra cosa en otro lugar</span>
+          </button>
+        )}
+
+        <InAppCameraModal
+          open={cameraOpen}
+          title="Foto en vivo del lugar"
+          subtitle="Se enviará al chat del cliente y arrancará el reloj de espera."
+          onClose={() => setCameraOpen(false)}
+          onCapture={(jpeg) => {
+            setCameraOpen(false);
+            devArriveWithPhoto(jpeg);
+          }}
+        />
+        <ImageZoomModal
+          src={zoomSrc?.src ?? null}
+          title={zoomSrc?.title}
+          onClose={() => setZoomSrc(null)}
+        />
+        {extraStopOpen &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              onClick={() => setExtraStopOpen(false)}
+              className="fixed inset-0 z-[999] flex items-end justify-center bg-black/80 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-[400px] rounded-[28px] border border-white/12 bg-[#11120F] p-4 text-white shadow-2xl space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-black text-white">Avisar otra parada al cliente</h3>
+                  <button
+                    type="button"
+                    onClick={() => setExtraStopOpen(false)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/70"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="text-[11px] text-white/60">
+                  Se enviará un aviso automático al chat del cliente para que sepa por qué vas a otro lugar.
+                </p>
+                <input
+                  type="text"
+                  value={extraItem}
+                  onChange={(e) => setExtraItem(e.target.value)}
+                  placeholder="¿Qué vas a comprar? (ej. la gaseosa)"
+                  className="h-11 w-full rounded-xl border border-white/12 bg-[#181915] px-3 text-xs text-white placeholder:text-white/40 focus:border-gold-primary focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={extraPlace}
+                  onChange={(e) => setExtraPlace(e.target.value)}
+                  placeholder="¿A qué lugar vas? (ej. la tienda de la esquina)"
+                  className="h-11 w-full rounded-xl border border-white/12 bg-[#181915] px-3 text-xs text-white placeholder:text-white/40 focus:border-gold-primary focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={!extraItem.trim()}
+                  onClick={() => {
+                    haptics.success();
+                    devAddExtraStop(extraItem, extraPlace);
+                    setExtraItem('');
+                    setExtraPlace('');
+                    setExtraStopOpen(false);
+                  }}
+                  className="w-full rounded-2xl bg-gold-primary py-3 text-xs font-black text-[#070807] disabled:opacity-40 active:scale-[0.98]"
+                >
+                  Enviar aviso: &quot;Estoy yendo a comprar…&quot;
+                </button>
+              </div>
+            </div>,
+            document.body
+          )}
+      </motion.div>
+    );
+  }
 
   // 1. MANDADO ACTIVO
   if (activeErrand) {
@@ -166,9 +491,20 @@ export function DriverHomeJobsCard({ isOnline, hasActiveTaxi, onJobStateChange }
         {err.status === 'VERIFYING_BASE' && (
           <div className="space-y-2">
             {err.baseReceiptImg && (
-              <a href={err.baseReceiptImg} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-white/15 bg-black">
+              <button
+                type="button"
+                onClick={() => {
+                  haptics.selection();
+                  setZoomSrc({ src: err.baseReceiptImg!, title: 'Comprobante de pago del cliente' });
+                }}
+                className="relative block w-full overflow-hidden rounded-xl border border-white/15 bg-black"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={err.baseReceiptImg} alt="Comprobante" className="max-h-32 w-full object-contain" />
-              </a>
+                <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-bold text-white">
+                  <ZoomIn className="h-3 w-3 text-gold-primary" /> Ampliar
+                </span>
+              </button>
             )}
             <div className="grid grid-cols-3 gap-2">
               <button
@@ -211,12 +547,29 @@ export function DriverHomeJobsCard({ isOnline, hasActiveTaxi, onJobStateChange }
             <button
               type="button"
               disabled={busy}
-              onClick={() => void runErrand('mark_at_place')}
+              onClick={() => {
+                haptics.impact();
+                setCameraOpen(true);
+              }}
               className="flex-[2] py-2.5 rounded-xl bg-gold-primary text-background text-xs font-black"
             >
-              LLEGUÉ AL LUGAR
+              📸 Ya llegué a la tienda
             </button>
           )}
+          <InAppCameraModal
+            open={cameraOpen}
+            title="Foto en vivo del lugar"
+            subtitle="Se enviará al chat del cliente y arrancará el reloj de espera."
+            onClose={() => setCameraOpen(false)}
+            onCapture={(jpeg) => {
+              setCameraOpen(false);
+              void runErrand('mark_at_place', {
+                proofPhoto: jpeg,
+                lat: locRef.current?.lat,
+                lng: locRef.current?.lng,
+              });
+            }}
+          />
           {err.status === 'AT_PLACE' && (
             <button
               type="button"
@@ -224,7 +577,7 @@ export function DriverHomeJobsCard({ isOnline, hasActiveTaxi, onJobStateChange }
               onClick={() => void runErrand('mark_delivering')}
               className="flex-[2] py-2.5 rounded-xl bg-gold-primary text-background text-xs font-black"
             >
-              VOY A ENTREGAR
+              Ya compré · Voy donde el cliente
             </button>
           )}
           {err.status === 'DELIVERING' && (
@@ -234,10 +587,84 @@ export function DriverHomeJobsCard({ isOnline, hasActiveTaxi, onJobStateChange }
               onClick={() => void runErrand('complete')}
               className="flex-[2] py-2.5 rounded-xl bg-emerald-400 text-background text-xs font-black"
             >
-              MANDADO ENTREGADO
+              Ya entregué al cliente (Terminar)
             </button>
           )}
         </div>
+        {err.status === 'AT_PLACE' && (
+          <button
+            type="button"
+            onClick={() => {
+              haptics.selection();
+              setExtraStopOpen(true);
+            }}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-gold-primary/35 bg-gold-primary/10 py-2 text-[11px] font-extrabold text-gold-primary active:scale-[0.98]"
+          >
+            <PlusCircle className="h-3.5 w-3.5" />
+            <span>Voy a comprar otra cosa en otro lugar</span>
+          </button>
+        )}
+        <ImageZoomModal
+          src={zoomSrc?.src ?? null}
+          title={zoomSrc?.title}
+          onClose={() => setZoomSrc(null)}
+        />
+        {extraStopOpen &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              onClick={() => setExtraStopOpen(false)}
+              className="fixed inset-0 z-[999] flex items-end justify-center bg-black/80 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-[400px] rounded-[28px] border border-white/12 bg-[#11120F] p-4 text-white shadow-2xl space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-black text-white">Avisar otra parada al cliente</h3>
+                  <button
+                    type="button"
+                    onClick={() => setExtraStopOpen(false)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/70"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={extraItem}
+                  onChange={(e) => setExtraItem(e.target.value)}
+                  placeholder="¿Qué vas a comprar? (ej. la gaseosa)"
+                  className="h-11 w-full rounded-xl border border-white/12 bg-[#181915] px-3 text-xs text-white placeholder:text-white/40 focus:border-gold-primary focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={extraPlace}
+                  onChange={(e) => setExtraPlace(e.target.value)}
+                  placeholder="¿A qué lugar vas? (ej. la tienda de la esquina)"
+                  className="h-11 w-full rounded-xl border border-white/12 bg-[#181915] px-3 text-xs text-white placeholder:text-white/40 focus:border-gold-primary focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={!extraItem.trim()}
+                  onClick={async () => {
+                    haptics.success();
+                    const msg = extraPlace.trim()
+                      ? `🛍️ Otra parada: Estoy yendo a comprar ${extraItem.trim()} a ${extraPlace.trim()}.`
+                      : `🛍️ Otra parada: Estoy yendo a comprar ${extraItem.trim()} a otra tienda.`;
+                    await errandsService.sendMessage(err.id, 'DRIVER', msg);
+                    setExtraItem('');
+                    setExtraPlace('');
+                    setExtraStopOpen(false);
+                  }}
+                  className="w-full rounded-2xl bg-gold-primary py-3 text-xs font-black text-[#070807] disabled:opacity-40 active:scale-[0.98]"
+                >
+                  Enviar aviso al chat
+                </button>
+              </div>
+            </div>,
+            document.body
+          )}
       </motion.div>
     );
   }

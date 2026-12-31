@@ -10,6 +10,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { haptics } from '@/utils/haptics';
 import { audio } from '@/utils/audio';
 import { apiService } from '@/services/apiService';
+import { ReportChatButton } from '@/components/shared/ReportChatButton';
 
 // Mensajes predefinidos y ubicaciones frecuentes para el Pasajero
 const PASSENGER_QUICK_CHIPS = [
@@ -276,22 +277,34 @@ export const NegotiationChatModal = () => {
               </div>
             </div>
 
-            {/* BOTÓN CANCELAR / DEJAR */}
-            <button
-              type="button"
-              onClick={() => {
-                if (isPassenger) {
-                  setShowCupertinoCancelModal(true);
-                } else {
-                  handleRejectOrCancel();
-                }
-              }}
-              className="p-2 rounded-xl bg-surface-2 hover:bg-rose-500/20 text-text-secondary hover:text-rose-400 border border-border-custom transition text-xs font-bold flex items-center gap-1 active:scale-95"
-              title="Cancelar y buscar otro"
-            >
-              <X className="w-4 h-4" />
-              <span className="text-[10px]">Dejar</span>
-            </button>
+            {/* BOTONES REPORTAR + DEJAR */}
+            <div className="flex shrink-0 items-center gap-1.5">
+              <ReportChatButton
+                service="TAXI"
+                refId={rideId || 'viaje'}
+                otherName={otherPersonName}
+                recentMessages={chatMessages.slice(-8).map((m) => ({
+                  sender: m.sender === myRole ? 'Yo' : otherPersonName,
+                  text: m.text,
+                }))}
+                compact
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (isPassenger) {
+                    setShowCupertinoCancelModal(true);
+                  } else {
+                    handleRejectOrCancel();
+                  }
+                }}
+                className="p-2 rounded-xl bg-surface-2 hover:bg-rose-500/20 text-text-secondary hover:text-rose-400 border border-border-custom transition text-xs font-bold flex items-center gap-1 active:scale-95"
+                title="Cancelar y buscar otro"
+              >
+                <X className="w-4 h-4" />
+                <span className="text-[10px]">Dejar</span>
+              </button>
+            </div>
           </div>
 
           {/* BARRA SUPERIOR DE TARIFA DINÁMICA (- y +) */}

@@ -68,7 +68,7 @@ export const DEFAULT_FARES: FaresConfig = {
   },
   remolcada: 15,
   pickup: { enabled: true, freeKm: 1, perKm: 0.5, maxFee: 3 },
-  errands: { baseBs: 12, includedKm: 2, perKmExtraBs: 2, freeWaitMin: 5, waitPerMinBs: 0.5, maxWaitFeeBs: 30, commissionBs: 1 },
+  errands: { baseBs: 12, includedKm: 2, perKmExtraBs: 2, freeWaitMin: 5, waitPerMinBs: 0.34, maxWaitFeeBs: 10, commissionBs: 1 },
 };
 
 /**

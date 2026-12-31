@@ -51,7 +51,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(await verifyBaseReceipt(db, uid, errandId, Boolean(body.approved), body.reason));
     }
     if (action === 'mark_at_place') {
-      return NextResponse.json(await markAtPlace(db, uid, errandId));
+      return NextResponse.json(
+        await markAtPlace(
+          db,
+          uid,
+          errandId,
+          body.proofPhoto,
+          body.lat != null ? Number(body.lat) : undefined,
+          body.lng != null ? Number(body.lng) : undefined,
+        ),
+      );
     }
     if (action === 'mark_delivering') {
       return NextResponse.json(await markDelivering(db, uid, errandId));

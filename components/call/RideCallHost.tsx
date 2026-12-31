@@ -86,9 +86,9 @@ export function RideCallHost() {
                   </p>
                   <p className={`text-[11.5px] font-semibold tabular-nums ${remainingWarning ? 'text-[#FFEB12]' : 'text-[#4ADE80]'}`}>
                     {phase === 'ringing' && 'Llamada entrante LlamaGO…'}
-                    {phase === 'calling' && 'Llamando…'}
+                    {phase === 'calling' && 'Marcando… esperando respuesta'}
                     {phase === 'connected' &&
-                      `${fmtTime(elapsedSec)} / 10:00${remainingWarning ? ' · queda <1 min' : ''}`}
+                      `${fmtTime(Math.max(0, MAX_CALL_SECONDS - elapsedSec))} restantes${remainingWarning ? ' · <1 min' : ''}`}
                   </p>
                 </div>
 

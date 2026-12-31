@@ -220,7 +220,7 @@ export async function acceptErrand(db: Firestore, driverUid: string, errandId: s
     }
     const driverQr = cleanErrandImage(user.deliveryPayoutQr);
     if (!driverQr) {
-      throw new Error('NEED_QR: Guarda tu QR personal en Billetera para que el cliente pague la base de Bs 12.');
+      throw new Error('NEED_QR: Sube tu QR personal (con vencimiento mínimo de 1 año) en Billetera para aceptar mandados.');
     }
     if (activeRides.docs.some((d) => ['GOING_TO_PASSENGER', 'TRIP_STARTED'].includes(d.data().status))) {
       throw new Error('Termina tu viaje actual antes de tomar un mandado.');
@@ -253,12 +253,38 @@ export async function acceptErrand(db: Firestore, driverUid: string, errandId: s
     });
     tx.delete(openRef);
 
-    return { passengerId: String(order.passengerId), driverName, baseBs: cfg.baseBs };
+    return {
+      passengerId: String(order.passengerId),
+      driverName,
+      baseBs: Number(order.baseFeeBs || cfg.baseBs),
+      budgetBs: Number(order.estimatedBudgetBs || 0) > 0 ? Number(order.estimatedBudgetBs) : null,
+      driverQr,
+    };
   });
+
+  // Enviar automáticamente el QR personal del conductor al chat del mandado
+  const qrCaption = result.budgetBs
+    ? `💳 Paga aquí todo el presupuesto que pusiste (Bs ${result.budgetBs}). El servicio del mandado se paga al entregar. Descarga el QR y sube tu comprobante aquí en el chat.`
+    : `💳 Este es mi QR personal. Cualquier gasto que acordemos para tu mandado puedes pagarlo aquí y subir tu comprobante en este chat.`;
+
+  await db
+    .collection('errand_orders')
+    .doc(errandId)
+    .collection('messages')
+    .add({
+      senderId: driverUid,
+      senderRole: 'DRIVER',
+      type: 'QR',
+      text: qrCaption,
+      imageData: result.driverQr,
+      createdAtMs: now,
+      createdAt: FieldValue.serverTimestamp(),
+    })
+    .catch(() => {});
 
   await sendPush([result.passengerId], {
     title: '🛍️ ¡Conductor asignado a tu mandado!',
-    body: `${result.driverName} aceptó. Págale la base de Bs ${result.baseBs} por QR para arrancar.`,
+    body: `${result.driverName} aceptó y envió su QR al chat. Descárgalo y sube tu comprobante para iniciar.`,
     url: `/?openErrand=${encodeURIComponent(errandId)}`,
     tag: `errand-accept-${errandId}`,
     urgent: true,
@@ -357,27 +383,90 @@ export async function verifyBaseReceipt(db: Firestore, driverUid: string, errand
   return { ok: true };
 }
 
-export async function markAtPlace(db: Firestore, driverUid: string, errandId: string) {
+export async function markAtPlace(
+  db: Firestore,
+  driverUid: string,
+  errandId: string,
+  proofPhoto?: unknown,
+  driverLat?: number,
+  driverLng?: number,
+) {
   const now = Date.now();
+  const cleanPhoto = cleanErrandImage(proofPhoto);
+
   const result = await db.runTransaction(async (tx) => {
     const ref = db.collection('errand_orders').doc(errandId);
     const snap = await tx.get(ref);
     const order = snap.data();
     if (!order || order.driverId !== driverUid) throw new Error('Mandado no encontrado.');
     if (order.status !== 'GOING_TO_PLACE') throw new Error('El mandado no está rumbo al lugar.');
+
+    const isOpen = order.storePlace?.isOpenLocation === true;
+    // Candado 1: si es "cualquier tienda", exige foto en vivo real del lugar
+    if (isOpen && !cleanPhoto) {
+      throw new Error('Toma una foto en vivo del lugar donde compras para iniciar el reloj de espera.');
+    }
+
+    // Candado 2: si el cliente fijó tienda con GPS, valida cercanía <= 120m
+    if (
+      !isOpen &&
+      Number.isFinite(Number(order.storePlace?.lat)) &&
+      Number.isFinite(Number(order.storePlace?.lng)) &&
+      Number.isFinite(driverLat) &&
+      Number.isFinite(driverLng)
+    ) {
+      const distMeters = Math.round(
+        distanceKm(
+          { lat: Number(driverLat), lng: Number(driverLng) },
+          { lat: Number(order.storePlace.lat), lng: Number(order.storePlace.lng) },
+        ) * 1000,
+      );
+      if (distMeters > 120) {
+        throw new Error(`Acércate al local para marcar llegada (estás a ${distMeters} m, máximo 120 m).`);
+      }
+    }
+
     tx.update(ref, {
       status: 'AT_PLACE' as ErrandStatus,
       arrivedAtPlaceMs: now,
+      ...(cleanPhoto ? { arrivalPhoto: cleanPhoto } : {}),
+      ...(Number.isFinite(driverLat) && Number.isFinite(driverLng)
+        ? { arrivedLocation: { lat: Number(driverLat), lng: Number(driverLng) } }
+        : {}),
       updatedAtMs: now,
       priceHistory: FieldValue.arrayUnion({
         by: 'DRIVER',
         price: Number(order.currentTotalBs || 12),
         atMs: now,
-        label: 'Llegó al lugar · corre reloj de compras/espera',
+        label: cleanPhoto
+          ? 'Llegó al lugar con foto en vivo · corre reloj de espera'
+          : 'Llegó al lugar · corre reloj de compras/espera',
       }),
     });
-    return { passengerId: String(order.passengerId), driverName: String(order.driverName || 'Tu conductor'), placeName: String(order.storePlace?.name || 'el lugar') };
+    return {
+      passengerId: String(order.passengerId),
+      driverName: String(order.driverName || 'Tu conductor'),
+      placeName: String(order.storePlace?.name || 'el lugar'),
+    };
   });
+
+  // Enviar automáticamente la foto al chat del mandado para transparencia total con el cliente
+  if (cleanPhoto) {
+    await db
+      .collection('errand_orders')
+      .doc(errandId)
+      .collection('messages')
+      .add({
+        senderId: driverUid,
+        senderRole: 'DRIVER',
+        type: 'PHOTO',
+        text: '📍 Llegué al lugar (foto en vivo verificada)',
+        imageData: cleanPhoto,
+        createdAtMs: now,
+        createdAt: FieldValue.serverTimestamp(),
+      })
+      .catch(() => {});
+  }
 
   await sendPush([result.passengerId], {
     title: '📍 Tu conductor llegó al lugar',

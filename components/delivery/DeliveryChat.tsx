@@ -7,6 +7,7 @@ import { deliveryService, type DeliveryMessage } from '@/services/deliveryServic
 import { useAppStore } from '@/store/useAppStore';
 import { haptics } from '@/utils/haptics';
 import { motion, useLockScroll } from './ui';
+import { ReportChatButton } from '@/components/shared/ReportChatButton';
 
 interface Props {
   orderId: string;
@@ -56,7 +57,19 @@ export function DeliveryChat({ orderId, as, otherName, open, disabled, onClose }
                 <h2 className="truncate font-display text-lg font-extrabold">{otherName}</h2>
                 <p className="text-xs text-text-secondary">{disabled ? 'El pedido terminó: el chat quedó cerrado' : 'Chat del pedido'}</p>
               </div>
-              <button type="button" onClick={onClose} aria-label="Cerrar chat" className="grid h-11 w-11 place-items-center rounded-full bg-white/[0.07] touch-manipulation active:scale-95"><X className="h-5 w-5" aria-hidden /></button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <ReportChatButton
+                  service="DELIVERY"
+                  refId={orderId}
+                  otherName={otherName}
+                  recentMessages={msgs.slice(-8).map((m) => ({
+                    sender: m.senderId === uid ? 'Yo' : otherName,
+                    text: m.text,
+                  }))}
+                  compact
+                />
+                <button type="button" onClick={onClose} aria-label="Cerrar chat" className="grid h-11 w-11 place-items-center rounded-full bg-white/[0.07] touch-manipulation active:scale-95"><X className="h-5 w-5" aria-hidden /></button>
+              </div>
             </div>
 
             <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 pb-3">

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useAppStore, type UserProfile } from '@/store/useAppStore';
-import { FlaskConical, Bike, User, X, Bug, RotateCw, Trash2, Camera, Check, Loader2 } from 'lucide-react';
+import { useDevErrandStore } from '@/store/useDevErrandStore';
+import { FlaskConical, Bike, User, X, Bug, RotateCw, Trash2, Camera, Check, Loader2, ShoppingBag, FastForward } from 'lucide-react';
 
 const TESTER_DRIVER: UserProfile = {
   id: 'dev-tester-driver',
@@ -73,7 +74,10 @@ export function DevTesterSwitcher() {
   const [capturing, setCapturing] = useState(false);
   const [hideForShot, setHideForShot] = useState(false);
   const [captureStatus, setCaptureStatus] = useState<string | null>(null);
-  const { user, activeTab, currentView, loginUser, setCurrentView, setActiveTab } = useAppStore();
+  const { user, activeTab, currentView, loginUser, setCurrentView, setActiveTab, setDriverState, setActiveTransportMode } = useAppStore();
+  const devErrand = useDevErrandStore((s) => s.errand);
+  const advanceWaitMinutes = useDevErrandStore((s) => s.advanceWaitMinutes);
+  const cancelDevErrand = useDevErrandStore((s) => s.cancelDevErrand);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== 'development') return;
@@ -114,6 +118,11 @@ export function DevTesterSwitcher() {
     loginUser(profile, 'MAIN_APP');
     setActiveTab('HOME');
     setCurrentView('MAIN_APP');
+    if (profile.role === 'DRIVER' && devErrand && devErrand.status !== 'DELIVERED') {
+      setDriverState('ONLINE');
+    } else if (profile.role === 'PASSENGER' && devErrand && devErrand.status !== 'DELIVERED') {
+      setActiveTransportMode('TERMINAL_INTERPROVINCIAL');
+    }
     setOpen(false);
   };
 
@@ -264,6 +273,35 @@ export function DevTesterSwitcher() {
 
           {tab === 'roles' ? (
             <div className="space-y-1.5">
+              {devErrand && (
+                <div className="mb-2 rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-2 text-[11px] space-y-1.5">
+                  <div className="flex items-center justify-between gap-1 text-emerald-200 font-bold">
+                    <span className="inline-flex items-center gap-1 truncate">
+                      <ShoppingBag className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                      Mandado en prueba
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => cancelDevErrand()}
+                      className="text-[10px] text-rose-300 hover:underline shrink-0"
+                    >
+                      Reiniciar
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-white/65 truncate">
+                    Estado: {devErrand.status} · Cambia de rol abajo
+                  </p>
+                  {devErrand.status === 'AT_PLACE' && (
+                    <button
+                      type="button"
+                      onClick={() => advanceWaitMinutes(3)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-amber-400/20 border border-amber-400/40 px-2 py-1 text-[10px] font-black text-amber-200 active:scale-95"
+                    >
+                      <FastForward className="h-3 w-3" /> +3 min espera ({devErrand.waitMinutes}m)
+                    </button>
+                  )}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => switchTo(TESTER_DRIVER)}

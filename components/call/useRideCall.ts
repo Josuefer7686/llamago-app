@@ -3,9 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { arrayUnion, doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { apiService } from '@/services/apiService';
 import { haptics } from '@/utils/haptics';
 import { audio } from '@/utils/audio';
 import { pushEvent } from '@/services/pushClient';
+
+function fmtDurationLabel(totalSec: number): string {
+  const s = Math.max(1, Math.round(totalSec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  if (m === 0) return `${rem} s`;
+  return rem === 0 ? `${m} min` : `${m} min ${rem} s`;
+}
 
 export const MAX_CALL_SECONDS = 600; // 10 minutos máximo por llamada
 
@@ -87,6 +96,8 @@ export function useRideCall({
   const endCall = useCallback(
     async (notifyFirestore = true) => {
       const currentCallId = callIdRef.current;
+      const wasConnectedAt = connectedAtRef.current;
+      const wasCaller = isCallerRef.current;
       callIdRef.current = null;
       isCallerRef.current = false;
       cleanupMedia();
@@ -100,9 +111,21 @@ export function useRideCall({
             'call.endedAtMs': Date.now(),
           });
         } catch {}
+
+        // Registrar llamada automáticamente en el chat del viaje (tipo WhatsApp)
+        if (role === 'PASSENGER' || role === 'DRIVER') {
+          const logText = wasConnectedAt
+            ? `📞 Llamada finalizada · duró ${fmtDurationLabel((Date.now() - wasConnectedAt) / 1000)}`
+            : wasCaller
+            ? '📞 Llamada sin respuesta'
+            : null;
+          if (logText) {
+            void apiService.sendMessage(rideId, role, logText).catch(() => {});
+          }
+        }
       }
     },
-    [cleanupMedia, rideId],
+    [cleanupMedia, rideId, role],
   );
 
   // Límite estricto de 10 minutos (600 s)

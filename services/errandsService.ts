@@ -1,9 +1,11 @@
 'use client';
 
 import {
+  addDoc,
   collection,
   onSnapshot,
   query,
+  serverTimestamp,
   where,
   type Unsubscribe,
 } from 'firebase/firestore';
@@ -34,12 +36,17 @@ export interface ErrandOrderWeb {
   categoryLabel: string;
   description: string;
   estimatedBudgetBs?: number | null;
+  preferredVehicle?: 'MOTOTAXI' | 'BICI';
   storePlace: { lat?: number | null; lng?: number | null; name: string; isOpenLocation?: boolean };
   deliveryPlace: { lat: number; lng: number; name: string };
   passengerId: string;
   passengerName: string;
   passengerPhone?: string;
   driverId: string;
+  driverName?: string;
+  driverPhone?: string;
+  driverVehicleType?: string;
+  arrivalPhoto?: string;
   status: ErrandStatus;
   baseFeeBs: number;
   currentTotalBs: number;
@@ -47,6 +54,17 @@ export interface ErrandOrderWeb {
   baseReceiptImg?: string;
   arrivedAtPlaceMs?: number;
   waitMinutes?: number;
+  waitFeeBs?: number;
+  createdAtMs: number;
+}
+
+export interface ErrandMessageWeb {
+  id: string;
+  senderId: string;
+  senderRole: 'PASSENGER' | 'DRIVER' | 'SYSTEM';
+  type?: string;
+  text: string;
+  imageData?: string;
   createdAtMs: number;
 }
 
@@ -125,5 +143,73 @@ export const errandsService = {
       },
       () => onErr?.(),
     );
+  },
+
+  subscribeMessages(
+    errandId: string,
+    cb: (msgs: ErrandMessageWeb[]) => void,
+    onErr?: () => void,
+  ): Unsubscribe {
+    return onSnapshot(
+      collection(db, 'errand_orders', errandId, 'messages'),
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<ErrandMessageWeb, 'id'>) }))
+          .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+        cb(list);
+      },
+      () => onErr?.(),
+    );
+  },
+
+  async sendMessage(
+    errandId: string,
+    senderRole: 'PASSENGER' | 'DRIVER',
+    text: string,
+  ): Promise<boolean> {
+    try {
+      const uid = auth.currentUser?.uid;
+      if (!uid) return false;
+      await addDoc(collection(db, 'errand_orders', errandId, 'messages'), {
+        senderId: uid,
+        senderRole,
+        type: 'TEXT',
+        text: text.trim().slice(0, 320),
+        createdAtMs: Date.now(),
+        createdAt: serverTimestamp(),
+      });
+      void errandsApi('notify_chat', { errandId, msgType: 'TEXT', text: text.trim().slice(0, 160) });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  async sendReceiptImage(
+    errandId: string,
+    senderRole: 'PASSENGER' | 'DRIVER',
+    imageData: string,
+    caption = '🧾 Comprobante de pago enviado',
+  ): Promise<boolean> {
+    try {
+      const uid = auth.currentUser?.uid;
+      if (!uid) return false;
+      await addDoc(collection(db, 'errand_orders', errandId, 'messages'), {
+        senderId: uid,
+        senderRole,
+        type: 'RECEIPT',
+        text: caption,
+        imageData,
+        createdAtMs: Date.now(),
+        createdAt: serverTimestamp(),
+      });
+      if (senderRole === 'PASSENGER') {
+        void errandsApi('submit_base_receipt', { errandId, imageData });
+      }
+      void errandsApi('notify_chat', { errandId, msgType: 'RECEIPT', text: caption });
+      return true;
+    } catch {
+      return false;
+    }
   },
 };

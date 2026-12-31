@@ -200,9 +200,9 @@ export const IncomeView = () => {
                   <QrCode className="w-4 h-4" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-extrabold text-white">Tu QR personal para Deliverys</h3>
+                  <h3 className="text-sm font-extrabold text-white">Tu QR personal (Delivery y Mandados)</h3>
                   <p className="text-[11px] text-text-secondary leading-snug">
-                    Sube un QR personal con <strong className="text-white">vigencia larga</strong>. Solo se usará para transferirte tus ganancias de Delivery.
+                    Crea un QR en tu banca móvil (Yasta, Banco Unión, BNB, etc.) con <strong className="text-white">vencimiento mínimo de 1 año</strong>. Se enviará automáticamente al chat del cliente al aceptar un mandado y para tus entregas.
                   </p>
                 </div>
               </div>

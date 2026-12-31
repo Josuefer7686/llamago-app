@@ -4,13 +4,16 @@ import { useState, useRef, useEffect } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { 
   Send, CheckCheck, MessageSquare, ChevronRight, ArrowLeft, Bike, Sparkles, 
-  Wallet, CheckCircle2, ShieldCheck, Clock, AlertTriangle, MessageCircle, ExternalLink, Flag, Lock, Phone, Trash2, X
+  Wallet, CheckCircle2, ShieldCheck, Clock, AlertTriangle, MessageCircle, ExternalLink, Flag, Lock, Phone, Trash2, X, ShoppingBag
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { haptics } from '@/utils/haptics';
 import { audio } from '@/utils/audio';
 import { apiService } from '@/services/apiService';
 import { useDriverCard } from '@/components/driver/DriverIdentityCard';
+import { useDevErrandStore, type ErrandChatMsg } from '@/store/useDevErrandStore';
+import { errandsService, type ErrandMessageWeb, type ErrandOrderWeb } from '@/services/errandsService';
+import { ErrandChatScreen } from '@/components/terminal/ErrandChatScreen';
 
 /** Foto de la otra persona del chat encajada limpia; si no hay, sus iniciales en dorado. */
 function ChatAvatar({ src, name, className }: { src?: string; name: string; className: string }) {
@@ -58,9 +61,79 @@ const PRESET_MESSAGES = {
 export const MessagesView = () => {
   const { 
     chatMessages, setChatMessages, activeTrip, assignedDriver, tripsHistory, 
-    role, walletNotifications, markWalletNotificationRead, setActiveTab,
+    role, user, walletNotifications, markWalletNotificationRead, setActiveTab,
     passengerState, driverState, hiddenChatIds, hideChat,
   } = useAppStore();
+  const isDev = process.env.NODE_ENV === 'development';
+  const devErrand = useDevErrandStore((s) => s.errand);
+  const devErrandMessages = useDevErrandStore((s) => s.messages);
+  const devSendErrandMsg = useDevErrandStore((s) => s.sendMessage);
+  const devSubmitReceipt = useDevErrandStore((s) => s.submitReceipt);
+  const devMarkRead = useDevErrandStore((s) => s.markRead);
+  const openErrandChatRequested = useDevErrandStore((s) => s.openErrandChatRequested);
+  const requestOpenErrandChat = useDevErrandStore((s) => s.requestOpenErrandChat);
+
+  const [realErrand, setRealErrand] = useState<ErrandOrderWeb | null>(null);
+  const [realErrandMsgs, setRealErrandMsgs] = useState<ErrandMessageWeb[]>([]);
+  const [isErrandChatOpen, setIsErrandChatOpen] = useState<boolean>(() => useDevErrandStore.getState().openErrandChatRequested);
+
+  useEffect(() => {
+    if (!user?.id || user.id.startsWith('dev-tester-')) return;
+    if (role === 'DRIVER') {
+      return errandsService.subscribeDriverActiveErrand(user.id, setRealErrand);
+    }
+    return errandsService.subscribePassengerActiveErrand(user.id, setRealErrand);
+  }, [user?.id, role]);
+
+  useEffect(() => {
+    if (!realErrand?.id) return;
+    return errandsService.subscribeMessages(realErrand.id, setRealErrandMsgs);
+  }, [realErrand?.id]);
+
+  useEffect(() => {
+    if (openErrandChatRequested) {
+      requestOpenErrandChat(false);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setIsErrandChatOpen(true);
+    }
+  }, [openErrandChatRequested, requestOpenErrandChat]);
+
+  const activeErrandChat = isDev && devErrand
+    ? {
+        isDevSim: true,
+        id: devErrand.id,
+        otherName: role === 'PASSENGER' ? (devErrand.driverName || 'Repartidor LlamaGO') : devErrand.passengerName,
+        otherPhone: '',
+        subtitle: `Mandado activo · ${devErrand.description}`,
+        messages: devErrandMessages,
+      }
+    : realErrand
+    ? {
+        isDevSim: false,
+        id: realErrand.id,
+        otherName: role === 'PASSENGER' ? (realErrand.driverName || 'Repartidor LlamaGO') : realErrand.passengerName,
+        otherPhone: role === 'PASSENGER' ? (realErrand.driverPhone || '') : (realErrand.passengerPhone || ''),
+        subtitle: `Mandado activo · ${realErrand.description}`,
+        messages: realErrandMsgs.map((m): ErrandChatMsg => ({
+          id: m.id,
+          senderRole: m.senderRole,
+          senderName: m.senderRole === 'DRIVER' ? (realErrand.driverName || 'Repartidor') : realErrand.passengerName,
+          msgType: (['TEXT', 'QR', 'RECEIPT', 'PHOTO', 'SYSTEM'].includes(String(m.type)) ? m.type : undefined) as ErrandChatMsg['msgType'],
+          text: m.text,
+          imageData: m.imageData,
+          time: m.createdAtMs
+            ? new Date(m.createdAtMs).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false })
+            : '',
+          createdAtMs: m.createdAtMs || 0,
+        })),
+      }
+    : null;
+
+  useEffect(() => {
+    if (isErrandChatOpen && activeErrandChat?.isDevSim) {
+      devMarkRead(role === 'DRIVER' ? 'DRIVER' : 'PASSENGER');
+    }
+  }, [isErrandChatOpen, activeErrandChat?.isDevSim, devMarkRead, role]);
   const [inputMessage, setInputMessage] = useState('');
   const [selectedChatId, setSelectedChatId] = useState<string | null>(() => useAppStore.getState().activeTrip?.id ?? null);
   const [room, setRoom] = useState<{ id: string | null; msgs: any[] }>({ id: null, msgs: [] });
@@ -610,6 +683,37 @@ export const MessagesView = () => {
     );
   }
 
+  // Pantalla 05 — Chat dedicado del Mandado activo (con foto en vivo y botón Reportar -> Telegram)
+  if (isErrandChatOpen && activeErrandChat) {
+    const myErrRole = role === 'DRIVER' ? 'DRIVER' : 'PASSENGER';
+    return (
+      <ErrandChatScreen
+        errandId={activeErrandChat.id}
+        otherName={activeErrandChat.otherName}
+        otherPhone={activeErrandChat.otherPhone}
+        subtitle={activeErrandChat.subtitle}
+        myRole={myErrRole}
+        messages={activeErrandChat.messages}
+        simulated={activeErrandChat.isDevSim}
+        onBack={() => setIsErrandChatOpen(false)}
+        onSend={async (txt) => {
+          if (activeErrandChat.isDevSim) {
+            devSendErrandMsg(myErrRole, user?.name || (myErrRole === 'DRIVER' ? 'Repartidor' : 'Pasajero'), txt);
+          } else {
+            await errandsService.sendMessage(activeErrandChat.id, myErrRole, txt);
+          }
+        }}
+        onSendReceipt={async (jpeg) => {
+          if (activeErrandChat.isDevSim) {
+            devSubmitReceipt(myErrRole, user?.name || (myErrRole === 'DRIVER' ? 'Repartidor' : 'Pasajero'), jpeg);
+          } else {
+            await errandsService.sendReceiptImage(activeErrandChat.id, myErrRole, jpeg);
+          }
+        }}
+      />
+    );
+  }
+
   // Conversation Threads List View
   return (
     <div className="w-full h-full bg-background p-4 sm:p-6 text-white overflow-y-auto no-scrollbar">
@@ -624,6 +728,35 @@ export const MessagesView = () => {
             <MessageSquare className="w-5 h-5" />
           </div>
         </div>
+
+        {/* CHAT DE MANDADO ACTIVO (acceso directo a Pantalla 05) */}
+        {activeErrandChat && (
+          <div className="space-y-2">
+            <h3 className="text-xs font-bold text-gold-primary uppercase tracking-wider flex items-center gap-1.5">
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>Mandado en curso</span>
+            </h3>
+            <button
+              type="button"
+              onClick={() => {
+                haptics.selection();
+                setIsErrandChatOpen(true);
+              }}
+              className="w-full p-4 rounded-3xl bg-surface border-2 border-gold-primary/60 hover:bg-surface-2 text-left flex items-center justify-between gap-3 transition shadow-xl active:scale-[0.99]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gold-primary/15 text-gold-primary border border-gold-primary/40">
+                  <ShoppingBag className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-extrabold text-white">{activeErrandChat.otherName}</p>
+                  <p className="truncate text-xs text-text-secondary">{activeErrandChat.subtitle}</p>
+                </div>
+              </div>
+              <ChevronRight className="h-5 w-5 shrink-0 text-gold-primary" />
+            </button>
+          </div>
+        )}
 
         {/* Canal oficial de billetera: solo conductores */}
         {role === 'DRIVER' && (
