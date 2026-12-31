@@ -11,6 +11,7 @@ import { adRefFor } from '@/services/adClient';
 import { bs, deliveryFeeFor, fmtKm, roadKm, isStore, MAX_NOTE, type Restaurant } from '@/lib/delivery';
 import { haptics } from '@/utils/haptics';
 import { BackButton, GoldButton, Photo, QtyStepper, motion, useStagger } from './ui';
+import { DeliveryVehiclePicker, type DeliveryVehicleChoice } from '@/components/shared/DeliveryVehiclePicker';
 
 interface Props {
   restaurant: Restaurant | null;
@@ -33,6 +34,7 @@ export function CartCheckout({ restaurant: r, onBack, onPlaced }: Props) {
   const [reference, setReference] = useState(() => (typeof window === 'undefined' ? '' : readLast().reference));
   const [note, setNote] = useState('');
   const [showNote, setShowNote] = useState(false);
+  const [vehicle, setVehicle] = useState<DeliveryVehicleChoice>('MOTOTAXI');
   const [busy, setBusy] = useState(false);
   const [locating, setLocating] = useState(false);
   const [located, setLocated] = useState(false);
@@ -43,7 +45,9 @@ export function CartCheckout({ restaurant: r, onBack, onPlaced }: Props) {
   const subtotal = cartSubtotal(lines);
   const km = r && here ? roadKm({ lat: r.lat, lng: r.lng }, here) : null;
   const promo = useDeliveryPromo();
-  const normalFee = km != null ? deliveryFeeFor(km) : null;
+  const motoFee = km != null ? deliveryFeeFor(km, 'MOTOTAXI') : 11;
+  const bikeFee = km != null ? deliveryFeeFor(km, 'BICI') : 7;
+  const normalFee = km != null ? deliveryFeeFor(km, vehicle) : null;
   const fee = normalFee != null ? promo.customerFee(normalFee) : null;
   const total = Math.round(subtotal * 100) / 100;
   const belowMin = !!r?.minOrder && subtotal < r.minOrder;
@@ -76,6 +80,7 @@ export function CartCheckout({ restaurant: r, onBack, onPlaced }: Props) {
       items: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, sizeId: l.sizeId, extraIds: l.extraIds, sauceIds: l.sauceIds, notes: l.notes })),
       address: { text: address.trim() || 'Ubicación exacta (GPS)', reference: reference.trim(), lat: here.lat, lng: here.lng },
       paymentMethod: 'QR',
+      preferredVehicle: vehicle,
       adRef: adRefFor(r.id),
       note: note.trim(),
     });
@@ -146,9 +151,18 @@ export function CartCheckout({ restaurant: r, onBack, onPlaced }: Props) {
             <input value={reference} onChange={(e) => setReference(e.target.value.slice(0, 120))} placeholder="Una referencia (opcional)" aria-label="Referencia, opcional" enterKeyHint="done" className={field} />
           </section>
 
+          <DeliveryVehiclePicker
+            value={vehicle}
+            onChange={setVehicle}
+            motoPriceLabel={`desde ${bs(motoFee)}`}
+            bikePriceLabel={`desde ${bs(bikeFee)}`}
+            distanceKm={km}
+            context="delivery"
+          />
+
           <div className="flex items-center gap-3 rounded-3xl border border-gold-primary/30 bg-gold-primary/10 p-4">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-primary/20 text-gold-primary"><QrCode className="h-6 w-6" aria-hidden /></span>
-            <p className="text-[14px] leading-snug"><b>Pagas solo la comida por QR</b> antes de prepararlo. El envío (taxímetro desde Bs 10) se paga al repartidor al entregar.</p>
+            <p className="text-[14px] leading-snug"><b>Pagas solo la comida por QR</b> antes de prepararlo. El envío ({vehicle === 'BICI' ? `en bici desde ${bs(bikeFee)}` : `en mototaxi desde ${bs(motoFee)}`}) se paga al repartidor al entregar.</p>
           </div>
 
           {showNote ? (

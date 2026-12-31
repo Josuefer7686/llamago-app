@@ -75,7 +75,8 @@ export async function createOrder(db: Firestore, uid: string, body: any): Promis
   const text = rawText.length >= 3 ? rawText : 'Ubicación exacta (GPS)';
   const km = roadKm({ lat: rest.lat, lng: rest.lng }, { lat, lng });
   if (km > 12) return fail('Tu dirección está muy lejos de este restaurante.');
-  const fee = deliveryFeeFor(km);
+  const preferredVehicle: 'MOTOTAXI' | 'BICI' = body.preferredVehicle === 'BICI' ? 'BICI' : 'MOTOTAXI';
+  const fee = deliveryFeeFor(km, preferredVehicle);
   // Delivery ahora es 100 % prepago por QR para evitar cancelaciones costosas.
   const payment = body.paymentMethod === 'CASH' ? 'CASH' : 'QR';
   const adRef = (AD_SLOTS as readonly string[]).includes(body.adRef) ? (body.adRef as AdSlot) : undefined;
@@ -91,6 +92,7 @@ export async function createOrder(db: Firestore, uid: string, body: any): Promis
     restaurantId: rest.id, restaurantName: rest.name, restaurantAddress: rest.address,
     restaurantPhone: rest.phone || '', restaurantLoc: { lat: rest.lat, lng: rest.lng },
     items, subtotal, deliveryFee: fee, customerFee, promo, ...(adRef ? { adRef } : {}), total: qrTotal, distanceKm: km,
+    preferredVehicle,
     shippingPaidOnDelivery: payment === 'QR',
     address: { text, reference: clean(a.reference, 120), lat, lng },
     paymentMethod: payment,
@@ -208,7 +210,7 @@ export async function pickupOrder(db: Firestore, uid: string, orderId: string): 
       const now = Date.now();
       const arrivedMs = Number(o.arrivedRestaurantAtMs || 0);
       const waitMinutes = arrivedMs > 0 ? Math.max(0, Math.round((now - arrivedMs) / 60000)) : 0;
-      const meter = deliveryMeterFeeFor(Number(o.pickupKm || 0), Number(o.distanceKm || 0), waitMinutes);
+      const meter = deliveryMeterFeeFor(Number(o.pickupKm || 0), Number(o.distanceKm || 0), waitMinutes, o.preferredVehicle === 'BICI' ? 'BICI' : 'MOTOTAXI');
       const finalFee = meter.total + Number(o.tip || 0);
       const finalCustomerFee = o.promo ? promoCustomerFee(finalFee) : finalFee;
       tx.update(ref, {

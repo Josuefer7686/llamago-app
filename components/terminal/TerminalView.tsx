@@ -20,6 +20,7 @@ import { motion } from 'motion/react';
 import { haptics } from '@/utils/haptics';
 import { ERRAND_LABELS, type ErrandCategory } from '@/lib/errands';
 import { errandsApi, errandsService, type ErrandOrderWeb } from '@/services/errandsService';
+import { DeliveryVehiclePicker, type DeliveryVehicleChoice } from '@/components/shared/DeliveryVehiclePicker';
 
 interface SavedPlaceItem {
   id: string;
@@ -58,6 +59,7 @@ export const TerminalView = () => {
   const regionNow = useRegion();
 
   const [category, setCategory] = useState<ErrandCategory>('SHOPPING');
+  const [vehicle, setVehicle] = useState<DeliveryVehicleChoice>('MOTOTAXI');
   const [description, setDescription] = useState('');
   const [storeName, setStoreName] = useState('');
   const [openStore, setOpenStore] = useState(false);
@@ -123,6 +125,7 @@ export const TerminalView = () => {
       category,
       description: cleanDesc,
       estimatedBudgetBs: Number.isFinite(parsedBudget) && parsedBudget > 0 ? parsedBudget : null,
+      preferredVehicle: vehicle,
       storePlace: {
         name: openStore ? 'Cualquier tienda cercana' : storeName.trim(),
         isOpenLocation: openStore,
@@ -238,6 +241,15 @@ export const TerminalView = () => {
             </motion.div>
           ) : (
             <div className="space-y-3.5 rounded-3xl border border-white/12 bg-[#131411] p-4 shadow-2xl">
+              {/* Selector de vehículo (antes que nada) */}
+              <DeliveryVehiclePicker
+                value={vehicle}
+                onChange={setVehicle}
+                motoPriceLabel="Base Bs 12"
+                bikePriceLabel="Base Bs 8"
+                context="errand"
+              />
+
               {/* Categoría */}
               <div className="grid grid-cols-3 gap-1.5">
                 {CATEGORIES.map((c) => {
@@ -380,8 +392,12 @@ export const TerminalView = () => {
 
               {/* Tarifa clara */}
               <div className="flex items-center justify-between rounded-2xl border border-gold-primary/25 bg-gold-primary/[0.08] px-3.5 py-2.5 text-xs">
-                <span className="text-white/80">Base del mandado (al aceptar)</span>
-                <span className="font-black text-gold-primary">Bs 12</span>
+                <span className="text-white/80">
+                  Base del mandado ({vehicle === 'BICI' ? 'Bicicleta' : 'Mototaxi'})
+                </span>
+                <span className="font-black text-gold-primary">
+                  Bs {vehicle === 'BICI' ? 8 : 12}
+                </span>
               </div>
 
               {error && (

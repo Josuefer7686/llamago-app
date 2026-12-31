@@ -54,6 +54,7 @@ export interface CreateErrandInput {
   category: ErrandCategory;
   description: string;
   estimatedBudgetBs?: number | null;
+  preferredVehicle?: 'MOTOTAXI' | 'BICI';
   storePlace?: { lat?: number | null; lng?: number | null; name?: string; isOpenLocation?: boolean };
   deliveryPlace: { lat: number; lng: number; name?: string };
 }
@@ -98,6 +99,8 @@ export async function createErrand(db: Firestore, uid: string, input: CreateErra
         lng: Number(input.storePlace!.lng),
       };
   const deliveryPlace = { lat, lng, name: deliveryName };
+  const preferredVehicle: 'MOTOTAXI' | 'BICI' = input.preferredVehicle === 'BICI' ? 'BICI' : 'MOTOTAXI';
+  const baseFeeBs = preferredVehicle === 'BICI' ? Math.max(8, cfg.baseBs - 4) : cfg.baseBs;
 
   const order = {
     id,
@@ -105,6 +108,7 @@ export async function createErrand(db: Firestore, uid: string, input: CreateErra
     categoryLabel: CATEGORY_LABELS[category],
     description,
     estimatedBudgetBs,
+    preferredVehicle,
     storePlace,
     deliveryPlace,
     passengerId: uid,
@@ -120,16 +124,16 @@ export async function createErrand(db: Firestore, uid: string, input: CreateErra
     status: 'SEARCHING_DRIVER' as ErrandStatus,
     region,
     fares: faresSnapshot(cfg),
-    baseFeeBs: cfg.baseBs,
+    baseFeeBs,
     routeKm: 0,
     distanceFeeBs: 0,
     waitMinutes: 0,
     waitFeeBs: 0,
-    currentTotalBs: cfg.baseBs,
+    currentTotalBs: baseFeeBs,
     extraToCollectBs: 0,
-    initialPrice: cfg.baseBs,
+    initialPrice: baseFeeBs,
     priceHistory: [
-      { by: 'SYSTEM', price: cfg.baseBs, atMs: now, label: `Mandado creado · Base Bs ${cfg.baseBs}` },
+      { by: 'SYSTEM', price: baseFeeBs, atMs: now, label: `Mandado creado (${preferredVehicle === 'BICI' ? 'Bicicleta' : 'Mototaxi'}) · Base Bs ${baseFeeBs}` },
     ],
     createdAtMs: now,
     updatedAtMs: now,
@@ -402,7 +406,7 @@ export async function markDelivering(db: Firestore, driverUid: string, errandId:
     const waitMinutes = arrivedMs > 0
       ? Math.max(Number(order.waitMinutes || 0), Math.floor((now - arrivedMs) / 60000))
       : Number(order.waitMinutes || 0);
-    const b = calcErrandBreakdown(Number(order.routeKm || 0), waitMinutes, cfg);
+    const b = calcErrandBreakdown(Number(order.routeKm || 0), waitMinutes, cfg, order.preferredVehicle === 'BICI' ? 'BICI' : 'MOTOTAXI');
     tx.update(ref, {
       status: 'DELIVERING' as ErrandStatus,
       leftPlaceMs: now,
@@ -485,7 +489,7 @@ export async function updateErrandLocation(
     if (nextStatus === 'AT_PLACE' && arrivedAtPlaceMs > 0) {
       waitMinutes = Math.max(0, Math.floor((now - arrivedAtPlaceMs) / 60000) + Math.max(0, simulatedExtraMin));
     }
-    const b = calcErrandBreakdown(routeKm, waitMinutes, cfg);
+    const b = calcErrandBreakdown(routeKm, waitMinutes, cfg, order.preferredVehicle === 'BICI' ? 'BICI' : 'MOTOTAXI');
     const prevTotal = Number(order.currentTotalBs || cfg.baseBs);
 
     const update: Record<string, any> = {
@@ -564,7 +568,7 @@ export async function completeErrand(db: Firestore, driverUid: string, errandId:
       order.status === 'AT_PLACE' && arrivedMs > 0
         ? Math.max(Number(order.waitMinutes || 0), Math.floor((now - arrivedMs) / 60000))
         : Number(order.waitMinutes || 0);
-    const b = calcErrandBreakdown(Number(order.routeKm || 0), finalWaitMin, cfg);
+    const b = calcErrandBreakdown(Number(order.routeKm || 0), finalWaitMin, cfg, order.preferredVehicle === 'BICI' ? 'BICI' : 'MOTOTAXI');
 
     const bo = new Date(now - 4 * 3600000);
     const isoDate = bo.toISOString().slice(0, 10);

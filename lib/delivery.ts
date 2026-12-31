@@ -130,6 +130,7 @@ export interface DeliveryOrder {
   /** Total prepagado de comida por QR (el envío se cobra al entregar por taxímetro) */
   total: number;
   distanceKm: number;
+  preferredVehicle?: 'MOTOTAXI' | 'BICI';
   pickupKm?: number;
   waitMinutes?: number;
   waitFee?: number;
@@ -172,6 +173,7 @@ export interface OpenOrder {
   /** Parte del envío que el repartidor recibe como crédito (promo de bienvenida) */
   gift?: number;
   paymentMethod: DeliveryPayment;
+  preferredVehicle?: 'MOTOTAXI' | 'BICI';
   distanceKm: number;
   createdAtMs: number;
 }
@@ -215,20 +217,35 @@ export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; ln
 export const roadKm = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
   Math.round(distanceKm(a, b) * 1.3 * 10) / 10;
 
-/** Costo estimado de envío en Bs POR DISTANCIA: 7 + 1.5 por km de calle, mínimo 10 y máximo 40, siempre entero (el repartidor deja 1 Bs de comisión). */
-export function deliveryFeeFor(km: number): number {
-  return Math.min(40, Math.max(10, Math.round(7 + km * 1.5)));
+/**
+ * Costo estimado de envío en Bs enteros (sin centavos) POR DISTANCIA:
+ * - MOTOTAXI: Bs 9 + Bs 2/km (mínimo Bs 11, máximo Bs 45 → 4 km = Bs 17, 7 km = Bs 23).
+ * - BICI: Bs 6 + Bs 1/km hasta 3 km (mínimo Bs 7, ahorro Bs 4-6 en corta); si supera 3 km suma +Bs 3/km extra.
+ */
+export function deliveryFeeFor(km: number, vehicle: 'MOTOTAXI' | 'BICI' = 'MOTOTAXI'): number {
+  const safeKm = Math.max(0, Number.isFinite(km) ? km : 0);
+  if (vehicle === 'BICI') {
+    const raw = safeKm <= 3 ? 6 + safeKm * 1 : 6 + 3 + (safeKm - 3) * 3;
+    return Math.min(45, Math.max(7, Math.round(raw)));
+  }
+  return Math.min(45, Math.max(11, Math.round(9 + safeKm * 2)));
 }
 
 /**
- * Taxímetro real del repartidor:
- * - Distancia desde donde aceptó hasta el restaurante (pickupKm) + entrega al cliente (dropKm), a Bs 1.5/km sobre base Bs 7 (mínimo Bs 10).
- * - Espera en el restaurante: primeros 5 minutos gratis, luego Bs 0.50 por minuto adicional.
+ * Taxímetro real del repartidor en Bs enteros (sin centavos):
+ * - Distancia total (pickupKm + dropKm) según vehículo + espera: primeros 5 min gratis, luego +Bs 1 cada 3 min.
  */
-export function deliveryMeterFeeFor(pickupKm: number, dropKm: number, waitMinutes: number): { total: number; waitFee: number } {
-  const extraWaitMin = Math.max(0, Math.round(waitMinutes) - 5);
-  const waitFee = Math.round(extraWaitMin * 0.5);
-  const total = Math.min(50, Math.max(10, Math.round(7 + Math.max(0, pickupKm) * 1.5 + Math.max(0, dropKm) * 1.5 + waitFee)));
+export function deliveryMeterFeeFor(
+  pickupKm: number,
+  dropKm: number,
+  waitMinutes: number,
+  vehicle: 'MOTOTAXI' | 'BICI' = 'MOTOTAXI'
+): { total: number; waitFee: number } {
+  const extraWaitMin = Math.max(0, Math.floor(waitMinutes) - 5);
+  const waitFee = Math.floor(extraWaitMin / 3);
+  const totalKm = Math.max(0, pickupKm) + Math.max(0, dropKm);
+  const distBase = deliveryFeeFor(totalKm, vehicle);
+  const total = Math.min(55, distBase + waitFee);
   return { total, waitFee };
 }
 

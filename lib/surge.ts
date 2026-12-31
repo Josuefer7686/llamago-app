@@ -3,11 +3,11 @@
 /** Hora de Bolivia (UTC−4, sin horario de verano) a partir de cualquier fecha. */
 export const boliviaHour = (d: Date = new Date()) => (d.getUTCHours() + 20) % 24;
 
-/** Noche: desde las 23:00 hasta antes de las 06:00. */
-export const isNightHour = (hour: number) => hour >= 23 || hour < 6;
+/** Noche: desde las 23:00 hasta antes de las 05:00. */
+export const isNightHour = (hour: number) => hour >= 23 || hour < 5;
 
 /** Cuántos Bs se suman por CADA motivo (lluvia, noche), según el vehículo. */
-export const SURGE_BS: Record<string, number> = { MOTOTAXI: 4, TAXI_AUTO: 4, MOTOCAR: 8, REMOLCADA: 0 };
+export const SURGE_BS: Record<string, number> = { MOTOTAXI: 6, TAXI_AUTO: 8, MOTOCAR: 8, REMOLCADA: 0 };
 
 export interface SurgeInfo {
   raining: boolean;

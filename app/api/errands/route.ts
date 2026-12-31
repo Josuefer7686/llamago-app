@@ -32,6 +32,7 @@ export async function POST(req: NextRequest) {
         category: body.category as ErrandCategory,
         description: body.description,
         estimatedBudgetBs: body.estimatedBudgetBs,
+        preferredVehicle: body.preferredVehicle === 'BICI' ? 'BICI' : 'MOTOTAXI',
         storePlace: body.storePlace,
         deliveryPlace: body.deliveryPlace,
       });

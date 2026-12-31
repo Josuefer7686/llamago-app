@@ -51,22 +51,33 @@ export interface ErrandBreakdown {
   extraToCollectBs: number;
 }
 
-const halfBs = (v: number) => Math.round(v * 2) / 2;
-
 export function calcErrandBreakdown(
   routeKm: number,
   waitMinutes: number,
   cfg: ErrandsFareConfig,
+  preferredVehicle: 'MOTOTAXI' | 'BICI' = 'MOTOTAXI',
 ): ErrandBreakdown {
   const safeKm = Math.max(0, Number.isFinite(routeKm) ? routeKm : 0);
   const safeWait = Math.max(0, Number.isFinite(waitMinutes) ? waitMinutes : 0);
-  const baseBs = cfg.baseBs;
+  const baseBs = Math.round(
+    preferredVehicle === 'BICI' ? Math.max(8, cfg.baseBs - 4) : cfg.baseBs
+  );
   const extraKm = Math.max(0, Math.round((safeKm - cfg.includedKm) * 100) / 100);
-  const distanceFeeBs = halfBs(extraKm * cfg.perKmExtraBs);
+  let distanceFeeBs = 0;
+  if (extraKm > 0) {
+    if (preferredVehicle === 'BICI' && safeKm > 3) {
+      const upTo3 = Math.max(0, 3 - cfg.includedKm);
+      const beyond3 = safeKm - 3;
+      distanceFeeBs = Math.ceil(upTo3) * Math.round(cfg.perKmExtraBs) + Math.ceil(beyond3) * 3;
+    } else {
+      distanceFeeBs = Math.ceil(extraKm) * Math.round(cfg.perKmExtraBs);
+    }
+  }
   const billableWaitMin = Math.max(0, Math.floor(safeWait) - cfg.freeWaitMin);
-  const waitFeeBs = Math.min(cfg.maxWaitFeeBs, halfBs(billableWaitMin * cfg.waitPerMinBs));
-  const currentTotalBs = halfBs(baseBs + distanceFeeBs + waitFeeBs);
-  const extraToCollectBs = Math.max(0, halfBs(currentTotalBs - baseBs));
+  // Espera en enteros: +Bs 1 cada 3 minutos después de los minutos gratis (sin centavos)
+  const waitFeeBs = Math.min(Math.round(cfg.maxWaitFeeBs), Math.floor(billableWaitMin / 3));
+  const currentTotalBs = Math.round(baseBs + distanceFeeBs + waitFeeBs);
+  const extraToCollectBs = Math.max(0, currentTotalBs - baseBs);
   return {
     baseBs,
     extraKm,
